@@ -487,7 +487,7 @@ option{background:#0a0d22;color:var(--parchment)}
   animation:sheen 7s ease-in-out infinite}
 @keyframes sheen{0%,100%{transform:translateX(-40%) rotate(18deg)}50%{transform:translateX(180%) rotate(18deg)}}
 .price-tag{font-family:var(--mono);font-size:9.5px;letter-spacing:.28em;color:var(--gold);text-transform:uppercase}
-.price{font-family:var(--serif);font-size:clamp(48px,6.2vw,76px);font-weight:500;line-height:1.22;margin:2px 0 0;
+.price{font-family:var(--serif);font-size:clamp(48px,6.2vw,76px);font-weight:500;line-height:1.45;margin:0;padding:.2em 0 .06em;
   display:block;white-space:nowrap;
   background:linear-gradient(100deg,#fff,var(--gold) 55%,var(--amber));-webkit-background-clip:text;background-clip:text;color:transparent}
 .price-sub{font-family:var(--mono);font-size:10.5px;letter-spacing:.16em;color:var(--slate);text-transform:uppercase}
