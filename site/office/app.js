@@ -882,7 +882,12 @@ function bindSound() {
   let timer = null;
   let step = 0;
   const STEP = 0.92;
-  const PHRASE = [349.23, 440, 523.25, 659.25, 587.33, 493.88, 523.25, 440, 392, 349.23, 0, 523.25, 440, 349.23, 0, 0];
+  const A4 = 432;
+  function note(semitones) {
+    return A4 * Math.pow(2, semitones / 12);
+  }
+  const PHRASE = [-4, 0, 3, 7, 5, 2, 3, 0, -2, -4, null, 3, 0, -4, null, null]
+    .map((semitones) => semitones === null ? 0 : note(semitones));
 
   function tone(time, freq, dur, level, type) {
     const o = ctx.createOscillator();
@@ -919,7 +924,8 @@ function bindSound() {
     master = ctx.createGain();
     master.gain.value = 0.0001;
     master.connect(ctx.destination);
-    [174.61, 261.63].forEach((freq, i) => {
+    const root = note(-16);
+    [root, root * 3 / 2].forEach((freq, i) => {
       const o = ctx.createOscillator();
       const g = ctx.createGain();
       o.type = "sine";
