@@ -276,7 +276,7 @@ function sphereCard(s, index) {
     ? `<div class="lenses">${lenses || `<p class="essay">Текст проявленности не загрузился.</p>`}${paidLenses}</div>`
     : "";
   const veil = open ? "" : `<div class="veil"><div class="veil-in"><p>Полный паспорт</p><button class="btn sm" type="button" data-act="buy">Реквизиты</button></div></div>`;
-  const detail = open ? `${num} · ${esc(planetName(num))}` : "после оплаты в боте";
+  const detail = open ? `${num}<span class="sph-planet" hidden> · ${esc(planetName(num))}</span>` : "после оплаты в боте";
   return `<article class="sphere${expanded ? " open" : ""}${open ? "" : " locked"}" style="--sc:${s.color}" data-sph="${index}">
     <button class="sph-top" type="button" data-act="toggle" aria-expanded="${expanded ? "true" : "false"}">
       <span class="sph-n">${pad(index + 1)}</span>
