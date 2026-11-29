@@ -1216,7 +1216,7 @@ function applyEnglishPage() {
   if (chips[1]) chips[1].firstChild.textContent = "Records: ";
   if (chips[2]) chips[2].firstChild.textContent = "Chancellery time: ";
   const sealA = document.querySelector('textPath[href="#sealPathA"]');
-  if (sealA) sealA.textContent = "ISSUED FOR LIFE BY THE HEAVENLY CHANCELLERY · ISSUED FOR LIFE BY THE HEAVENLY CHANCELLERY · ";
+  if (sealA) sealA.textContent = "ISSUED FOR LIFE · HEAVENLY CHANCELLERY · ISSUED FOR LIFE · HEAVENLY CHANCELLERY · ";
   const sealB = document.querySelector('textPath[href="#sealPathB"]');
   if (sealB) sealB.textContent = "NAME · DATE · NINE SPHERES · CYCLES · RESONANCE · NAME · DATE · ";
   const sealC = document.querySelector('textPath[href="#sealPathC"]');
@@ -1326,8 +1326,8 @@ function applyEnglishPage() {
   });
   const payMeta = $("#access .price-card .meta-list");
   const payCopies = $("#access .price-card .form-actions");
-  if (payMeta) payMeta.hidden = true;
-  if (payCopies) payCopies.hidden = true;
+  if (payMeta) payMeta.remove();
+  if (payCopies) payCopies.remove();
   setText("#buyBtn", "Open my Soul Passport");
   const heads = $$(".cmp th");
   ["Section", "On the site", "In the bot"].forEach((name, i) => { if (heads[i]) heads[i].textContent = name; });
