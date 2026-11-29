@@ -747,7 +747,7 @@ footer{border-top:1px solid var(--line-soft);position:relative;z-index:3;backgro
   .sph-top{padding:16px 14px}
   .banner{padding:12px 14px;letter-spacing:.08em}
   .price{font-size:clamp(44px,14vw,64px)}
-  #buyBtn{white-space:normal;text-align:center;line-height:1.45;letter-spacing:.1em}
+  #buyBtn{width:100%;justify-content:center;white-space:normal;text-align:center;line-height:1.45;letter-spacing:.1em}
   .meta b{letter-spacing:0}
   .cmp thead{display:none}
   .cmp table,.cmp tbody,.cmp tr,.cmp td{display:block;width:100%}
