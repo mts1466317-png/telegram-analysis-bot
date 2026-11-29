@@ -724,9 +724,10 @@ footer{border-top:1px solid var(--line-soft);position:relative;z-index:3;backgro
   section{scroll-margin-top:calc(var(--nav-h) + 10px)}
   .eyebrow{letter-spacing:.18em}
   .eyebrow::before{width:18px}
-  #chancellery{min-height:auto;align-items:flex-start}
-  .hero-r{min-height:230px}
-  .hero-seal{width:min(68%,260px)}
+  #chancellery{min-height:auto;align-items:flex-start;overflow:visible;padding-top:calc(var(--nav-h) + 14px)}
+  #chancellery .wrap{padding-top:0}
+  .hero-r{min-height:0;height:auto;margin:0 0 6px}
+  .hero-seal{position:relative;width:min(72vw,240px);margin:0 auto}
   .scroll-cue{display:none}
   .hero-title{font-size:clamp(44px,13vw,68px)}
   .hero-sub{font-size:20px}
