@@ -759,6 +759,8 @@ footer{border-top:1px solid var(--line-soft);position:relative;z-index:3;backgro
   .cmp td:first-child{font-family:var(--serif);font-size:18px;margin-bottom:4px}
   .cmp td:nth-child(2)::before{content:"На сайте  ";font-family:var(--mono);font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--slate-dim)}
   .cmp td:nth-child(3)::before{content:"В боте  ";font-family:var(--mono);font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--gold)}
+  html[lang="en"] .cmp td:nth-child(2)::before{content:"On the site  "}
+  html[lang="en"] .cmp td:nth-child(3)::before{content:"In the bot  "}
   .spec-list li{flex-direction:column;gap:2px}
   .spec-list b{min-width:0}
   .cd span{letter-spacing:.08em}

@@ -8,6 +8,9 @@ const MASTERS = new Set([11, 22, 33, 44, 55, 66, 77, 88, 99]);
 const KEY = "souloffice.v1";
 const PRICE = "3 333 ₽";
 const BOT_URL = "https://t.me/GodStatistics_bot";
+const OFFICE = window.OFFICE || { locale: "ru", pay: "card", price: PRICE, botUrl: BOT_URL };
+const EN = OFFICE.locale === "en";
+function tr(ru, en) { return EN ? en : ru; }
 
 const LETTER_RU = { 1: "АИСЪ", 2: "БЙТЫ", 3: "ВКУЬ", 4: "ГЛФЭ", 5: "ДМХЮ", 6: "ЕНЦЯ", 7: "ОЧ", 8: "ЖПШ", 9: "ЗРЩ" };
 const LETTER_EN = { 1: "AJS", 2: "BKT", 3: "CLU", 4: "DMV", 5: "ENW", 6: "FOX", 7: "GPY", 8: "HQZ", 9: "IR" };
@@ -22,18 +25,20 @@ function mapOf(groups) {
 const RU_MAP = mapOf(LETTER_RU);
 const EN_MAP = mapOf(LETTER_EN);
 
-const MONTHS = ["Январь", "Февраль", "Март", "Апрель", "Май", "Июнь", "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь"];
+const MONTHS = EN
+  ? ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+  : ["Январь", "Февраль", "Март", "Апрель", "Май", "Июнь", "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь"];
 
 const SPHERES = [
-  { id: "physical", title: "Физическое тело", about: "Качества, из которых складывается здоровье и отклик тела.", sub: "Σ всех букв ФИО + день", color: "#f0b429" },
-  { id: "astral", title: "Астральное тело", about: "Качества, из которых складываются чувства и эмоции.", sub: "Σ имени + месяц", color: "#47a8e1" },
-  { id: "mental", title: "Ментальное тело", about: "Как складываются мысли, картина мира и интуитивные представления.", sub: "Σ фамилии + год", color: "#b347e1" },
-  { id: "life", title: "Жизненная задача", about: "Качества, которые предстоит приобрести в этом воплощении.", sub: "день + месяц + год", color: "#e14c47" },
-  { id: "egregor", title: "Родовой эгрегор", about: "Настрой рода. Через него легче идти к жизненной задаче.", sub: "Σ всех букв ФИО", color: "#47e1b3" },
-  { id: "higher", title: "Высшее Я", about: "Качества, уже наработанные в прошлых воплощениях.", sub: "Σ ФИО + сумма цифр даты", color: "#4c47e1" },
-  { id: "program", title: "Родовая программа", about: "Задача рода: чем воплощение возмещает затраты родового эгрегора.", sub: "ментальное + эгрегор", color: "#e147a8" },
-  { id: "social", title: "Социальная задача", about: "Чего от человека ждут земные эгрегоры в этом воплощении.", sub: "астральное + жизненная", color: "#47e14c" },
-  { id: "combo", title: "Сочетание задач", about: "Жизненная и социальная задачи, взятые вместе. Их собственные тексты от этого не меняются.", sub: "социальная + жизненная", color: "#a8e147" },
+  { id: "physical", title: tr("Физическое тело", "Physical body"), about: tr("Качества, из которых складывается здоровье и отклик тела.", "The qualities that make up health and the body's response."), sub: tr("Σ всех букв ФИО + день", "Σ of the whole name + day"), color: "#f0b429" },
+  { id: "astral", title: tr("Астральное тело", "Astral body"), about: tr("Качества, из которых складываются чувства и эмоции.", "The qualities that make up feeling and emotion."), sub: tr("Σ имени + месяц", "Σ of the first name + month"), color: "#47a8e1" },
+  { id: "mental", title: tr("Ментальное тело", "Mental body"), about: tr("Как складываются мысли, картина мира и интуитивные представления.", "How thought, worldview, and intuitive pictures are assembled."), sub: tr("Σ фамилии + год", "Σ of the surname + year"), color: "#b347e1" },
+  { id: "life", title: tr("Жизненная задача", "Life task"), about: tr("Качества, которые предстоит приобрести в этом воплощении.", "Qualities to be acquired in this incarnation."), sub: tr("день + месяц + год", "day + month + year"), color: "#e14c47" },
+  { id: "egregor", title: tr("Родовой эгрегор", "Ancestral egregor"), about: tr("Настрой рода. Через него легче идти к жизненной задаче.", "The set of the lineage. The life task is easier to walk through it."), sub: tr("Σ всех букв ФИО", "Σ of the whole name"), color: "#47e1b3" },
+  { id: "higher", title: tr("Высшее Я", "Higher Self"), about: tr("Качества, уже наработанные в прошлых воплощениях.", "Qualities already earned in previous incarnations."), sub: tr("Σ ФИО + сумма цифр даты", "Σ of the name + the digits of the date"), color: "#4c47e1" },
+  { id: "program", title: tr("Родовая программа", "Ancestral program"), about: tr("Задача рода: чем воплощение возмещает затраты родового эгрегора.", "The lineage's task: how this incarnation repays the ancestral egregor."), sub: tr("ментальное + эгрегор", "mental + egregor"), color: "#e147a8" },
+  { id: "social", title: tr("Социальная задача", "Social task"), about: tr("Чего от человека ждут земные эгрегоры в этом воплощении.", "What the earthly egregors expect of the person in this incarnation."), sub: tr("астральное + жизненная", "astral + life"), color: "#47e14c" },
+  { id: "combo", title: tr("Сочетание задач", "Combination of tasks"), about: tr("Жизненная и социальная задачи, взятые вместе. Их собственные тексты от этого не меняются.", "The life task and the social task taken together. Their own texts do not change because of this."), sub: tr("социальная + жизненная", "social + life"), color: "#a8e147" },
 ];
 const FREE = new Set(["physical", "life", "higher", "social"]);
 const CARD_PRETTY = "2202 2089 7358 7430";
@@ -99,9 +104,9 @@ function compute(inp) {
   const year = Number(inp.y);
   if (!validDate(day, month, year)) return { error: "date" };
   const parts = [
-    { key: "surname", label: "Фамилия", text: last },
-    { key: "name", label: "Имя", text: first },
-    { key: "patronymic", label: "Отчество", text: middle },
+    { key: "surname", label: tr("Фамилия", "Surname"), text: last },
+    { key: "name", label: tr("Имя", "First name"), text: first },
+    { key: "patronymic", label: tr("Отчество", "Middle name"), text: middle },
   ].map((p) => {
     const items = lettersOf(p.text, mode);
     return { ...p, items, sum: sumItems(items) };
@@ -171,9 +176,10 @@ function planetName(num) {
 
 function entryFor(block, num) {
   if (!block) return null;
-  const name = planetName(num);
+  const keyed = CONTENT && CONTENT.keys && CONTENT.keys[String(num)];
+  const name = keyed || planetName(num);
   if (MASTERS.has(num) && block[name]) return block[name];
-  const base = String(name).replace(" (мастер)", "");
+  const base = String(name).replace(" (мастер)", "").replace(" (master)", "");
   return block[base] || null;
 }
 
@@ -193,20 +199,20 @@ function updateStatus() {
   const cta = $("#navCta");
   if (!t) return;
   if (!state.profile) {
-    t.textContent = "Прошение не подано";
+    t.textContent = tr("Прошение не подано", "No petition yet");
     d.style.background = "#69719b";
     d.style.boxShadow = "none";
-    cta.textContent = "Подать прошение";
+    cta.textContent = tr("Подать прошение", "File a petition");
   } else if (!state.paid) {
-    t.textContent = "Базовая версия выдана";
+    t.textContent = tr("Базовая версия выдана", "Basic version issued");
     d.style.background = "#ff9f1c";
     d.style.boxShadow = "0 0 10px #ff9f1c";
-    cta.textContent = "Открыть полный доступ";
+    cta.textContent = tr("Открыть полный доступ", "Open full access");
   } else {
-    t.textContent = "Полный паспорт открыт";
+    t.textContent = tr("Полный паспорт открыт", "Full passport open");
     d.style.background = "#31d68a";
     d.style.boxShadow = "0 0 10px #31d68a";
-    cta.textContent = "Мой паспорт";
+    cta.textContent = tr("Мой паспорт", "My passport");
   }
 }
 
@@ -220,15 +226,15 @@ function renderBanner() {
   if (!b) return;
   if (!V) {
     b.className = "banner spec";
-    b.innerHTML = "<span>Документ появится после прошения</span>";
+    b.innerHTML = "<span>" + tr("Документ появится после прошения", "The document appears after the petition") + "</span>";
     return;
   }
   if (!state.paid) {
     b.className = "banner basic";
-    b.innerHTML = `<span>Базовая версия · момент проявленности</span><button class="btn sm" data-act="buy" type="button">Полный паспорт в боте</button>`;
+    b.innerHTML = `<span>${tr("Базовая версия · момент проявленности", "Basic version · moment of manifestation")}</span><button class="btn sm" data-act="buy" type="button">${tr("Полный паспорт в боте", "Full passport in the bot")}</button>`;
   } else {
     b.className = "banner full";
-    b.innerHTML = "<span>Полный паспорт</span>";
+    b.innerHTML = "<span>" + tr("Полный паспорт", "Full passport") + "</span>";
   }
 }
 
@@ -268,17 +274,17 @@ function sphereCard(s, index) {
   const open = state.paid || FREE.has(s.id);
   const expanded = false;
   const data = open ? entryFor(CONTENT && CONTENT.bodies[s.id], num) : null;
-  const lenses = data && data.manifestation ? lens("m", "Проявленность", data.manifestation) : "";
+  const lenses = data && data.manifestation ? lens("m", tr("Проявленность", "Manifestation"), data.manifestation) : "";
   const paidLenses = state.paid && data
-    ? `${lens("r", "Риски", data.risks)}${lens("p", "Рекомендации", data.recommendations)}`
+    ? `${lens("r", tr("Риски", "Risks"), data.risks)}${lens("p", tr("Рекомендации", "Recommendations"), data.recommendations)}`
     : "";
   const body = open
-    ? `<div class="lenses">${lenses || `<p class="essay">Текст проявленности не загрузился.</p>`}${paidLenses}</div>`
+    ? `<div class="lenses">${lenses || `<p class="essay">${tr("Текст проявленности не загрузился.", "The manifestation text did not load.")}</p>`}${paidLenses}</div>`
     : "";
-  const veil = open ? "" : `<div class="veil"><div class="veil-in"><p>Полный паспорт</p><button class="btn sm" type="button" data-act="buy">Реквизиты</button></div></div>`;
+  const veil = open ? "" : `<div class="veil"><div class="veil-in"><p>${tr("Полный паспорт", "Full passport")}</p><button class="btn sm" type="button" data-act="buy">${tr("Реквизиты", "Payment")}</button></div></div>`;
   const detail = open
     ? `<span class="sph-score" hidden>${num}<span class="sph-planet" hidden> · ${esc(planetName(num))}</span></span>`
-    : `<span>после оплаты в боте</span>`;
+    : `<span>${tr("после оплаты в боте", "after payment in the bot")}</span>`;
   return `<article class="sphere${expanded ? " open" : ""}${open ? "" : " locked"}" style="--sc:${s.color}" data-sph="${index}">
     <button class="sph-top" type="button" data-act="toggle" aria-expanded="${expanded ? "true" : "false"}">
       <span class="sph-n" hidden>${pad(index + 1)}</span>
@@ -293,8 +299,8 @@ function sphereCard(s, index) {
 function spheresHTML() {
   return `<div class="sph-head">
       <div>
-        <h3>Девять сфер</h3>
-        <p class="lead" style="margin-top:8px">Под названием каждой сферы — что она описывает. ${state.paid ? "Полный паспорт открыт: к тексту добавлены риски и рекомендации." : "В базовой версии открыт момент проявленности четырёх сфер. Остальные тексты, риски, рекомендации и формулы приходят после оплаты."}</p>
+        <h3>${tr("Девять сфер", "Nine spheres")}</h3>
+        <p class="lead" style="margin-top:8px">${tr("Под названием каждой сферы — что она описывает.", "Under each sphere is what it describes.")} ${state.paid ? tr("Полный паспорт открыт: к тексту добавлены риски и рекомендации.", "The full passport is open: risks and recommendations are added to the text.") : tr("В базовой версии открыт момент проявленности четырёх сфер. Остальные тексты, риски, рекомендации и формулы приходят после оплаты.", "The basic version opens the moment of manifestation of four spheres. The other texts, risks, recommendations, and formulas come after payment.")}</p>
       </div>
       ${radarSVG()}
     </div>
@@ -302,7 +308,7 @@ function spheresHTML() {
 }
 
 function paywallBlock(text) {
-  return `<div class="pad"><p class="lead">${text}</p><button class="btn sm" type="button" data-act="buy">Реквизиты для оплаты</button></div>`;
+  return `<div class="pad"><p class="lead">${text}</p><button class="btn sm" type="button" data-act="buy">${tr("Реквизиты для оплаты", "Pay in the bot")}</button></div>`;
 }
 
 const RU_SEQ = "АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ";
@@ -358,7 +364,7 @@ function energiesOf(p) {
 
 function energyCard(e, index) {
   const n = e.n;
-  const body = `<div class="lenses">${lens("m", "Проявленность", e.m[n - 1])}${lens("r", "Перекос", e.r[n - 1])}${lens("p", "Практика", e.p[n - 1])}</div>`;
+  const body = `<div class="lenses">${lens("m", tr("Проявленность", "Manifestation"), e.m[n - 1])}${lens("r", tr("Перекос", "Skew"), e.r[n - 1])}${lens("p", tr("Практика", "Practice"), e.p[n - 1])}</div>`;
   return `<article class="sphere" style="--sc:${e.c}" data-sph="${index}">
     <button class="sph-top" type="button" data-act="toggle" aria-expanded="false">
       <span class="sph-n" hidden>${pad(index + 1)}</span>
@@ -373,8 +379,8 @@ function energiesHTML() {
   const rows = energiesOf(V);
   return `<div class="sph-head">
       <div>
-        <h3>Десять энергий</h3>
-        <p class="lead" style="margin-top:8px">Воля, разум, голос, сердце, тело, дело, связи, ресурсы, тень и путь. Под названием — что это за сила. Текст открывается по нажатию.</p>
+        <h3>${tr("Десять энергий", "Ten energies")}</h3>
+        <p class="lead" style="margin-top:8px">${tr("Воля, разум, голос, сердце, тело, дело, связи, ресурсы, тень и путь. Под названием — что это за сила. Текст открывается по нажатию.", "Will, mind, voice, heart, body, work, ties, resources, shadow, and path. Under the name is what the force is. The text opens on tap.")}</p>
       </div>
     </div>
     <div class="sph-list">${rows.map(energyCard).join("")}</div>`;
@@ -382,32 +388,34 @@ function energiesHTML() {
 
 function cyclesHTML() {
   if (!state.paid) {
-    return paywallBlock("Тексты семилетних циклов входят в полный паспорт. Он приходит в бот после того, как оплата подтверждена в Telegram.");
+    return paywallBlock(tr("Тексты семилетних циклов входят в полный паспорт. Он приходит в бот после того, как оплата подтверждена в Telegram.", "The seven-year cycle texts are part of the full passport. They arrive in the bot after the payment is confirmed in Telegram."));
   }
   const rows = cyclesOf(V);
   const cards = rows.map((c) => {
     const showText = state.paid || c.current;
     const data = showText ? entryFor(CONTENT && CONTENT.cycle, c.energy) : null;
     const text = data
-      ? `${lens("m", "Проявленность", data.manifestation)}${lens("p", "Фокус", data.focus)}${lens("r", "Риски", data.risks)}${lens("p", "Рекомендации", data.recommendations)}`
-      : `<p class="formula">Текст цикла открывается вместе с полным документом.</p>`;
+      ? `${lens("m", tr("Проявленность", "Manifestation"), data.manifestation)}${lens("p", tr("Фокус", "Focus"), data.focus)}${lens("r", tr("Риски", "Risks"), data.risks)}${lens("p", tr("Рекомендации", "Recommendations"), data.recommendations)}`
+      : `<p class="formula">${tr("Текст цикла открывается вместе с полным документом.", "The cycle text opens with the full document.")}</p>`;
     return `<article class="cyc${c.current ? " now" : ""}">
-      <div class="cyc-y">${c.current ? "Сейчас" : "Цикл"} · ${c.start}–${c.end} лет</div>
+      <div class="cyc-y">${c.current ? tr("Сейчас", "Now") : tr("Цикл", "Cycle")} · ${c.start}–${c.end} ${tr("лет", "years")}</div>
       <div class="cyc-n">${c.n}</div>
       <div class="cyc-t">${c.energy} · ${esc(planetName(c.energy))}</div>
       ${text}
     </article>`;
   }).join("");
   return `<div class="pad">
-    <h3>Семилетние циклы</h3>
-    <p class="lead" style="margin:8px 0 16px">Сейчас ${V.cycle}-й цикл, ${V.cycleStart}–${V.cycleEnd} лет, энергия ${V.cycleEnergy} · ${esc(planetName(V.cycleEnergy))}.</p>
+    <h3>${tr("Семилетние циклы", "Seven-year cycles")}</h3>
+    <p class="lead" style="margin:8px 0 16px">${EN
+      ? `Now cycle ${V.cycle}, ages ${V.cycleStart}–${V.cycleEnd}, energy ${V.cycleEnergy} · ${esc(planetName(V.cycleEnergy))}.`
+      : `Сейчас ${V.cycle}-й цикл, ${V.cycleStart}–${V.cycleEnd} лет, энергия ${V.cycleEnergy} · ${esc(planetName(V.cycleEnergy))}.`}</p>
     <div class="cyc-grid">${cards}</div>
   </div>`;
 }
 
 function matrixHTML() {
   if (!state.paid) {
-    return paywallBlock("Буквы, суммы и сложения до свёртки входят в полный паспорт. В базовой версии их нет.");
+    return paywallBlock(tr("Буквы, суммы и сложения до свёртки входят в полный паспорт. В базовой версии их нет.", "The letters, sums, and additions before the fold are part of the full passport. The basic version does not include them."));
   }
   const words = V.parts.map((p) => {
     const chips = p.items.length
@@ -450,30 +458,30 @@ function pairReport(other) {
   const social = reduceNumber(V.nums.social + other.nums.social);
   const shared = SPHERES.filter((s) => V.nums[s.id] === other.nums[s.id]);
   const sharedLine = shared.length
-    ? "Одно и то же число в сферах: " + shared.map((s) => `${s.title.toLowerCase()} · ${V.nums[s.id]} ${planetName(V.nums[s.id])}`).join("; ") + "."
-    : "Одинаковых чисел нет: сферы собраны из разных планет.";
+    ? tr("Одно и то же число в сферах: ", "The same number in the spheres: ") + shared.map((s) => `${s.title.toLowerCase()} · ${V.nums[s.id]} ${planetName(V.nums[s.id])}`).join("; ") + "."
+    : tr("Одинаковых чисел нет: сферы собраны из разных планет.", "No number is repeated: the spheres are assembled from different planets.");
   const rows = SPHERES.map((s) => {
     const a = V.nums[s.id];
     const b = other.nums[s.id];
-    return `<tr><td>${esc(s.title)}</td><td>${a} · ${esc(planetName(a))}</td><td>${b} · ${esc(planetName(b))}</td><td>${a === b ? "совпадает" : ""}</td></tr>`;
+    return `<tr><td>${esc(s.title)}</td><td>${a} · ${esc(planetName(a))}</td><td>${b} · ${esc(planetName(b))}</td><td>${a === b ? tr("совпадает", "matches") : ""}</td></tr>`;
   }).join("");
   const person = (p) => `<article class="pair-col">
       <h4>${esc(p.full)}</h4>
-      <p class="formula">${esc(p.dateStr)} · ${p.age} лет</p>
-      ${lens("m", `Жизненная задача · ${p.nums.life} · ${planetName(p.nums.life)}`, manifestation("life", p.nums.life))}
-      ${lens("m", `Социальная задача · ${p.nums.social} · ${planetName(p.nums.social)}`, manifestation("social", p.nums.social))}
+      <p class="formula">${esc(p.dateStr)} · ${p.age} ${tr("лет", "years")}</p>
+      ${lens("m", `${tr("Жизненная задача", "Life task")} · ${p.nums.life} · ${planetName(p.nums.life)}`, manifestation("life", p.nums.life))}
+      ${lens("m", `${tr("Социальная задача", "Social task")} · ${p.nums.social} · ${planetName(p.nums.social)}`, manifestation("social", p.nums.social))}
     </article>`;
   return `<div class="pair-report">
     <p class="pair-same">${esc(sharedLine)}</p>
     <div class="pair-board">${person(V)}${person(other)}</div>
     <div class="pair-vector">
-      <h4>Общий вектор</h4>
-      <p class="lead">Свёртка двух чисел. Это не третий человек и не отдельная формула пары: ниже тот же текст сферы, который уже есть у этого числа.</p>
-      ${lens("m", `Жизненные задачи вместе · ${life} · ${planetName(life)}`, manifestation("life", life))}
-      ${lens("m", `Социальные задачи вместе · ${social} · ${planetName(social)}`, manifestation("social", social))}
+      <h4>${tr("Общий вектор", "Shared vector")}</h4>
+      <p class="lead">${tr("Свёртка двух чисел. Это не третий человек и не отдельная формула пары: ниже тот же текст сферы, который уже есть у этого числа.", "A fold of two numbers. This is not a third person and not a separate formula for the pair: below is the same sphere text that already belongs to this number.")}</p>
+      ${lens("m", `${tr("Жизненные задачи вместе", "Life tasks together")} · ${life} · ${planetName(life)}`, manifestation("life", life))}
+      ${lens("m", `${tr("Социальные задачи вместе", "Social tasks together")} · ${social} · ${planetName(social)}`, manifestation("social", social))}
     </div>
     <div class="cmp" style="margin-top:16px"><table>
-      <thead><tr><th>Сфера</th><th>${esc(V.full)}</th><th>${esc(other.full)}</th><th></th></tr></thead>
+      <thead><tr><th>${tr("Сфера", "Sphere")}</th><th>${esc(V.full)}</th><th>${esc(other.full)}</th><th></th></tr></thead>
       <tbody>${rows}</tbody>
     </table></div>
   </div>`;
@@ -481,23 +489,23 @@ function pairReport(other) {
 
 function keysHTML() {
   if (!state.paid) {
-    return paywallBlock("Созвучие двух паспортов входит в полный документ и открывается после подтверждения оплаты.");
+    return paywallBlock(tr("Созвучие двух паспортов входит в полный документ и открывается после подтверждения оплаты.", "The resonance of two passports is part of the full document and opens after the payment is confirmed."));
   }
   return `<div class="pad">
-    <h3>Созвучие</h3>
-    <p class="lead" style="margin:8px 0 16px">Два паспорта считаются теми же формулами. Рядом встают жизненная и социальная задачи каждого, затем их свёртка. Общий вектор читается текстом уже известной сферы, а не новым гороскопом пары.</p>
+    <h3>${tr("Созвучие", "Resonance")}</h3>
+    <p class="lead" style="margin:8px 0 16px">${tr("Два паспорта считаются теми же формулами. Рядом встают жизненная и социальная задачи каждого, затем их свёртка. Общий вектор читается текстом уже известной сферы, а не новым гороскопом пары.", "Two passports are calculated with the same formulas. The life task and the social task of each stand side by side, then their fold. The shared vector is read in the text of a sphere you already know, not as a new horoscope of the pair.")}</p>
     <form class="reso-form pair-form" id="keyForm">
-      <div class="field"><label for="kLast">Фамилия</label><input id="kLast" type="text" autocomplete="off"></div>
-      <div class="field"><label for="kFirst">Имя</label><input id="kFirst" type="text" autocomplete="off"></div>
-      <div class="field"><label for="kMiddle">Отчество, если есть</label><input id="kMiddle" type="text" autocomplete="off"></div>
+      <div class="field"><label for="kLast">${tr("Фамилия", "Surname")}</label><input id="kLast" type="text" autocomplete="off"></div>
+      <div class="field"><label for="kFirst">${tr("Имя", "First name")}</label><input id="kFirst" type="text" autocomplete="off"></div>
+      <div class="field"><label for="kMiddle">${tr("Отчество, если есть", "Middle name, if any")}</label><input id="kMiddle" type="text" autocomplete="off"></div>
       <div class="dob">
-        <select id="kDay" aria-label="День"></select>
-        <select id="kMonth" aria-label="Месяц"></select>
-        <select id="kYear" aria-label="Год"></select>
+        <select id="kDay" aria-label="${tr("День", "Day")}"></select>
+        <select id="kMonth" aria-label="${tr("Месяц", "Month")}"></select>
+        <select id="kYear" aria-label="${tr("Год", "Year")}"></select>
       </div>
-      <button class="btn sm" type="submit">Сложить паспорта</button>
+      <button class="btn sm" type="submit">${tr("Сложить паспорта", "Fold the passports")}</button>
     </form>
-    <div id="keyOut"><p class="lead" style="margin-top:16px">Введите второй паспорт — имя и дату, как в документе.</p></div>
+    <div id="keyOut"><p class="lead" style="margin-top:16px">${tr("Введите второй паспорт — имя и дату, как в документе.", "Enter the second passport: the name and the date, as in the document.")}</p></div>
   </div>`;
 }
 
@@ -512,7 +520,7 @@ function renderPassport() {
   const matrix = $("#p-matrix");
   const keys = $("#p-keys");
   if (!V) {
-    const empty = `<div class="pad"><p class="lead">Подайте прошение — документ соберётся из фамилии, имени, отчества и даты.</p></div>`;
+    const empty = `<div class="pad"><p class="lead">${tr("Подайте прошение — документ соберётся из фамилии, имени, отчества и даты.", "File a petition. The document is assembled from the surname, first name, middle name, and date.")}</p></div>`;
     spheres.innerHTML = empty;
     if (energies) energies.innerHTML = "";
     cycles.innerHTML = "";
@@ -543,24 +551,24 @@ function liveReadout() {
   const box = $("#liveBox");
   if (!box) return;
   if (!inp.last && !inp.first) {
-    box.innerHTML = `<p class="formula">Числа появятся, когда в полях будут имя и дата.</p>`;
+    box.innerHTML = `<p class="formula">${tr("Числа появятся, когда в полях будут имя и дата.", "The numbers appear once the name and the date are in the fields.")}</p>`;
     return;
   }
   const p = compute(inp);
   if (p.error === "mixed") {
-    box.innerHTML = `<p class="formula">Фамилия, имя и отчество должны быть в одном алфавите.</p>`;
+    box.innerHTML = `<p class="formula">${tr("Фамилия, имя и отчество должны быть в одном алфавите.", "Surname, first name, and middle name must use one alphabet.")}</p>`;
     return;
   }
   if (p.error) {
-    box.innerHTML = `<p class="formula">Дата пока не собрана.</p>`;
+    box.innerHTML = `<p class="formula">${tr("Дата пока не собрана.", "The date is not assembled yet.")}</p>`;
     return;
   }
   const n = p.nums;
   const cells = [
-    ["Физическое", `${n.physical} · ${planetName(n.physical)}`],
-    ["Жизненная", `${n.life} · ${planetName(n.life)}`],
-    ["Высшее Я", `${n.higher} · ${planetName(n.higher)}`],
-    ["Социальная", `${n.social} · ${planetName(n.social)}`],
+    [tr("Физическое", "Physical"), `${n.physical} · ${planetName(n.physical)}`],
+    [tr("Жизненная", "Life"), `${n.life} · ${planetName(n.life)}`],
+    [tr("Высшее Я", "Higher Self"), `${n.higher} · ${planetName(n.higher)}`],
+    [tr("Социальная", "Social"), `${n.social} · ${planetName(n.social)}`],
   ];
   box.innerHTML = `<div class="ro-grid">${cells.map(([k, v]) => `<div class="ro"><span>${esc(k)}</span><b style="font-size:22px">${esc(v)}</b></div>`).join("")}</div>`;
 }
@@ -616,7 +624,7 @@ function validate(inp, consent) {
   if (consentEl) consentEl.classList.toggle("bad", !consent);
   ok = lastOk && firstOk && middleOk && dateOk && consent;
   if (ok && scriptOf(`${inp.last} ${inp.first} ${inp.middle}`) === "mixed") {
-    toast("Нужен один алфавит: только кириллица или только латиница", "err");
+    toast(tr("Нужен один алфавит: только кириллица или только латиница", "Use one alphabet: Cyrillic only, or Latin only"), "err");
     ok = false;
   }
   return ok;
@@ -626,6 +634,12 @@ function openModal(id) { const m = $("#" + id); if (m) m.classList.add("on"); }
 function closeModal(id) { const m = $("#" + id); if (m) m.classList.remove("on"); }
 
 function checkoutHTML() {
+  if (EN) {
+    return `<p class="lead">The button opens the bot with the name and date already filled in. Pay ${esc(OFFICE.price)} there with Telegram Stars. When the payment is confirmed, this page opens the full passport on its own, and the bot sends a return link.</p>
+    <div class="form-actions">
+      <button class="btn solid sm" type="button" id="payBotBtn">Open payment in the bot</button>
+    </div>`;
+  }
   return `<p class="lead">Кнопка откроет бота с уже введёнными именем и датой. Там останется перевести ${PRICE} и нажать «Я оплатил». Когда оплату подтвердят, эта страница откроет полный паспорт сама. В боте также придёт прямая ссылка.</p>
   <div class="meta-list" style="margin:14px 0">
     <div class="meta"><span>Сумма</span><b>${PRICE}</b></div>
@@ -641,7 +655,7 @@ function checkoutHTML() {
 
 async function openBotPayment() {
   if (!state.profile) {
-    toast("Сначала подайте прошение", "err");
+    toast(tr("Сначала подайте прошение", "File a petition first"), "err");
     return;
   }
   try {
@@ -665,7 +679,7 @@ async function openBotPayment() {
     watchAccess();
     window.open(data.url, "_blank", "noopener");
   } catch (e) {
-    toast("Не удалось открыть бота с этими данными", "err");
+    toast(tr("Не удалось открыть бота с этими данными", "The bot could not be opened with these details"), "err");
   }
 }
 
@@ -707,7 +721,7 @@ async function loadPaidPassport() {
   renderPassport();
   updateStatus();
   closeModal("checkout");
-  toast("Оплата подтверждена. Полный паспорт открыт.", "ok");
+  toast(tr("Оплата подтверждена. Полный паспорт открыт.", "Payment confirmed. The full passport is open."), "ok");
   if (location.hash !== "#passport") location.hash = "#passport";
   if (accessTimer) {
     clearInterval(accessTimer);
@@ -721,7 +735,7 @@ function watchAccess() {
 }
 
 function copyText(value, okMsg) {
-  const done = () => toast(okMsg || "Скопировано", "ok");
+  const done = () => toast(okMsg || tr("Скопировано", "Copied"), "ok");
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(value).then(done).catch(() => toast(value, "info"));
     return;
@@ -943,7 +957,7 @@ function bindSound() {
     save();
     b.dataset.on = on ? "1" : "0";
     b.setAttribute("aria-pressed", String(on));
-    b.setAttribute("aria-label", "Звук канцелярии: " + (on ? "включён" : "выключен"));
+    b.setAttribute("aria-label", tr("Звук канцелярии: ", "Chancellery sound: ") + (on ? tr("включён", "on") : tr("выключен", "off")));
     if (on) {
       if (!ensure()) return;
       if (ctx.state === "suspended") ctx.resume();
@@ -976,7 +990,7 @@ function clock() {
   const el = $("#clockTxt");
   if (!el) return;
   const tick = () => {
-    el.textContent = new Date().toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
+    el.textContent = new Date().toLocaleTimeString(EN ? "en-GB" : "ru-RU", { hour: "2-digit", minute: "2-digit" });
   };
   tick();
   setInterval(tick, 30000);
@@ -1002,11 +1016,11 @@ function renderWaitlist() {
   const box = $("#wlBox");
   if (!box) return;
   if (state.waitlist) {
-    box.innerHTML = `<div class="wl-done"><div class="wl-num">${esc(state.waitlist.no)}</div><div><b>Вы в листе ожидания</b><p class="formula">${esc(state.waitlist.email)}</p></div></div>`;
+    box.innerHTML = `<div class="wl-done"><div class="wl-num">${esc(state.waitlist.no)}</div><div><b>${tr("Вы в листе ожидания", "You are on the waiting list")}</b><p class="formula">${esc(state.waitlist.email)}</p></div></div>`;
     return;
   }
-  box.innerHTML = `<p class="formula" style="margin-bottom:10px">Номер в очереди сохранится только в этом браузере.</p>
-    <form class="wl-form" id="wlForm"><input id="wlEmail" type="email" placeholder="почта для очереди" required><button class="btn sm" type="submit">Встать в лист</button></form>`;
+  box.innerHTML = `<p class="formula" style="margin-bottom:10px">${tr("Номер в очереди сохранится только в этом браузере.", "The place in the queue is kept only in this browser.")}</p>
+    <form class="wl-form" id="wlForm"><input id="wlEmail" type="email" placeholder="${tr("почта для очереди", "email for the queue")}" required><button class="btn sm" type="submit">${tr("Встать в лист", "Join the list")}</button></form>`;
   $("#wlForm").addEventListener("submit", (e) => {
     e.preventDefault();
     const email = $("#wlEmail").value.trim();
@@ -1015,7 +1029,7 @@ function renderWaitlist() {
     state.waitlist = { email, no };
     save();
     renderWaitlist();
-    toast("Номер в очереди сохранён в браузере", "ok");
+    toast(tr("Номер в очереди сохранён в браузере", "Your place in the queue is saved in this browser"), "ok");
   });
 }
 
@@ -1030,10 +1044,10 @@ function hash(str) {
 
 function faq() {
   const items = [
-    ["Это гороскоп?", "Нет. Число собирается из букв имени по фиксированной таблице и из даты рождения, затем сворачивается. Планета — имя этого числа в методике, а не положение на небе."],
-    ["Почему социальная задача не совпала с текстом сочетания?", "Сочетание — отдельное число: социальная плюс жизненная. Текст сочетания описывает эту сумму. Он не переписывает жизненную и социальную задачи, у них свои числа и свои тексты."],
-    ["Куда делась печать имени?", "Рисунок из букв убран, чтобы не спорить с расчётом. В документе остаются числа, планеты и тексты сфер."],
-    ["Где хранятся данные?", "В этом браузере. На сервер уходит только сам файл страницы и тексты сфер, без вашего имени."],
+    [tr("Это гороскоп?", "Is this a horoscope?"), tr("Нет. Число собирается из букв имени по фиксированной таблице и из даты рождения, затем сворачивается. Планета — имя этого числа в методике, а не положение на небе.", "No. The number is assembled from the letters of the name by a fixed table and from the date of birth, then folded. The planet is the name of that number in the method, not a position in the sky.")],
+    [tr("Почему социальная задача не совпала с текстом сочетания?", "Why does the social task not match the combination text?"), tr("Сочетание — отдельное число: социальная плюс жизненная. Текст сочетания описывает эту сумму. Он не переписывает жизненную и социальную задачи, у них свои числа и свои тексты.", "The combination is a separate number: social plus life. Its text describes that sum. It does not rewrite the life task or the social task. Those keep their own numbers and their own texts.")],
+    [tr("Куда делась печать имени?", "Where did the name seal go?"), tr("Рисунок из букв убран, чтобы не спорить с расчётом. В документе остаются числа, планеты и тексты сфер.", "The drawing made of letters was removed so it would not argue with the calculation. The document keeps the numbers, the planets, and the sphere texts.")],
+    [tr("Где хранятся данные?", "Where is the data kept?"), tr("В этом браузере. На сервер уходит только сам файл страницы и тексты сфер, без вашего имени.", "In this browser. Only the page file and the sphere texts go to the server, not your name.")],
   ];
   const root = $("#faq");
   if (!root) return;
@@ -1056,9 +1070,9 @@ function bind() {
     $("#" + id).addEventListener("change", liveReadout);
   });
   $("#fillSample").addEventListener("click", () => {
-    $("#iLast").value = "Малеев";
-    $("#iFirst").value = "Егор";
-    $("#iMiddle").value = "Олегович";
+    $("#iLast").value = EN ? "Maleev" : "Малеев";
+    $("#iFirst").value = EN ? "Egor" : "Егор";
+    $("#iMiddle").value = EN ? "Olegovich" : "Олегович";
     $("#iDay").value = "18";
     $("#iMonth").value = "5";
     $("#iYear").value = "1997";
@@ -1100,7 +1114,7 @@ function bind() {
     });
     const out = $("#keyOut");
     if (other.error) {
-      out.innerHTML = `<p>${other.error === "mixed" ? "В втором имени смешаны алфавиты." : "Проверьте дату второго человека."}</p>`;
+      out.innerHTML = `<p>${other.error === "mixed" ? tr("В втором имени смешаны алфавиты.", "The second name mixes two alphabets.") : tr("Проверьте дату второго человека.", "Check the second person's date.")}</p>`;
       return;
     }
     out.innerHTML = pairReport(other);
@@ -1120,7 +1134,7 @@ function bind() {
   $("#cfClose").addEventListener("click", () => closeModal("confirm"));
   $("#coClose").addEventListener("click", () => closeModal("checkout"));
   $("#shareBtn").addEventListener("click", async () => {
-    if (!state.profile) { toast("Сначала подайте прошение", "err"); return; }
+    if (!state.profile) { toast(tr("Сначала подайте прошение", "File a petition first"), "err"); return; }
     const q = new URLSearchParams({
       last: state.profile.last,
       first: state.profile.first,
@@ -1132,13 +1146,13 @@ function bind() {
     const url = `${location.origin}${location.pathname}?${q.toString()}#passport`;
     try {
       await navigator.clipboard.writeText(url);
-      toast("Ссылка скопирована", "ok");
+      toast(tr("Ссылка скопирована", "Link copied"), "ok");
     } catch (e) {
       toast(url, "info", 7000);
     }
   });
   $("#pdfBtn").addEventListener("click", () => {
-    toast("Полный PDF выдаёт бот после оплаты", "info");
+    toast(tr("Полный PDF выдаёт бот после оплаты", "The bot issues the full PDF after payment"), "info");
     openBotPayment();
   });
   document.addEventListener("keydown", (e) => {
@@ -1170,7 +1184,228 @@ function fromQuery() {
   save();
 }
 
+function setText(sel, value) {
+  const el = $(sel);
+  if (el) el.textContent = value;
+}
+
+function applyEnglishPage() {
+  if (!EN) return;
+  document.documentElement.lang = "en";
+  document.title = "Soul Passport · Heavenly Chancellery";
+  const meta = document.querySelector('meta[name="description"]');
+  if (meta) meta.setAttribute("content", "The Heavenly Chancellery issues a Soul Passport by its own formulas: nine spheres, seven-year cycles, and the calculation.");
+  setText(".brand-txt b", "Soul Passport");
+  setText(".brand-txt span", "Heavenly Chancellery");
+  $("#navlinks").setAttribute("aria-label", "Sections");
+  ["Chancellery", "Protocol", "Petition", "Passport", "Access", "Physical"].forEach((name, i) => {
+    const link = $$("#navlinks a")[i];
+    if (link) link.textContent = name;
+  });
+  setText("#chancellery .eyebrow", "Registry of souls · desk VII · petition window");
+  const titleWord = $("#chancellery .l1:not(.l2) span");
+  if (titleWord) titleWord.textContent = "Soul";
+  setText("#chancellery .l2 em", "Passport");
+  setText(".hero-sub", "A document issued once — and for life.");
+  setText(".hero-p", "A name and a date of birth become a document: nine spheres, seven-year cycles, and a matrix where every addition is visible. Not a prediction and not a horoscope — a tool of self-knowledge.");
+  const heroBtns = $$("#chancellery .hero-cta a");
+  if (heroBtns[0]) heroBtns[0].textContent = "File a petition";
+  if (heroBtns[1]) heroBtns[1].textContent = "Open the document";
+  const chips = $$("#chancellery .hero-meta .chip");
+  if (chips[0]) chips[0].lastChild.textContent = " Registry open";
+  if (chips[1]) chips[1].firstChild.textContent = "Records: ";
+  if (chips[2]) chips[2].firstChild.textContent = "Chancellery time: ";
+  const sealA = document.querySelector('textPath[href="#sealPathA"]');
+  if (sealA) sealA.textContent = "ISSUED FOR LIFE BY THE HEAVENLY CHANCELLERY · ISSUED FOR LIFE BY THE HEAVENLY CHANCELLERY · ";
+  const sealB = document.querySelector('textPath[href="#sealPathB"]');
+  if (sealB) sealB.textContent = "NAME · DATE · NINE SPHERES · CYCLES · RESONANCE · NAME · DATE · ";
+  const sealC = document.querySelector('textPath[href="#sealPathC"]');
+  if (sealC) sealC.textContent = "EDITION OF 300 · NAME ENGRAVED · SOLSTICE · ";
+  $$(".float-doc").forEach((el, i) => {
+    const copy = [
+      ["FORM 7-Δ", "petition for issue"],
+      ["MARK", "term: ∞"],
+      ["EDITION 300", "physical passport"],
+    ][i];
+    if (!copy) return;
+    const b = $("b", el);
+    if (b) b.textContent = copy[0];
+    el.lastChild.textContent = copy[1];
+  });
+  setText("#protocol .eyebrow", "Issue protocol");
+  const protoH = $("#protocol h2");
+  if (protoH) protoH.innerHTML = "Four windows<br><em>of one chancellery</em>";
+  const steps = $$("#protocol .step");
+  const stepCopy = [
+    ["Window 01", "Free", "Petition", "Surname, first name, middle name, and date of birth. No email and no password."],
+    ["Window 02", "Instant", "Calculation", "The basic version shows at once the moment of manifestation of four spheres. Formulas and the other readings are not included."],
+    ["Window 03", "Basic version", "Document in hand", "The moment of manifestation: physical body, life task, Higher Self, and social task."],
+    ["Window 04", "One payment", "Full access", "After confirmation in Telegram the whole passport opens on the site. The bot sends the PDF and access to the app."],
+  ];
+  steps.forEach((step, i) => {
+    const row = stepCopy[i];
+    if (!row) return;
+    const bits = $$(".step-i span", step);
+    if (bits[0]) bits[0].textContent = row[0];
+    if (bits[1]) bits[1].textContent = row[1];
+    const h = $("h3", step);
+    const p = $("p", step);
+    if (h) h.textContent = row[2];
+    if (p) p.textContent = row[3];
+  });
+  setText("#registry .eyebrow", "Reception window · form 7-Δ");
+  const regH = $("#registry h2");
+  if (regH) regH.innerHTML = "Petition for a <em>Soul Passport</em>";
+  setText("#registry .lead", "As in your official document.");
+  setText("#registry h3", "Application");
+  const formNote = $("#registry .form-head p");
+  if (formNote) formNote.textContent = "Every field is checked here";
+  setText("#fLast label", "Surname");
+  setText("#fFirst label", "First name");
+  const midLabel = $("#fMiddle label");
+  if (midLabel) midLabel.innerHTML = "Middle name <span>— if you have one</span>";
+  setText("#fDob label", "Date of birth");
+  const consent = $("#fConsent span");
+  if (consent) consent.textContent = "I understand that a Soul Passport is a tool of self-reflection, not a prediction and not medical advice.";
+  const actions = $$("#regForm .form-actions .btn");
+  if (actions[0]) actions[0].textContent = "File a petition";
+  if (actions[1]) actions[1].textContent = "Example: Maleev";
+  const formNo = $(".form-no");
+  if (formNo) formNo.innerHTML = "FORM 7-Δ<br>REGISTRY OF SOULS<br><span id=\"formDate\">—</span>";
+  setText("#fLast .err", "Enter the surname in letters");
+  setText("#fFirst .err", "Enter the first name in letters");
+  setText("#fMiddle .err", "Letters, a space, and a hyphen only");
+  setText("#fDob .err", "Choose a real date");
+  ["Day", "Month", "Year"].forEach((name, i) => {
+    const sel = [$("#iDay"), $("#iMonth"), $("#iYear")][i];
+    if (sel) sel.setAttribute("aria-label", name);
+  });
+  $("#sndBtn").setAttribute("aria-label", "Chancellery sound: off");
+  $("#iLast").placeholder = "Maleev";
+  $("#iFirst").placeholder = "Egor";
+  $("#iMiddle").placeholder = "Olegovich";
+  setText("#passport .eyebrow", "Issue of the document");
+  const passH = $("#passport h2");
+  if (passH) passH.innerHTML = "Your <em>Soul Passport</em>";
+  ["Spheres", "Energies", "Cycles", "Matrix", "Resonance"].forEach((name, i) => {
+    const tab = $$("#passport .tab")[i];
+    if (tab) tab.textContent = name;
+  });
+  setText("#pdfBtn", "PDF in the bot");
+  setText("#shareBtn", "Link");
+  setText("#newBtn", "New petition");
+  setText("#access .eyebrow", "Chancellery till");
+  const accH = $("#access h2");
+  if (accH) accH.innerHTML = "One payment. <em>Site, bot, and app.</em>";
+  const accLead = $("#access .lead");
+  if (accLead) accLead.textContent = `One payment of ${OFFICE.price}. The button opens the bot with the name and date already filled in. Telegram Stars confirms it there. When the payment is confirmed, the whole passport opens on this page.`;
+  ["On the site", "In the bot", "In the app"].forEach((name, i) => {
+    const card = $$("#access .unlock")[i];
+    if (!card) return;
+    const b = $("b", card);
+    if (b) b.textContent = name;
+  });
+  const unlockText = [
+    "Every sphere, the risks, the recommendations, the cycles, and the formulas — here, after confirmation.",
+    "The PDF and the full reading arrive in Telegram when the payment is confirmed.",
+    "A separate access in Telegram: spheres, the cycle, and the personal matrix.",
+  ];
+  $$("#access .unlock span").forEach((el, i) => { if (unlockText[i]) el.textContent = unlockText[i]; });
+  setText(".price-tag", "Full access · once");
+  setText(".price-sub", "Telegram Stars · paid in the bot");
+  $$("#access .incl li span").forEach((el, i) => {
+    const lines = [
+      "The whole passport on the site after confirmation",
+      "The full reading of nine spheres",
+      "Risks, recommendations, and seven-year cycles",
+      "The calculation formulas and the resonance of two passports",
+      "A PDF in Telegram after confirmation",
+      "Access to the app in Telegram",
+    ];
+    if (lines[i]) el.textContent = lines[i];
+  });
+  const payMeta = $("#access .price-card .meta-list");
+  const payCopies = $("#access .price-card .form-actions");
+  if (payMeta) payMeta.hidden = true;
+  if (payCopies) payCopies.hidden = true;
+  setText("#buyBtn", "Open my Soul Passport");
+  const heads = $$(".cmp th");
+  ["Section", "On the site", "In the bot"].forEach((name, i) => { if (heads[i]) heads[i].textContent = name; });
+  const rows = [
+    ["Manifestation of four spheres", "at once", "yes"],
+    ["The whole passport", "after confirmation", "after confirmation"],
+    ["PDF", "in the bot", "after confirmation"],
+    ["The Telegram app", "in the bot", "after confirmation"],
+  ];
+  $$(".cmp tbody tr").forEach((tr, i) => {
+    const cells = rows[i];
+    if (!cells) return;
+    $$("td", tr).forEach((td, j) => { td.textContent = cells[j]; });
+  });
+  setText("#physical .eyebrow", "Special desk · closed edition");
+  const physH = $("#physical h2");
+  if (physH) physH.innerHTML = "Physical <em>Soul Passport</em>";
+  const physLead = $("#physical .lead");
+  if (physLead) physLead.textContent = "An edition of 300. The queue opens toward the winter solstice. The number is kept only in this browser.";
+  setText("#physical .k", "Edition of 300");
+  setText("#physical .t", "Soul Passport");
+  setText("#physical .s", "Leather · brass · embossing · 300 g/m²");
+  setText("#physical h3", "Until the winter solstice");
+  ["days", "hours", "minutes", "seconds"].forEach((name, i) => {
+    const label = $$("#physical .cd span")[i];
+    if (label) label.textContent = name;
+  });
+  const specs = [
+    ["Cover", "embossing, the personal numbers of the passport"],
+    ["Block", "spreads for the nine spheres"],
+    ["Insert", "a map of the seven-year cycles"],
+    ["Number", "001–300 in the owners' register"],
+  ];
+  $$("#physical .spec-list li").forEach((li, i) => {
+    const row = specs[i];
+    if (!row) return;
+    const b = $("b", li);
+    const span = $("span", li);
+    if (b) b.textContent = row[0];
+    if (span) span.textContent = row[1];
+  });
+  $$("footer h5").forEach((el, i) => {
+    el.textContent = ["Heavenly Chancellery", "Windows", "Order"][i] || el.textContent;
+  });
+  const footP = $("footer p");
+  if (footP) footP.textContent = "A Soul Passport is a tool of self-knowledge. It is not a prediction and not medical, legal, or financial advice.";
+  const footLinks = $$("footer .foot a");
+  ["File a petition", "Document", "Access", "Physical edition", "Protocol", "Bot"].forEach((name, i) => {
+    if (footLinks[i]) footLinks[i].textContent = name;
+  });
+  const botLink = $$("footer a[href*='t.me']")[0];
+  if (botLink && OFFICE.botUrl) botLink.href = OFFICE.botUrl;
+  const footB = $$(".foot-b span");
+  if (footB[0]) footB[0].textContent = "The name stays in the browser";
+  if (footB[1]) footB[1].textContent = "Registry of souls · desk VII";
+  setText("#issuing .iss-sub", "The chancellery is calculating");
+  setText("#issuing h3", "The passport is being assembled");
+  ["Letters of the name", "Nine spheres", "Seven-year cycle", "Document"].forEach((name, i) => {
+    const span = $$("#issSteps span")[i];
+    if (span) span.textContent = name;
+  });
+  setText("#issSkip", "Skip");
+  $("#issuing").setAttribute("aria-label", "Assembling the document");
+  setText("#checkout .modal-h b", "Till");
+  $("#checkout").setAttribute("aria-label", "Payment");
+  $("#coClose").setAttribute("aria-label", "Close");
+  setText("#confirm .modal-h b", "New petition");
+  $("#confirm").setAttribute("aria-label", "New petition");
+  $("#cfClose").setAttribute("aria-label", "Close");
+  const confirmLead = $("#confirm .lead");
+  if (confirmLead) confirmLead.textContent = "The current document will be erased from this browser.";
+  setText("#cfYes", "Start again");
+  setText("#cfNo", "Keep it");
+  setText(".scroll-cue span", "Below");
+}
+
 async function main() {
+  applyEnglishPage();
   load();
   fromQuery();
   accessFromQuery();
@@ -1181,7 +1416,7 @@ async function main() {
       const res = await fetch("content.json");
       CONTENT = await res.json();
     } catch (e) {
-      toast("Тексты сфер не загрузились. Числа всё равно считаются.", "err");
+      toast(tr("Тексты сфер не загрузились. Числа всё равно считаются.", "The sphere texts did not load. The numbers are still calculated."), "err");
     }
   }
   fillDateSelects($("#iDay"), $("#iMonth"), $("#iYear"), state.profile || null);
@@ -1191,8 +1426,8 @@ async function main() {
     $("#iMiddle").value = state.profile.middle || "";
     $("#iConsent").checked = true;
   }
-  $("#formDate").textContent = new Date().toLocaleDateString("ru-RU");
-  $("#priceVal").textContent = PRICE;
+  $("#formDate").textContent = new Date().toLocaleDateString(EN ? "en-GB" : "ru-RU");
+  $("#priceVal").textContent = EN ? OFFICE.price : PRICE;
   faq();
   bind();
   bindNav();

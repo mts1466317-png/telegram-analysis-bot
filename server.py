@@ -5,7 +5,7 @@ import threading
 import traceback
 from typing import Optional
 
-from flask import Flask, request, send_from_directory, jsonify
+from flask import Flask, Response, request, send_from_directory, jsonify
 from telegram import MenuButtonWebApp, Update, WebAppInfo
 from telegram.ext import (
     ApplicationBuilder,
@@ -65,6 +65,7 @@ from bot import (
     practitioner_list_cmd,
     stars_precheckout,
     stars_successful_payment,
+    passport_star_price,
     MINI_APP_URL,
     create_site_handoff,
     site_pass_status,
@@ -283,22 +284,81 @@ def site_assets(filename: str):
 
 OFFICE_DIR = os.path.join(SITE_DIR, "office")
 BASIC_SPHERES = ("physical", "life", "higher", "social")
+_OFFICE_BODY_SOURCES = (
+    ("physical", "PHYSICAL_BODY"),
+    ("astral", "ASTRAL_BODY"),
+    ("mental", "MENTAL_BODY"),
+    ("life", "LIFE_TASK_BODY"),
+    ("egregor", "ANCESTRAL_EGREGOR_BODY"),
+    ("higher", "HIGHER_SELF_BODY"),
+    ("program", "ANCESTRAL_PROGRAM_BODY"),
+    ("social", "SOCIAL_TASK_BODY"),
+    ("combo", "TASK_COMBO_BODY"),
+)
 
 
-def public_office_content():
-    """Базовый паспорт: только момент проявленности четырёх сфер."""
-    with open(os.path.join(OFFICE_DIR, "content.json"), encoding="utf-8") as handle:
-        data = json.load(handle)
+def office_boot_payload() -> dict:
+    if is_en():
+        stars = passport_star_price()
+        price = f"{stars:,}".replace(",", "\u00a0") + " Stars"
+        return {"locale": "en", "pay": "stars", "price": price, "botUrl": PUBLIC_BOT_URL}
+    return {"locale": "ru", "pay": "card", "price": "3 333 ₽", "botUrl": PUBLIC_BOT_URL}
+
+
+def _trim_office_bodies(source: dict, full: bool) -> dict:
     bodies = {}
-    source = data.get("bodies") or {}
-    for key in BASIC_SPHERES:
-        block = source.get(key) or {}
+    allowed = None if full else set(BASIC_SPHERES)
+    for key, block in source.items():
+        if allowed is not None and key not in allowed:
+            continue
+        if not isinstance(block, dict):
+            continue
+        if full:
+            bodies[key] = block
+            continue
         bodies[key] = {
             name: {"manifestation": entry.get("manifestation", "")}
             for name, entry in block.items()
             if isinstance(entry, dict)
         }
-    return jsonify({"planets": data.get("planets") or {}, "bodies": bodies})
+    return bodies
+
+
+def english_office_document(full: bool) -> dict:
+    from app_locale import PLANET_LABELS_EN, PLANET_LABELS_RU
+    from locales import content_en
+
+    planets = {str(num): label for num, label in PLANET_LABELS_EN.items() if num <= 9}
+    keys = {str(num): label for num, label in PLANET_LABELS_RU.items() if num <= 9}
+    source = {}
+    for sphere_id, attr in _OFFICE_BODY_SOURCES:
+        source[sphere_id] = getattr(content_en, attr)
+    document = {
+        "planets": planets,
+        "keys": keys,
+        "bodies": _trim_office_bodies(source, full),
+    }
+    if full:
+        document["cycle"] = content_en.CYCLE_BODY
+    return document
+
+
+def load_office_document(full: bool) -> dict:
+    if is_en():
+        return english_office_document(full)
+    with open(os.path.join(OFFICE_DIR, "content.json"), encoding="utf-8") as handle:
+        data = json.load(handle)
+    if full:
+        return data
+    return {
+        "planets": data.get("planets") or {},
+        "bodies": _trim_office_bodies(data.get("bodies") or {}, False),
+    }
+
+
+def public_office_content():
+    """Базовый паспорт: только момент проявленности четырёх сфер."""
+    return jsonify(load_office_document(False))
 
 
 @app.route("/mysoulpassport/handoff", methods=["POST"])
@@ -314,7 +374,8 @@ def office_handoff():
             payload.get("y"),
         )
     except ValueError:
-        return jsonify({"error": "Проверьте имя и дату"}), 400
+        message = "Check the name and the date" if is_en() else "Проверьте имя и дату"
+        return jsonify({"error": message}), 400
     base = PUBLIC_BOT_URL.split("?")[0].rstrip("/")
     return jsonify({"url": f"{base}?start=s{code}", "code": code})
 
@@ -332,8 +393,7 @@ def _access_profile(profile: dict) -> dict:
 
 
 def full_office_content():
-    with open(os.path.join(OFFICE_DIR, "content.json"), encoding="utf-8") as handle:
-        return jsonify(json.load(handle))
+    return jsonify(load_office_document(True))
 
 
 def _no_store(response):
@@ -361,6 +421,14 @@ def office_full(code: str):
     return _no_store(full_office_content())
 
 
+@app.route("/mysoulpassport/boot.js", methods=["GET"])
+def office_boot():
+    body = "window.OFFICE=" + json.dumps(office_boot_payload(), ensure_ascii=False) + ";"
+    response = Response(body, mimetype="application/javascript")
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
 @app.route("/mysoulpassport", methods=["GET"])
 @app.route("/mysoulpassport/", methods=["GET"])
 def office_index():
@@ -373,6 +441,10 @@ def office_index():
 def office_assets(filename: str):
     if filename == "content.json":
         return public_office_content()
+    if filename == "energies.js" and is_en():
+        response = send_from_directory(OFFICE_DIR, "energies.en.js")
+        response.headers["Cache-Control"] = "no-cache"
+        return response
     return send_from_directory(OFFICE_DIR, filename)
 
 
