@@ -42,7 +42,8 @@ const RECIPIENT = "Егор Малеев";
 
 function reduceNumber(n) {
   n = Math.abs(Math.round(Number(n) || 0));
-  while (n > 9 && !MASTERS.has(n)) {
+  // Мастер-числа на паузе: свёртка идёт до одной цифры, формулы сложения те же.
+  while (n > 9) {
     n = String(n).split("").reduce((a, d) => a + Number(d), 0);
   }
   return n;
@@ -313,10 +314,9 @@ function energyDigitSum(n) {
   return [...String(Math.abs(Number(n) || 0))].reduce((a, d) => a + Number(d), 0);
 }
 
-function energyReduce(n, master) {
+function energyReduce(n) {
   n = Math.abs(Math.round(Number(n) || 0));
   while (n > 9) {
-    if (master && (n === 11 || n === 22 || n === 33)) return n;
     n = [...String(n)].reduce((a, d) => a + Number(d), 0);
   }
   return n || 9;
@@ -338,8 +338,7 @@ function energiesOf(p) {
   const present = new Set(letters.map((ch) => SEQ[ch]));
   const missing = [];
   for (let i = 1; i <= 9; i += 1) if (!present.has(i)) missing.push(i);
-  const lifeRaw = energyReduce(energyDigitSum(p.day) + energyDigitSum(p.month) + energyDigitSum(p.year), true);
-  const lifeBase = lifeRaw > 9 ? energyReduce(lifeRaw) : lifeRaw;
+  const lifeBase = energyReduce(energyDigitSum(p.day) + energyDigitSum(p.month) + energyDigitSum(p.year));
   const nums = {
     will: lifeBase,
     mind: energyReduce(wSum[0] || sum),

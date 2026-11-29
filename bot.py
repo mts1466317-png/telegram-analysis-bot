@@ -1373,8 +1373,10 @@ _load_en_content_if_needed()
 # =========================
 
 def reduce_number(n: int) -> int:
-    while n > 9 and n not in MASTER_NUMBERS:
-        n = sum(int(d) for d in str(n))
+    # Мастер-числа на паузе: 11, 22, 33 и остальные тоже сворачиваются до одной цифры.
+    # Сами формулы не меняются, меняется только остановка свёртки.
+    while n > 9:
+        n = sum(int(d) for d in str(abs(n)))
     return n
 
 def _letter_value(ch: str) -> int:
