@@ -131,6 +131,8 @@ UI = {
         "btn_share": "📢 Поделиться с другом",
         "btn_feedback": "💬 Оставить отзыв",
         "btn_consult": "🕊 Записаться на личный разбор",
+        "btn_write_master": "Написать мастеру",
+        "consult_url": "https://t.me/AngeleonOfficial",
         "section_cycle_n": "Текущий 7-летний цикл ({n}-й)",
         "latin_only_error": "",
         "btn_open_passport": "✨ Открыть Паспорт Души",
@@ -253,6 +255,7 @@ UI = {
         "btn_new_reading": "🔮 New reading",
         "btn_support_project": "💝 Support the project",
         "btn_consult_contact": "💬 Contact for a consultation",
+        "btn_write_master": "Write to the master",
         "consult_url": "https://t.me/AngeleonOfficial",
         "btn_back": "⬅️ Back",
         "support_text": (

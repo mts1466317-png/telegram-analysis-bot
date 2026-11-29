@@ -3558,7 +3558,7 @@ async def main_menu_callback(update: Update, context: ContextTypes.DEFAULT_TYPE)
         )
 
         keyboard = InlineKeyboardMarkup([
-            [InlineKeyboardButton("Написать мастеру", url="https://t.me/octaviachi")],
+            [InlineKeyboardButton(t("btn_write_master"), url=t("consult_url"))],
             [InlineKeyboardButton("⬅️ Назад", callback_data="back_menu")]
         ])
 
