@@ -527,6 +527,7 @@ function renderPassport() {
 }
 
 function setTab(id) {
+  if (id === "matrix") id = "spheres";
   $$(".tab").forEach((t) => {
     const on = t.dataset.tab === id;
     t.classList.toggle("on", on);
