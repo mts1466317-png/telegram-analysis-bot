@@ -276,11 +276,13 @@ function sphereCard(s, index) {
     ? `<div class="lenses">${lenses || `<p class="essay">Текст проявленности не загрузился.</p>`}${paidLenses}</div>`
     : "";
   const veil = open ? "" : `<div class="veil"><div class="veil-in"><p>Полный паспорт</p><button class="btn sm" type="button" data-act="buy">Реквизиты</button></div></div>`;
-  const detail = open ? `${num}<span class="sph-planet" hidden> · ${esc(planetName(num))}</span>` : "после оплаты в боте";
+  const detail = open
+    ? `<span class="sph-score" hidden>${num}<span class="sph-planet" hidden> · ${esc(planetName(num))}</span></span>`
+    : `<span>после оплаты в боте</span>`;
   return `<article class="sphere${expanded ? " open" : ""}${open ? "" : " locked"}" style="--sc:${s.color}" data-sph="${index}">
     <button class="sph-top" type="button" data-act="toggle" aria-expanded="${expanded ? "true" : "false"}">
-      <span class="sph-n">${pad(index + 1)}</span>
-      <span class="sph-t"><b>${esc(s.title)}</b><em class="about">${esc(s.about)}</em><span>${detail}</span></span>
+      <span class="sph-n" hidden>${pad(index + 1)}</span>
+      <span class="sph-t"><b>${esc(s.title)}</b><em class="about">${esc(s.about)}</em>${detail}</span>
       <svg class="sph-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M6 9l6 6 6-6"/></svg>
     </button>
     <div class="sph-body"><div class="sph-inner">${body}</div></div>
@@ -359,8 +361,8 @@ function energyCard(e, index) {
   const body = `<div class="lenses">${lens("m", "Проявленность", e.m[n - 1])}${lens("r", "Перекос", e.r[n - 1])}${lens("p", "Практика", e.p[n - 1])}</div>`;
   return `<article class="sphere" style="--sc:${e.c}" data-sph="${index}">
     <button class="sph-top" type="button" data-act="toggle" aria-expanded="false">
-      <span class="sph-n">${pad(index + 1)}</span>
-      <span class="sph-t"><b>${esc(e.t)}</b><em class="about">${esc(e.s)}</em><span>${n}</span></span>
+      <span class="sph-n" hidden>${pad(index + 1)}</span>
+      <span class="sph-t"><b>${esc(e.t)}</b><em class="about">${esc(e.s)}</em><span class="sph-score" hidden>${n}</span></span>
       <svg class="sph-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M6 9l6 6 6-6"/></svg>
     </button>
     <div class="sph-body"><div class="sph-inner">${body}</div></div>
