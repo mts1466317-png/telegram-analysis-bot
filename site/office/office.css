@@ -28,14 +28,14 @@ body{
 }
 ::selection{background:rgba(240,180,41,.3);color:#fff}
 /* --- скроллбары в языке артефакта --- */
-*{scrollbar-width:thin;scrollbar-color:var(--gold) rgba(10,13,34,.9)}
+*{scrollbar-width:thin}
 ::-webkit-scrollbar{width:11px;height:11px}
 ::-webkit-scrollbar-track{background:linear-gradient(180deg,#07091a,#0d1130);border-left:1px solid rgba(154,163,199,.12)}
 ::-webkit-scrollbar-thumb{
-  background:linear-gradient(180deg,var(--gold),var(--violet-lt) 60%,var(--cyan));
+  background:linear-gradient(180deg,#8b5cf6,#ff3d8b 46%,#4c8dff 78%,#37e0f0);
   border:2px solid #07091a;border-radius:20px;
 }
-::-webkit-scrollbar-thumb:hover{background:linear-gradient(180deg,#ffd166,var(--magenta) 60%,var(--cyan))}
+::-webkit-scrollbar-thumb:hover{background:linear-gradient(180deg,#a78bfa,#ff3d8b 42%,#37e0f0)}
 ::-webkit-scrollbar-corner{background:#07091a}
 
 /* ============================================================
