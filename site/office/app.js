@@ -879,37 +879,77 @@ function bindSound() {
   if (!b) return;
   let ctx = null;
   let master = null;
+  let timer = null;
+  let step = 0;
+  const STEP = 0.92;
+  const PHRASE = [349.23, 440, 523.25, 659.25, 587.33, 493.88, 523.25, 440, 392, 349.23, 0, 523.25, 440, 349.23, 0, 0];
+
+  function tone(time, freq, dur, level, type) {
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(freq, time);
+    g.gain.setValueAtTime(0.0001, time);
+    g.gain.exponentialRampToValueAtTime(level, time + 0.045);
+    g.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+    o.connect(g);
+    g.connect(master);
+    o.start(time);
+    o.stop(time + dur + 0.06);
+  }
+
+  function play(time, freq) {
+    if (!freq) return;
+    tone(time, freq, 1.85, 0.07, "sine");
+    tone(time, freq * 2, 1.2, 0.016, "triangle");
+  }
+
+  function tick() {
+    if (!ctx || b.dataset.on !== "1") return;
+    play(ctx.currentTime + 0.05, PHRASE[step % PHRASE.length]);
+    step += 1;
+    timer = window.setTimeout(tick, STEP * 1000);
+  }
+
+  function ensure() {
+    if (ctx) return true;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return false;
+    ctx = new AC();
+    master = ctx.createGain();
+    master.gain.value = 0.0001;
+    master.connect(ctx.destination);
+    [174.61, 261.63].forEach((freq, i) => {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = "sine";
+      o.frequency.value = freq;
+      g.gain.value = i ? 0.018 : 0.03;
+      o.connect(g);
+      g.connect(master);
+      o.start();
+    });
+    return true;
+  }
+
   function set(on) {
     state.sound = on;
     save();
     b.dataset.on = on ? "1" : "0";
     b.setAttribute("aria-pressed", String(on));
     b.setAttribute("aria-label", "Звук канцелярии: " + (on ? "включён" : "выключен"));
-    if (on && !ctx) {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return;
-      ctx = new AC();
-      master = ctx.createGain();
-      master.gain.value = 0.0001;
-      master.connect(ctx.destination);
-      const g = ctx.createGain();
-      g.gain.value = 0.05;
-      g.connect(master);
-      [55, 82.5, 110].forEach((f, i) => {
-        const o = ctx.createOscillator();
-        o.type = i === 2 ? "triangle" : "sine";
-        o.frequency.value = f;
-        const og = ctx.createGain();
-        og.gain.value = 0.25;
-        o.connect(og);
-        og.connect(g);
-        o.start();
-      });
-    }
-    if (ctx && master) {
+    if (on) {
+      if (!ensure()) return;
       if (ctx.state === "suspended") ctx.resume();
-      master.gain.setTargetAtTime(on ? 0.45 : 0, ctx.currentTime, 0.4);
+      master.gain.setTargetAtTime(0.42, ctx.currentTime, 0.7);
+      if (!timer) tick();
+      return;
     }
+    if (timer) {
+      clearTimeout(timer);
+      timer = null;
+    }
+    if (ctx && master) master.gain.setTargetAtTime(0, ctx.currentTime, 0.4);
   }
   b.addEventListener("click", () => set(b.dataset.on !== "1"));
 }
