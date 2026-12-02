@@ -6,15 +6,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <base href="/webapp/">
   <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;1,300&family=Jost:wght@300;400;500&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <link rel="stylesheet" href="style.css?v=18" />
+  <link rel="stylesheet" href="style.css?v=19" />
 </head>
 <body>
   <div class="cosmos-bg" aria-hidden="true">
     <div class="cosmos-nebula nebula-1"></div>
     <div class="cosmos-nebula nebula-2"></div>
     <div class="cosmos-nebula nebula-3"></div>
+    <div class="cosmos-stars"></div>
   </div>
 
   <div id="screen-loading" class="screen">
@@ -28,6 +29,7 @@
 
   <div id="screen-cover" class="screen hidden">
     <div class="cover-inner">
+      <p class="shell-kicker">Небесная канцелярия</p>
       <p class="cover-label">Паспорт Души</p>
       <h1 id="cover-name" class="cover-name"></h1>
       <p id="cover-date" class="cover-date"></p>
@@ -39,13 +41,16 @@
   <div id="screen-app" class="screen app-screen hidden">
     <header class="app-header">
       <button type="button" id="back-cover-btn" class="btn-ghost" aria-label="Назад">←</button>
-      <h2 class="app-header-title">Паспорт Души</h2>
+      <div class="app-header-copy">
+        <p class="shell-kicker">Небесная канцелярия</p>
+        <h2 class="app-header-title">Паспорт Души</h2>
+      </div>
     </header>
 
     <main id="tab-panel" class="tab-panel" role="tabpanel"></main>
     <nav class="bottom-nav" id="tab-bar" role="tablist"></nav>
   </div>
 
-  <script src="app.js?v=20"></script>
+  <script src="app.js?v=21"></script>
 </body>
 </html>

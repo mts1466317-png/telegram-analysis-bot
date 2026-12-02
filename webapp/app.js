@@ -54,6 +54,7 @@ const UI = {
     brandSynergy: "Синергия с основателем",
     brandEnergy: "Энергия даты запуска",
     pdfReady: "Полный документ уже ваш. Его можно забрать файлом.",
+    kicker: "Небесная канцелярия",
     pdfLocked: "Полный паспорт собирает все семь слоёв, карту ресурсов, точки роста и четыре эпохи.",
     pdfDownload: "Скачать Паспорт души",
     pdfFail: "PDF сейчас не собрался.",
@@ -114,6 +115,7 @@ const UI = {
     brandSynergy: "Synergy with the founder",
     brandEnergy: "Launch-date energy",
     pdfReady: "The full document is yours. You can take it as a file.",
+    kicker: "Heavenly Chancellery",
     pdfLocked: "The full passport gathers all seven layers, the resource map, the growth points, and the four life epochs.",
     pdfDownload: "Download the Soul Passport",
     pdfFail: "The PDF could not be assembled.",
@@ -143,6 +145,13 @@ const openPassportBtn = document.getElementById("open-passport-btn");
 const backCoverBtn = document.getElementById("back-cover-btn");
 
 const TAB_IDS = ["today", "passport", "pair", "brand", "pdf"];
+const TAB_ICON = {
+  today: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
+  passport: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3.5" width="16" height="17" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8 8h8M8 12h8M8 16h5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
+  pair: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="9" r="2.4" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="16" cy="9" r="2.4" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M4.5 18c.6-2.4 2.2-3.6 3.5-3.6s2.9 1.2 3.5 3.6M12.5 18c.6-2.4 2.2-3.6 3.5-3.6s2.9 1.2 3.5 3.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
+  brand: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 14.2 9l5.8.4-4.5 3.7 1.4 5.6L12 15.8 7.1 18.7 8.5 13 4 9.4 9.8 9z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>',
+  pdf: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h7l5 5V20a1.5 1.5 0 0 1-1.5 1.5h-10.5A1.5 1.5 0 0 1 5.5 20V5A1.5 1.5 0 0 1 7 3.5z" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M14 3.8V9h5" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>',
+};
 let L = UI.ru;
 let contentData = null;
 let reading = null;
@@ -181,6 +190,9 @@ function applyLocale(locale) {
   if (loading) loading.textContent = L.loading;
   const errorTitle = document.querySelector("#screen-error h1");
   if (errorTitle) errorTitle.textContent = L.errorTitle;
+  document.querySelectorAll(".shell-kicker").forEach((node) => {
+    node.textContent = L.kicker;
+  });
   const coverLabel = document.querySelector(".cover-label");
   if (coverLabel) coverLabel.textContent = L.title;
   const headerTitle = document.querySelector(".app-header-title");
@@ -606,7 +618,7 @@ function renderTab(id) {
 
 function showTab(id) {
   activeTab = TAB_IDS.includes(id) ? id : "today";
-  tabBar.innerHTML = TAB_IDS.map((tabId) => `<button type="button" class="tab-btn${tabId === activeTab ? " active" : ""}" data-tab="${tabId}" role="tab">${escapeHtml(L.tabs[tabId])}</button>`).join("");
+  tabBar.innerHTML = TAB_IDS.map((tabId) => `<button type="button" class="tab-btn${tabId === activeTab ? " active" : ""}" data-tab="${tabId}" role="tab"><span class="tab-icon">${TAB_ICON[tabId]}</span><span class="tab-label">${escapeHtml(L.tabs[tabId])}</span></button>`).join("");
   tabBar.querySelectorAll(".tab-btn").forEach((btn) => {
     btn.addEventListener("click", () => showTab(btn.dataset.tab));
   });
