@@ -160,6 +160,8 @@ let V = null;
 let reading = null;
 let readingError = "";
 let readingTab = "today";
+let passportChapter = null;
+let bookOpening = false;
 const READING_TABS = ["today", "passport", "pair", "brand", "pdf"];
 
 function load() {
@@ -585,12 +587,40 @@ function renderTodayReading() {
     <h2 class="reading-h">${esc(today.headline || tr("Твой ритм на сегодня", "Your rhythm for today"))}</h2>${cards}`;
 }
 
+function chapterTitle(title) {
+  return String(title || "").replace(/^\d+\.\s*/, "");
+}
+
 function renderPassportReading() {
   const tab = reading?.tabs?.passport || {};
-  const sections = (tab.sections || []).map(readingSection).join("");
+  const sections = tab.sections || [];
   const synthesis = tab.synthesis || {};
-  const closing = synthesis.locked ? readingLocked(synthesis.title, synthesis.teaser) : readingOpen(synthesis);
-  return `${sections}${closing}`;
+  const contentsLabel = tr("Оглавление", "Contents");
+  if (passportChapter !== null) {
+    const body = passportChapter >= sections.length
+      ? (synthesis.locked ? readingLocked(synthesis.title, synthesis.teaser) : readingOpen(synthesis))
+      : readingSection(sections[passportChapter]);
+    return `<button type="button" class="toc-back" id="toc-back">${esc(contentsLabel)}</button>${body}`;
+  }
+  const rows = sections.map((section, index) => `<button type="button" class="toc-row${section.locked ? " is-locked" : ""}" data-chapter="${index}">
+      <span class="toc-num">${String(index + 1).padStart(2, "0")}</span>
+      <span class="toc-name">${esc(chapterTitle(section.title))}</span>
+      <span class="toc-mark">${section.locked ? "·" : ""}</span>
+    </button>`).join("");
+  const closingIndex = sections.length;
+  const closingTitle = chapterTitle(synthesis.title) || tr("Итог", "Balance");
+  const person = state.profile || {};
+  const who = [person.last, person.first, person.middle].filter(Boolean).join(" ");
+  return `<p class="holder">${esc(who)}</p>
+    <p class="reading-date">${esc(profileDate())}</p>
+    <p class="toc-label">${esc(contentsLabel)}</p>
+    <nav class="toc" aria-label="${esc(contentsLabel)}">${rows}
+      <button type="button" class="toc-row${synthesis.locked ? " is-locked" : ""}" data-chapter="${closingIndex}">
+        <span class="toc-num">${String(closingIndex + 1).padStart(2, "0")}</span>
+        <span class="toc-name">${esc(closingTitle)}</span>
+        <span class="toc-mark">${synthesis.locked ? "·" : ""}</span>
+      </button>
+    </nav>`;
 }
 
 function renderPairReading() {
@@ -690,6 +720,12 @@ function docPerson(prefix) {
 }
 
 function bindReading(id) {
+  if (id === "passport") {
+    $("#toc-back")?.addEventListener("click", () => setTab("passport", { chapter: null }));
+    $$("#p-reading [data-chapter]").forEach((button) => {
+      button.addEventListener("click", () => setTab("passport", { chapter: Number(button.dataset.chapter) }));
+    });
+  }
   if (id === "pair") {
     $("#docPairForm")?.addEventListener("submit", async (event) => {
       event.preventDefault();
@@ -835,8 +871,10 @@ function renderPassport() {
   bindReading(readingTab);
 }
 
-function setTab(id) {
-  readingTab = READING_TABS.includes(id) ? id : "today";
+function setTab(id, options = {}) {
+  const next = READING_TABS.includes(id) ? id : "today";
+  passportChapter = next === "passport" && options.chapter != null ? Number(options.chapter) : null;
+  readingTab = next;
   $$("#passport .tab").forEach((t) => {
     const on = t.dataset.tab === readingTab;
     t.classList.toggle("on", on);
@@ -1057,8 +1095,7 @@ function issue() {
     }
     overlay.classList.remove("on");
     updateStatus();
-    location.hash = "#passport";
-    setTab("today");
+    openIssuedDocument();
   };
   const timer = setInterval(() => {
     steps.forEach((el, i) => {
@@ -1070,6 +1107,70 @@ function issue() {
     if (step > steps.length) finish();
   }, 450);
   $("#issSkip").onclick = () => finish();
+}
+
+function turnCover(cover, duration) {
+  const start = performance.now();
+  return new Promise((resolve) => {
+    const step = () => {
+      const t = Math.min(1, (performance.now() - start) / duration);
+      const eased = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+      cover.style.transform = `rotateY(${(-158 * eased).toFixed(2)}deg)`;
+      if (t < 1) window.setTimeout(step, 16);
+      else resolve();
+    };
+    window.setTimeout(step, 16);
+  });
+}
+
+function fadeBook(layer, duration) {
+  const start = performance.now();
+  return new Promise((resolve) => {
+    const step = () => {
+      const t = Math.min(1, (performance.now() - start) / duration);
+      layer.style.opacity = String(1 - t);
+      if (t < 1) window.setTimeout(step, 16);
+      else resolve();
+    };
+    step();
+  });
+}
+
+function playSiteBook() {
+  const layer = $("#book-open");
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (!layer || reduce || bookOpening || !state.profile) return;
+  bookOpening = true;
+  const person = state.profile;
+  const kicker = layer.querySelector(".book-kicker");
+  const title = layer.querySelector(".book-title");
+  const owner = layer.querySelector(".book-owner");
+  const when = layer.querySelector(".book-when");
+  if (kicker) kicker.textContent = tr("Небесная канцелярия", "Heavenly Chancellery");
+  if (title) title.textContent = tr("Паспорт Души", "Soul Passport");
+  if (owner) owner.textContent = [person.last, person.first, person.middle].filter(Boolean).join(" ");
+  if (when) when.textContent = profileDate();
+  const cover = layer.querySelector(".book-cover3d");
+  layer.style.opacity = "1";
+  if (cover) cover.style.transform = "rotateY(0deg)";
+  layer.hidden = false;
+  const finish = () => {
+    layer.hidden = true;
+    layer.style.opacity = "";
+    if (cover) cover.style.transform = "";
+    bookOpening = false;
+  };
+  if (!cover) {
+    finish();
+    return;
+  }
+  turnCover(cover, 1050).then(() => fadeBook(layer, 420)).then(finish);
+}
+
+function openIssuedDocument() {
+  if (location.hash !== "#passport") location.hash = "#passport";
+  setTab("passport", { chapter: null });
+  playSiteBook();
 }
 
 function bindNav() {
@@ -1551,6 +1652,11 @@ function bind() {
     $("#iYear").value = "1997";
     liveReadout();
   });
+  $("#openDocumentBtn")?.addEventListener("click", (event) => {
+    if (!state.profile || !reading) return;
+    event.preventDefault();
+    openIssuedDocument();
+  });
   $("#navCta").addEventListener("click", () => {
     if (!state.profile) location.hash = "#registry";
     else if (!state.paid) showBuy();
@@ -1600,6 +1706,7 @@ function bind() {
     state.accessCode = null;
     reading = null;
     readingError = "";
+    passportChapter = null;
     save();
     closeModal("confirm");
     setTab("today");
@@ -1938,7 +2045,7 @@ async function main() {
   setInterval(solstice, 1000);
   renderWaitlist();
   liveReadout();
-  renderPassport();
+  setTab(state.profile ? "passport" : "today");
   updateStatus();
   watchAccess();
   window.addEventListener("focus", refreshAccess);
