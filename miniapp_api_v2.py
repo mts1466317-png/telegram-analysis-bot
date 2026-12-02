@@ -7,7 +7,19 @@
 - Полный доступ (все 7 слоёв + Итоговый синтез)
 """
 
-RESOURCE_TITLE = "2. Карта ресурсов — сильные стороны и их уровень"
+RESOURCE_TITLE = "2. Сильные стороны"
+
+# Названия глав в оглавлении: без образов, чтобы строку понимали без пояснения.
+PLAIN_TITLES = {
+    "layer_1": "1. Характер и жизненная задача",
+    "layer_2": RESOURCE_TITLE,
+    "layer_3": "3. Таланты, желания и первое впечатление",
+    "layer_4": "4. Тело, чувства и мысли",
+    "layer_5": "5. Где труднее и куда расти",
+    "layer_6": "6. Работа, деньги и отношения",
+    "layer_7": "7. Периоды жизни",
+}
+SYNTHESIS_TITLE = "Итог"
 
 
 def _teaser_text(text: str, max_chars: int = 95) -> str:
@@ -68,7 +80,7 @@ def build_miniapp_payload(passport: dict, is_paid: bool = False) -> dict:
             continue
         if lid == "layer_7":
             epochs = layer.get("epochs") or []
-            title = "7. Периоды жизни — четыре эпохи"
+            title = PLAIN_TITLES["layer_7"]
             if is_paid:
                 passport_sections.append({
                     "id": lid,
@@ -128,12 +140,17 @@ def build_miniapp_payload(passport: dict, is_paid: bool = False) -> dict:
                 "teaser": _teaser_text(teaser_source),
             })
 
+    for section in passport_sections:
+        plain = PLAIN_TITLES.get(section.get("id"))
+        if plain:
+            section["title"] = plain
+
     synthesis = passport.get("synthesis", {})
     synthesis_block = (
-        {**synthesis, "locked": False}
+        {**synthesis, "title": SYNTHESIS_TITLE, "locked": False}
         if is_paid
         else {
-            "title": synthesis.get("title", "Твоя формула целостности"),
+            "title": SYNTHESIS_TITLE,
             "teaser": _teaser_text(synthesis.get("manifestation", "")),
             "locked": True,
         }
