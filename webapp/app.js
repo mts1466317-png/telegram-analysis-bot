@@ -13,7 +13,6 @@ const UI = {
     open: "Открыть паспорт",
     back: "Назад",
     sections: "Разделы",
-    coverLine: "Твой ритм на сегодня уже собран. Дальше — повествование, без формул и чужих имён.",
     openFromChat: "Откройте мини-приложение из чата с ботом после расчёта.",
     noData: "Данные пока недоступны. Сначала пройдите расчёт в боте.",
     loadError: "Ошибка загрузки данных.",
@@ -75,7 +74,6 @@ const UI = {
     open: "Open the passport",
     back: "Back",
     sections: "Sections",
-    coverLine: "Today's rhythm is already here. What follows is a narrative, without formulas or borrowed names.",
     openFromChat: "Open the mini app from the bot chat after your calculation.",
     noData: "No reading yet. Finish the calculation in the bot first.",
     loadError: "Could not load the data.",
@@ -139,7 +137,6 @@ const SCREENS = {
 };
 const coverName = document.getElementById("cover-name");
 const coverDate = document.getElementById("cover-date");
-const coverSummary = document.getElementById("cover-summary");
 const errorText = document.getElementById("error-text");
 const tabBar = document.getElementById("tab-bar");
 const tabPanel = document.getElementById("tab-panel");
@@ -959,7 +956,6 @@ function renderCover() {
   const meta = reading?.meta || {};
   coverName.textContent = meta.full_fio || (profile.fio && profile.fio !== "—" ? profile.fio : L.fallbackName);
   coverDate.textContent = meta.dob || splitProfileDate(profile.birth_date);
-  coverSummary.textContent = L.coverLine;
   const mark = document.getElementById("cover-mark");
   if (mark) mark.innerHTML = roundStamp(L.lang === "en" ? "Office" : "Канцелярия", L.lang === "en" ? "Issued" : "Выдан");
   const menu = document.getElementById("cover-sections");

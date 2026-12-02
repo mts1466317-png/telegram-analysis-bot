@@ -208,14 +208,6 @@ button:focus-visible, input:focus-visible, a:focus-visible {
 .cover-date {
   color: var(--muted);
   font-size: 15px;
-  margin-bottom: 20px;
-}
-
-.cover-summary {
-  max-width: 420px;
-  color: var(--muted);
-  font-size: 15px;
-  line-height: 1.65;
   margin-bottom: 28px;
 }
 
