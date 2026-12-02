@@ -18,7 +18,7 @@ const UI = {
     loadError: "Ошибка загрузки данных.",
     genericError: "Разбор сейчас не собрался.",
     fallbackName: "Ваш паспорт",
-    tabs: { today: "Сегодня", passport: "Паспорт", pair: "Пара", brand: "Бренд", pdf: "PDF" },
+    tabs: { today: "Сегодня", passport: "Паспорт", pair: "Пара", brand: "Бренд", pdf: "PDF", chancellery: "Канцелярия", chronicle: "Летопись", sky: "Небо" },
     how: "Как проявляется",
     risks: "Риски",
     advice: "Рекомендации",
@@ -79,7 +79,7 @@ const UI = {
     loadError: "Could not load the data.",
     genericError: "The reading could not be assembled.",
     fallbackName: "Your passport",
-    tabs: { today: "Today", passport: "Passport", pair: "Pair", brand: "Brand", pdf: "PDF" },
+    tabs: { today: "Today", passport: "Passport", pair: "Pair", brand: "Brand", pdf: "PDF", chancellery: "Office", chronicle: "Chronicle", sky: "Sky" },
     how: "How it shows up",
     risks: "Risks",
     advice: "Recommendations",
@@ -144,13 +144,16 @@ const tabPanel = document.getElementById("tab-panel");
 const openPassportBtn = document.getElementById("open-passport-btn");
 const backCoverBtn = document.getElementById("back-cover-btn");
 
-const TAB_IDS = ["today", "passport", "pair", "brand", "pdf"];
+const TAB_IDS = ["today", "passport", "pair", "brand", "pdf", "chancellery", "chronicle", "sky"];
 const TAB_ICON = {
   today: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
   passport: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3.5" width="16" height="17" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8 8h8M8 12h8M8 16h5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
   pair: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="9" r="2.4" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="16" cy="9" r="2.4" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M4.5 18c.6-2.4 2.2-3.6 3.5-3.6s2.9 1.2 3.5 3.6M12.5 18c.6-2.4 2.2-3.6 3.5-3.6s2.9 1.2 3.5 3.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
   brand: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 14.2 9l5.8.4-4.5 3.7 1.4 5.6L12 15.8 7.1 18.7 8.5 13 4 9.4 9.8 9z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>',
   pdf: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h7l5 5V20a1.5 1.5 0 0 1-1.5 1.5h-10.5A1.5 1.5 0 0 1 5.5 20V5A1.5 1.5 0 0 1 7 3.5z" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M14 3.8V9h5" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>',
+  chancellery: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4.5h12v15H6z" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M9 8h6M9 12h6M9 16h4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
+  chronicle: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5h8.5L19 8v11.5H7z" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M15 4.8V8h3.5M9 12h6M9 16h4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
+  sky: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 8.2a3.2 3.2 0 1 0 3.2 3.2" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>',
 };
 let L = UI.ru;
 let contentData = null;
@@ -239,6 +242,110 @@ function openCard(card) {
   </article>`;
 }
 
+const MOON_PHASES = ["Новолуние", "Растущий серп", "Первая четверть", "Растущая Луна", "Полнолуние", "Убывающая Луна", "Последняя четверть", "Старый серп"];
+const ENTRY_TYPES = [
+  { key: "thought", label: "Мысль", stamp: "МЫСЛЬ" },
+  { key: "vow", label: "Обет", stamp: "ОБЕТ" },
+  { key: "gratitude", label: "Благодарность", stamp: "БЛАГОДАРНОСТЬ" },
+  { key: "revelation", label: "Озарение", stamp: "ОЗАРЕНИЕ" },
+];
+const PETITION_KINDS = [
+  { key: "mercy", title: "О милости", dept: "Отдел Милости" },
+  { key: "clarity", title: "О ясности", dept: "Отдел Ясности" },
+  { key: "meeting", title: "О встрече", dept: "Отдел Встреч" },
+  { key: "strength", title: "О силе", dept: "Отдел Силы" },
+];
+
+function moonCycle(date = new Date()) {
+  const synodic = 29.530588853;
+  const known = Date.UTC(2000, 0, 6, 18, 14, 0);
+  const days = (date.getTime() - known) / 86400000;
+  return ((days % synodic) + synodic) % synodic / synodic;
+}
+
+function moonPhaseName(cycle) {
+  return MOON_PHASES[Math.floor(cycle * 8 + 0.5) % 8];
+}
+
+function moonSvg(cycle, size = 56) {
+  const r = 43;
+  const waxing = cycle < 0.5;
+  const amount = waxing ? cycle : 1 - cycle;
+  const k = Math.cos(2 * Math.PI * amount);
+  const rx = Math.max(0.01, Math.abs(k) * r);
+  const sweep = k > 0 ? 0 : 1;
+  const d = `M 50 ${50 - r} A ${r} ${r} 0 0 1 50 ${50 + r} A ${rx.toFixed(2)} ${r} 0 0 ${sweep} 50 ${50 - r} Z`;
+  const flip = waxing ? "" : ' transform="translate(100 0) scale(-1 1)"';
+  return `<svg class="moon" width="${size}" height="${size}" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="50" fill="rgba(233,201,123,0.16)"/><circle cx="50" cy="50" r="${r}" fill="#151B40" stroke="rgba(255,255,255,0.22)" stroke-width="1"/><g${flip}><path d="${d}" fill="#FFF0C2"/></g></svg>`;
+}
+
+function roundStamp(top, bottom) {
+  return `<div class="round-stamp"><span>${escapeHtml(top)}</span><b>✦</b><span>${escapeHtml(bottom)}</span></div>`;
+}
+
+function documentSeries(name) {
+  let value = 0;
+  const source = String(name || "");
+  for (let index = 0; index < source.length; index += 1) value = (value * 33 + source.charCodeAt(index)) % 1000000;
+  return `НК ${String(value).padStart(6, "0")}`;
+}
+
+function identityCard() {
+  const meta = reading?.meta || {};
+  const name = meta.full_fio || L.fallbackName;
+  const date = meta.dob || "";
+  const access = reading?.is_paid ? (L.lang === "en" ? "Full" : "Полный") : (L.lang === "en" ? "Basic" : "Базовый");
+  return `<article class="id-card">
+      <div class="id-foil" aria-hidden="true"></div>
+      <div class="id-top">
+        <div><p class="id-authority">${escapeHtml(L.kicker)}</p><h2>${escapeHtml(L.lang === "en" ? "Soul passport" : "Паспорт души")}</h2></div>
+        <p class="id-series"><span>${L.lang === "en" ? "SERIES" : "СЕРИЯ · №"}</span>${escapeHtml(documentSeries(name))}</p>
+      </div>
+      <div class="id-fields">
+        <p><span>${L.lang === "en" ? "NAME" : "ИМЯ"}</span>${escapeHtml(name)}</p>
+        <p><span>${L.lang === "en" ? "BIRTH" : "ДАТА"}</span>${escapeHtml(date)}</p>
+        <p><span>${L.lang === "en" ? "ACCESS" : "ДОСТУП"}</span>${escapeHtml(access)}</p>
+      </div>
+    </article>`;
+}
+
+function deskKey() {
+  const meta = reading?.meta || {};
+  return `passport-desk:${effectiveUid || meta.full_fio || "guest"}`;
+}
+
+function loadDesk() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(deskKey()) || "");
+    return {
+      entries: Array.isArray(saved?.entries) ? saved.entries : [],
+      petitions: Array.isArray(saved?.petitions) ? saved.petitions : [],
+      stars: Array.isArray(saved?.stars) ? saved.stars : [],
+    };
+  } catch (err) {
+    return { entries: [], petitions: [], stars: [] };
+  }
+}
+
+function saveDesk(desk) {
+  localStorage.setItem(deskKey(), JSON.stringify(desk));
+}
+
+function sealState(desk) {
+  const gratitude = desk.entries.filter((entry) => entry.type === "gratitude").length;
+  const phase = moonPhaseName(moonCycle());
+  return [
+    ["first-breath", "Первый вдох", "Первого вдоха", true],
+    ["first-entry", "Первая запись", "Первой записи", desk.entries.length > 0],
+    ["seven-entries", "Семь записей", "Семи записей", desk.entries.length >= 7],
+    ["first-petition", "Прошение", "Прошения", desk.petitions.length > 0],
+    ["gratitude", "Благодарность", "Благодарности", gratitude >= 3],
+    ["fullmoon", "Полнолуние", "Полнолуния", desk.entries.some((entry) => entry.moon === "Полнолуние")],
+    ["newmoon", "Новолуние", "Новолуния", desk.entries.some((entry) => entry.moon === "Новолуние")],
+    ["sky", "Небо", "Неба", desk.stars.length > 0],
+  ].map(([id, title, genitive, open]) => ({ id, title, genitive, open, phase }));
+}
+
 function renderToday() {
   const today = reading?.tabs?.today || {};
   const cards = (today.cards || []).map((row) => `<article class="story-card">
@@ -246,7 +353,9 @@ function renderToday() {
       <h3>${escapeHtml(row.period || "")}</h3>
       <p>${escapeHtml(row.focus || "")}</p>
     </article>`).join("");
-  return `<p class="today-date">${escapeHtml(today.date || "")}</p>
+  const cycle = moonCycle();
+  return `<div class="live-row">${moonSvg(cycle, 42)}<p>${escapeHtml(L.kicker)} · ${escapeHtml(moonPhaseName(cycle))}</p></div>
+    <p class="today-date">${escapeHtml(today.date || "")}</p>
     <h2 class="pair-title">${escapeHtml(today.headline || "")}</h2>${cards}`;
 }
 
@@ -286,7 +395,7 @@ function renderPassport() {
   const closing = synthesis.locked
     ? lockedCard(synthesis.title, synthesis.teaser)
     : openCard(synthesis);
-  return `${sections}${closing}`;
+  return `${identityCard()}<div class="visa-row">${roundStamp(L.lang === "en" ? "Office" : "Канцелярия", L.lang === "en" ? "Issued" : "Выдан")}<div><h2 class="pair-title">${escapeHtml(L.tabs.passport)}</h2><p class="resource-lead">${escapeHtml(reading?.meta?.full_fio || "")}</p></div></div>${sections}${closing}`;
 }
 
 function renderPdf() {
@@ -608,11 +717,148 @@ function bindPdfActions() {
   });
 }
 
+function renderChancellery() {
+  const desk = loadDesk();
+  const services = ["passport", "pair", "brand", "pdf"].map((id) => `<button type="button" class="service-tile" data-go="${id}"><b>${escapeHtml(L.tabs[id])}</b><span>${id === "pdf" ? "PDF" : escapeHtml(L.kicker)}</span></button>`).join("");
+  const kinds = PETITION_KINDS.map((kind, index) => `<button type="button" class="filter-chip${index === 0 ? " on" : ""}" data-kind="${kind.key}">${escapeHtml(kind.title)}</button>`).join("");
+  const petitions = desk.petitions.map((item) => {
+    const kind = PETITION_KINDS.find((row) => row.key === item.kind) || PETITION_KINDS[0];
+    return `<article class="story-card petition-card">${roundStamp(kind.dept, "Принято")}<div><h3>${escapeHtml(kind.title)}</h3><p>«${escapeHtml(item.text)}»</p></div></article>`;
+  }).join("");
+  const seals = sealState(desk).map((seal) => `<article class="seal-cell${seal.open ? "" : " is-locked"}">${roundStamp("Печать", seal.genitive)}<h3>${escapeHtml(seal.title)}</h3></article>`).join("");
+  return `<h2 class="pair-title">${escapeHtml(L.tabs.chancellery)}</h2>
+    <div class="service-grid">${services}</div>
+    <form id="petition-form" class="pair-form">
+      <div class="filter-row">${kinds}</div>
+      <label class="pair-field">${L.lang === "en" ? "Petition" : "Прошение"}
+        <textarea id="petition-text" maxlength="400" placeholder="${L.lang === "en" ? "What are you asking for?" : "О чём просите канцелярию?"}"></textarea>
+      </label>
+      <button type="submit" class="btn-primary">${L.lang === "en" ? "File the petition" : "Подать прошение"}</button>
+    </form>
+    <div class="petition-list">${petitions}</div>
+    <h2 class="pair-title">${L.lang === "en" ? "Soul seals" : "Печати души"}</h2>
+    <div class="seal-grid">${seals}</div>`;
+}
+
+function renderChronicle() {
+  const desk = loadDesk();
+  const filters = [{ key: "all", label: L.lang === "en" ? "All" : "Все" }, ...ENTRY_TYPES]
+    .map((item, index) => `<button type="button" class="filter-chip${index === 0 ? " on" : ""}" data-filter="${item.key}">${escapeHtml(item.label)}</button>`).join("");
+  const entries = desk.entries.map((entry) => {
+    const kind = ENTRY_TYPES.find((item) => item.key === entry.type) || ENTRY_TYPES[0];
+    return `<article class="paper" data-type="${escapeHtml(entry.type)}"><p class="paper-k">${escapeHtml(kind.stamp)} · ${escapeHtml(entry.moon || "")}</p><p>${escapeHtml(entry.text)}</p></article>`;
+  }).join("");
+  return `<h2 class="pair-title">${escapeHtml(L.tabs.chronicle)}</h2>
+    <form id="chronicle-form" class="pair-form">
+      <div class="filter-row" id="entry-types">${ENTRY_TYPES.map((item, index) => `<button type="button" class="filter-chip${index === 0 ? " on" : ""}" data-type="${item.key}">${escapeHtml(item.label)}</button>`).join("")}</div>
+      <label class="pair-field">${L.lang === "en" ? "Entry" : "Запись"}
+        <textarea id="entry-text" maxlength="600" placeholder="${L.lang === "en" ? "A thought, a vow, or gratitude" : "Мысль, обет или благодарность"}"></textarea>
+      </label>
+      <button type="submit" class="btn-primary">${L.lang === "en" ? "Write it down" : "Записать"}</button>
+    </form>
+    <div class="filter-row" id="entry-filters">${filters}</div>
+    <div id="entry-list" class="paper-list">${entries || `<p class="muted">${L.lang === "en" ? "The chronicle is still empty." : "Летопись пока пуста."}</p>`}</div>`;
+}
+
+function renderSky() {
+  const cycle = moonCycle();
+  const stars = loadDesk().stars.map((star) => `<button type="button" class="sky-star" data-star="${escapeHtml(star.id)}" style="left:${Number(star.x)}%;top:${Number(star.y)}%" aria-label="${escapeHtml(star.name)}"><span>${escapeHtml(star.name)}</span></button>`).join("");
+  return `<h2 class="pair-title">${escapeHtml(L.tabs.sky)}</h2>
+    <div class="live-row">${moonSvg(cycle, 64)}<p>${escapeHtml(moonPhaseName(cycle))}</p></div>
+    <form id="sky-form" class="pair-form">
+      <label class="pair-field">${L.lang === "en" ? "Star name" : "Имя звезды"}
+        <input id="star-name" type="text" maxlength="24" placeholder="${L.lang === "en" ? "A name to place" : "Имя, которое поставить"}">
+      </label>
+    </form>
+    <p class="muted">${L.lang === "en" ? "Tap the sky to place the star. Tap a star to remove it." : "Коснитесь неба, чтобы поставить звезду. Коснитесь звезды, чтобы убрать её."}</p>
+    <div id="sky-canvas" class="sky-canvas">${moonSvg(cycle, 86)}${stars}</div>`;
+}
+
+function bindChancellery() {
+  document.querySelectorAll("[data-go]").forEach((button) => {
+    button.addEventListener("click", () => showTab(button.dataset.go));
+  });
+  let kind = PETITION_KINDS[0].key;
+  document.querySelectorAll("[data-kind]").forEach((button) => {
+    button.addEventListener("click", () => {
+      kind = button.dataset.kind;
+      document.querySelectorAll("[data-kind]").forEach((item) => item.classList.toggle("on", item === button));
+    });
+  });
+  document.getElementById("petition-form")?.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const text = document.getElementById("petition-text")?.value.trim() || "";
+    if (text.length < 2) return;
+    const desk = loadDesk();
+    desk.petitions.unshift({ id: String(Date.now()), kind, text });
+    saveDesk(desk);
+    showTab("chancellery");
+  });
+}
+
+function bindChronicle() {
+  let type = ENTRY_TYPES[0].key;
+  document.querySelectorAll("#entry-types [data-type]").forEach((button) => {
+    button.addEventListener("click", () => {
+      type = button.dataset.type;
+      document.querySelectorAll("#entry-types [data-type]").forEach((item) => item.classList.toggle("on", item === button));
+    });
+  });
+  document.getElementById("chronicle-form")?.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const text = document.getElementById("entry-text")?.value.trim() || "";
+    if (text.length < 2) return;
+    const desk = loadDesk();
+    desk.entries.unshift({ id: String(Date.now()), type, text, moon: moonPhaseName(moonCycle()) });
+    saveDesk(desk);
+    showTab("chronicle");
+  });
+  const applyFilter = (filter) => {
+    document.querySelectorAll("#entry-list .paper").forEach((card) => {
+      card.hidden = filter !== "all" && card.dataset.type !== filter;
+    });
+  };
+  document.querySelectorAll("#entry-filters [data-filter]").forEach((button) => {
+    button.addEventListener("click", () => {
+      document.querySelectorAll("#entry-filters [data-filter]").forEach((item) => item.classList.toggle("on", item === button));
+      applyFilter(button.dataset.filter);
+    });
+  });
+}
+
+function bindSky() {
+  const canvas = document.getElementById("sky-canvas");
+  canvas?.addEventListener("click", (event) => {
+    const star = event.target.closest("[data-star]");
+    const desk = loadDesk();
+    if (star) {
+      desk.stars = desk.stars.filter((item) => item.id !== star.dataset.star);
+      saveDesk(desk);
+      showTab("sky");
+      return;
+    }
+    const name = document.getElementById("star-name")?.value.trim() || "";
+    if (name.length < 1 || desk.stars.length >= 16) return;
+    const rect = canvas.getBoundingClientRect();
+    desk.stars.push({
+      id: String(Date.now()),
+      name,
+      x: Math.min(92, Math.max(8, ((event.clientX - rect.left) / rect.width) * 100)),
+      y: Math.min(88, Math.max(12, ((event.clientY - rect.top) / rect.height) * 100)),
+    });
+    saveDesk(desk);
+    showTab("sky");
+  });
+}
+
 function renderTab(id) {
   if (id === "today") return renderToday();
   if (id === "passport") return renderPassport();
   if (id === "pair") return renderPairTab();
   if (id === "brand") return renderBrandTab();
+  if (id === "chancellery") return renderChancellery();
+  if (id === "chronicle") return renderChronicle();
+  if (id === "sky") return renderSky();
   return renderPdf();
 }
 
@@ -626,6 +872,12 @@ function showTab(id) {
   if (activeTab === "pair") bindPairForm();
   if (activeTab === "brand") bindBrandForm();
   if (activeTab === "pdf") bindPdfActions();
+  if (activeTab === "chancellery") bindChancellery();
+  if (activeTab === "chronicle") bindChronicle();
+  if (activeTab === "sky") bindSky();
+  const headerTitle = document.querySelector(".app-header-title");
+  if (headerTitle) headerTitle.textContent = L.tabs[activeTab] || L.title;
+  tabBar.querySelector(".tab-btn.active")?.scrollIntoView({ inline: "center", block: "nearest" });
   tabPanel.scrollTop = 0;
 }
 
@@ -635,6 +887,8 @@ function renderCover() {
   coverName.textContent = meta.full_fio || (profile.fio && profile.fio !== "—" ? profile.fio : L.fallbackName);
   coverDate.textContent = meta.dob || splitProfileDate(profile.birth_date);
   coverSummary.textContent = L.coverLine;
+  const mark = document.getElementById("cover-mark");
+  if (mark) mark.innerHTML = roundStamp(L.lang === "en" ? "Office" : "Канцелярия", L.lang === "en" ? "Issued" : "Выдан");
 }
 
 async function loadIdentity() {
