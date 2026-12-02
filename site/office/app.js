@@ -1825,7 +1825,7 @@ function applyEnglishPage() {
   const steps = $$("#protocol .step");
   const stepCopy = [
     ["Window 01", "Free", "Petition", "Surname, first name, middle name, and date of birth. No email and no password."],
-    ["Window 02", "Instant", "Calculation", "Today's rhythm and the core of the passport open at once. The remaining layers wait for payment."],
+    ["Window 02", "Instant", "Calculation", ["Today's rhythm and the first chapter of the passport open at once.", "The other chapters wait until payment is confirmed."]],
     ["Window 03", "Basic version", "Document in hand", "Five tabs: Today, Passport, Pair, Brand, and PDF. The pair and the brand are assembled at once."],
     ["Window 04", "One payment", "Full access", "After confirmation in Telegram the remaining layers and the PDF open on the site. The same reading is in the bot and in the app."],
   ];
@@ -1836,9 +1836,11 @@ function applyEnglishPage() {
     if (bits[0]) bits[0].textContent = row[0];
     if (bits[1]) bits[1].textContent = row[1];
     const h = $("h3", step);
-    const p = $("p", step);
     if (h) h.textContent = row[2];
-    if (p) p.textContent = row[3];
+    const texts = Array.isArray(row[3]) ? row[3] : [row[3]];
+    $$("p", step).forEach((p, n) => {
+      if (texts[n]) p.textContent = texts[n];
+    });
   });
   setText("#registry .eyebrow", "Reception window · form 7-Δ");
   const regH = $("#registry h2");
