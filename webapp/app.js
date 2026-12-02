@@ -159,6 +159,7 @@ let L = UI.ru;
 let contentData = null;
 let reading = null;
 let activeTab = "today";
+let passportChapter = null;
 let effectiveUid = "";
 
 const params = new URLSearchParams(window.location.search);
@@ -388,14 +389,50 @@ function renderSection(section) {
   return `<section class="passport-section"><h2 class="pair-title">${escapeHtml(section.title || "")}</h2>${lead}${cards}${lines}${timeline}${epochs}</section>`;
 }
 
+function chapterTitle(title) {
+  return String(title || "").replace(/^\d+\.\s*/, "");
+}
+
 function renderPassport() {
   const tab = reading?.tabs?.passport || {};
-  const sections = (tab.sections || []).map(renderSection).join("");
+  const sections = tab.sections || [];
   const synthesis = tab.synthesis || {};
-  const closing = synthesis.locked
-    ? lockedCard(synthesis.title, synthesis.teaser)
-    : openCard(synthesis);
-  return `${identityCard()}<div class="visa-row">${roundStamp(L.lang === "en" ? "Office" : "Канцелярия", L.lang === "en" ? "Issued" : "Выдан")}<div><h2 class="pair-title">${escapeHtml(L.tabs.passport)}</h2><p class="resource-lead">${escapeHtml(reading?.meta?.full_fio || "")}</p></div></div>${sections}${closing}`;
+  const contentsLabel = L.lang === "en" ? "Contents" : "Оглавление";
+  if (passportChapter !== null) {
+    const body = passportChapter >= sections.length
+      ? (synthesis.locked ? lockedCard(synthesis.title, synthesis.teaser) : openCard(synthesis))
+      : renderSection(sections[passportChapter]);
+    return `<button type="button" class="toc-back" id="toc-back">${escapeHtml(contentsLabel)}</button>${body}`;
+  }
+  const rows = sections.map((section, index) => `<button type="button" class="toc-row${section.locked ? " is-locked" : ""}" data-chapter="${index}">
+      <span class="toc-num">${String(index + 1).padStart(2, "0")}</span>
+      <span class="toc-name">${escapeHtml(chapterTitle(section.title))}</span>
+      <span class="toc-mark">${section.locked ? "·" : ""}</span>
+    </button>`).join("");
+  const closingIndex = sections.length;
+  const closingTitle = chapterTitle(synthesis.title) || (L.lang === "en" ? "Balance" : "Итог");
+  return `${identityCard()}
+    <p class="toc-label">${escapeHtml(contentsLabel)}</p>
+    <nav class="toc" aria-label="${escapeHtml(contentsLabel)}">${rows}
+      <button type="button" class="toc-row${synthesis.locked ? " is-locked" : ""}" data-chapter="${closingIndex}">
+        <span class="toc-num">${String(closingIndex + 1).padStart(2, "0")}</span>
+        <span class="toc-name">${escapeHtml(closingTitle)}</span>
+        <span class="toc-mark">${synthesis.locked ? "·" : ""}</span>
+      </button>
+    </nav>`;
+}
+
+function bindPassport() {
+  document.getElementById("toc-back")?.addEventListener("click", () => {
+    passportChapter = null;
+    showTab("passport");
+  });
+  document.querySelectorAll("[data-chapter]").forEach((button) => {
+    button.addEventListener("click", () => {
+      passportChapter = Number(button.dataset.chapter);
+      showTab("passport");
+    });
+  });
 }
 
 function renderPdf() {
@@ -863,12 +900,14 @@ function renderTab(id) {
 }
 
 function showTab(id) {
+  if (id !== "passport") passportChapter = null;
   activeTab = TAB_IDS.includes(id) ? id : "today";
   tabBar.innerHTML = TAB_IDS.map((tabId) => `<button type="button" class="tab-btn${tabId === activeTab ? " active" : ""}" data-tab="${tabId}" role="tab"><span class="tab-icon">${TAB_ICON[tabId]}</span><span class="tab-label">${escapeHtml(L.tabs[tabId])}</span></button>`).join("");
   tabBar.querySelectorAll(".tab-btn").forEach((btn) => {
     btn.addEventListener("click", () => showTab(btn.dataset.tab));
   });
   tabPanel.innerHTML = renderTab(activeTab);
+  if (activeTab === "passport") bindPassport();
   if (activeTab === "pair") bindPairForm();
   if (activeTab === "brand") bindBrandForm();
   if (activeTab === "pdf") bindPdfActions();

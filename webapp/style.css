@@ -650,7 +650,41 @@ button:focus-visible, input:focus-visible, a:focus-visible {
   padding: 32px 16px;
 }
 
-.cover-mark { margin: 0 0 22px; }
+.toc-label {
+  margin: 18px 0 0;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.toc { display: flex; flex-direction: column; }
+.toc-row {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) 16px;
+  gap: 10px;
+  align-items: baseline;
+  width: 100%;
+  padding: 15px 0;
+  border: 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.toc-num { font-family: var(--serif); font-size: 20px; color: var(--accent); }
+.toc-name { font-family: var(--serif); font-size: 22px; font-weight: 600; line-height: 1.15; }
+.toc-mark { color: var(--muted); text-align: right; }
+.toc-row.is-locked .toc-name { color: var(--muted); }
+.toc-back {
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font-weight: 700;
+  padding: 0 0 12px;
+  cursor: pointer;
+}
 .id-card {
   position: relative;
   overflow: hidden;
