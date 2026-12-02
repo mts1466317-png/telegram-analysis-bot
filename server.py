@@ -329,15 +329,48 @@ def _pair_pdf_allowed(payload: dict) -> bool:
     return cached.get("passport_access") == "full"
 
 
-@app.route("/api/compatibility/pdf", methods=["POST"])
+def _incoming_payload() -> dict:
+    if request.method == "GET":
+        return request.args.to_dict(flat=True)
+    data = request.get_json(silent=True)
+    return data if isinstance(data, dict) else {}
+
+
+def _pair_from_payload(payload: dict):
+    nested_a = payload.get("person_1") or payload.get("a")
+    nested_b = payload.get("person_2") or payload.get("b")
+    if isinstance(nested_a, dict) or isinstance(nested_b, dict):
+        return _compatibility_person(nested_a or {}), _compatibility_person(nested_b or {})
+
+    def side(prefix: str) -> dict:
+        return _compatibility_person({
+            "last": payload.get(f"{prefix}_last") or "",
+            "first": payload.get(f"{prefix}_first") or "",
+            "middle": payload.get(f"{prefix}_middle") or "",
+            "date": payload.get(f"{prefix}_date") or "",
+            "fio": payload.get(f"{prefix}_fio") or "",
+        })
+
+    return side("p1"), side("p2")
+
+
+def _pdf_response(pdf_bytes: bytes, filename: str, ascii_name: str = "passport.pdf") -> Response:
+    response = Response(pdf_bytes, mimetype="application/pdf")
+    response.headers["Content-Disposition"] = (
+        f"attachment; filename=\"{ascii_name}\"; filename*=UTF-8''{quote(filename)}"
+    )
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
+@app.route("/api/compatibility/pdf", methods=["GET", "POST"])
 def api_compatibility_pdf():
-    payload = request.get_json(silent=True) or {}
+    payload = _incoming_payload()
     if not _pair_pdf_allowed(payload):
         message = "The pair PDF opens with the full Soul Passport" if is_en() else "PDF-разбор пары открывается вместе с полным Паспортом Души"
         return jsonify({"error": message}), 403
     try:
-        person_a = _compatibility_person(payload.get("person_1") or payload.get("a") or {})
-        person_b = _compatibility_person(payload.get("person_2") or payload.get("b") or {})
+        person_a, person_b = _pair_from_payload(payload)
         first = numerology_v2.calculate_passport(
             person_a["last"], person_a["first"], person_a["middle"],
             person_a["day"], person_a["month"], person_a["year"],
@@ -353,10 +386,7 @@ def api_compatibility_pdf():
     except (TypeError, ValueError, KeyError, OSError):
         message = "Check both names and dates" if is_en() else "Проверьте оба имени и обе даты"
         return jsonify({"error": message}), 400
-    filename = "Совместимость_пары.pdf"
-    response = Response(pdf_bytes, mimetype="application/pdf")
-    response.headers["Content-Disposition"] = f"attachment; filename*=UTF-8''{quote(filename)}"
-    return response
+    return _pdf_response(pdf_bytes, "Совместимость_пары.pdf", "pair.pdf")
 
 
 def _miniapp_paid(payload: dict) -> bool:
@@ -404,9 +434,9 @@ def api_miniapp_passport():
         return jsonify({"error": message}), 400
 
 
-@app.route("/api/miniapp/pdf", methods=["POST"])
+@app.route("/api/miniapp/pdf", methods=["GET", "POST"])
 def api_miniapp_pdf():
-    payload = request.get_json(silent=True) or {}
+    payload = _incoming_payload()
     if not _miniapp_paid(payload):
         message = "The PDF opens with the full Soul Passport" if is_en() else "PDF открывается вместе с полным Паспортом Души"
         return jsonify({"error": message}), 403
@@ -419,10 +449,7 @@ def api_miniapp_pdf():
     except (TypeError, ValueError, KeyError, OSError):
         message = "Check the name and the date" if is_en() else "Проверьте имя и дату"
         return jsonify({"error": message}), 400
-    filename = "Паспорт_души.pdf"
-    response = Response(pdf_bytes, mimetype="application/pdf")
-    response.headers["Content-Disposition"] = f"attachment; filename*=UTF-8''{quote(filename)}"
-    return response
+    return _pdf_response(pdf_bytes, "Паспорт_души.pdf")
 
 
 @app.route("/webapp", methods=["GET"])

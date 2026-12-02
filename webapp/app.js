@@ -38,6 +38,8 @@ const UI = {
     pairError: "Проверьте оба имени и обе даты.",
     pairCopied: "Текст разбора скопирован.",
     pairPdfLocked: "PDF-разбор пары открывается вместе с полным Паспортом Души.",
+    pdfSaving: "Подтвердите сохранение файла в Telegram.",
+    pdfBrowser: "PDF открыт в браузере. Сохраните его оттуда.",
     pairAxes: { path: "Путь", emotional: "Эмоциональный резонанс", daily: "Быт и опора" },
     brandTitle: "Код бренда и даты запуска",
     brandName: "Название бренда",
@@ -96,6 +98,8 @@ const UI = {
     pairError: "Check both names and both dates.",
     pairCopied: "The reading text is copied.",
     pairPdfLocked: "The pair PDF opens together with the full Soul Passport.",
+    pdfSaving: "Confirm the download in Telegram.",
+    pdfBrowser: "The PDF is open in the browser. Save it from there.",
     pairAxes: { path: "Path", emotional: "Emotional resonance", daily: "Home and support" },
     brandTitle: "Brand code and launch date",
     brandName: "Brand name",
@@ -437,6 +441,15 @@ function personFrom(prefix) {
   };
 }
 
+function fileUrl(path, params) {
+  const query = new URLSearchParams();
+  Object.entries(params).forEach(([key, value]) => {
+    if (value === undefined || value === null || value === "") return;
+    query.set(key, String(value));
+  });
+  return new URL(`${path}?${query.toString()}`, window.location.origin).href;
+}
+
 async function downloadBlob(response, filename) {
   const blob = await response.blob();
   const url = URL.createObjectURL(blob);
@@ -447,23 +460,51 @@ async function downloadBlob(response, filename) {
   URL.revokeObjectURL(url);
 }
 
+async function saveServerPdf(url, filename, status, failText) {
+  const probe = await fetch(url);
+  if (!probe.ok) {
+    if (status) status.textContent = failText;
+    return;
+  }
+  const platform = tg?.platform || "";
+  const desktopTelegram = platform === "macos" || platform === "tdesktop";
+  if (desktopTelegram && typeof tg.openLink === "function") {
+    if (status) status.textContent = L.pdfBrowser;
+    tg.openLink(url);
+    return;
+  }
+  if (typeof tg?.downloadFile === "function") {
+    if (status) status.textContent = L.pdfSaving;
+    tg.downloadFile({ url, file_name: filename }, (ok) => {
+      if (status) status.textContent = ok ? "" : failText;
+    });
+    return;
+  }
+  if (tg && typeof tg.openLink === "function") {
+    if (status) status.textContent = L.pdfBrowser;
+    tg.openLink(url);
+    return;
+  }
+  await downloadBlob(probe, filename);
+}
+
 async function downloadPairPdf() {
   const status = document.getElementById("pair-status");
+  const first = personFrom("p1");
+  const second = personFrom("p2");
+  const url = fileUrl("/api/compatibility/pdf", {
+    user_id: Number(effectiveUid) || 0,
+    p1_last: first.last,
+    p1_first: first.first,
+    p1_middle: first.middle,
+    p1_date: first.date,
+    p2_last: second.last,
+    p2_first: second.first,
+    p2_middle: second.middle,
+    p2_date: second.date,
+  });
   try {
-    const response = await fetch("/api/compatibility/pdf", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        person_1: personFrom("p1"),
-        person_2: personFrom("p2"),
-        user_id: Number(effectiveUid) || 0,
-      }),
-    });
-    if (!response.ok) {
-      if (status) status.textContent = L.pairPdfLocked;
-      return;
-    }
-    await downloadBlob(response, "Совместимость_пары.pdf");
+    await saveServerPdf(url, "Совместимость_пары.pdf", status, L.pairPdfLocked);
   } catch (err) {
     console.error(err);
     if (status) status.textContent = L.pairError;
@@ -516,21 +557,13 @@ function bindPairForm() {
 async function downloadPassport() {
   const status = document.getElementById("pdf-status");
   const profile = contentData?.profile || {};
+  const url = fileUrl("/api/miniapp/pdf", {
+    fio: profile.fio,
+    date: profile.birth_date,
+    user_id: Number(effectiveUid) || 0,
+  });
   try {
-    const response = await fetch("/api/miniapp/pdf", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        fio: profile.fio,
-        date: profile.birth_date,
-        user_id: Number(effectiveUid) || 0,
-      }),
-    });
-    if (!response.ok) {
-      if (status) status.textContent = L.pdfFail;
-      return;
-    }
-    await downloadBlob(response, "Паспорт_души.pdf");
+    await saveServerPdf(url, "Паспорт_души.pdf", status, L.pdfFail);
   } catch (err) {
     console.error(err);
     if (status) status.textContent = L.pdfFail;
