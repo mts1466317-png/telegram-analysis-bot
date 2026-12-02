@@ -55,6 +55,7 @@ const UI = {
     pdfLocked: "Полный паспорт собирает все семь слоёв, матрицу ресурсов, точки роста и четыре эпохи.",
     pdfDownload: "Скачать Паспорт души",
     pdfFail: "PDF сейчас не собрался.",
+    payBank: "Банк",
     payCard: "Карта",
     payRecipient: "Получатель",
     payCopy: "Скопировать",
@@ -112,6 +113,7 @@ const UI = {
     pdfLocked: "The full passport gathers all seven layers, the resource matrix, the growth points, and the four life epochs.",
     pdfDownload: "Download the Soul Passport",
     pdfFail: "The PDF could not be assembled.",
+    payBank: "Bank",
     payCard: "Card",
     payRecipient: "Recipient",
     payCopy: "Copy",
@@ -276,7 +278,8 @@ function renderPdf() {
     </article>`;
   }
   const card = pay.method === "card"
-    ? `<p class="pair-k">${escapeHtml(L.payCard)}</p><p class="pay-value">${escapeHtml(pay.card || "")}</p>
+    ? `<p class="pair-k">${escapeHtml(L.payBank)}</p><p>${escapeHtml(pay.bank || "Сбербанк")}</p>
+       <p class="pair-k">${escapeHtml(L.payCard)}</p><p class="pay-value">${escapeHtml(pay.card || "")}</p>
        <p class="pair-k">${escapeHtml(L.payRecipient)}</p><p>${escapeHtml(pay.recipient || "")}</p>
        <button type="button" class="btn-primary" id="copy-card">${escapeHtml(L.payCopy)}</button>`
     : `<p>${escapeHtml(L.payStars)}</p>`;

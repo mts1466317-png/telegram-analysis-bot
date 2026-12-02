@@ -386,6 +386,7 @@ def _miniapp_passport(payload: dict) -> dict:
         result["pay"] = {
             "method": "card",
             "price": "3 333 ₽",
+            "bank": "Сбербанк",
             "card": "2202 2089 7358 7430",
             "recipient": "Егор Малеев",
             "bot_url": PUBLIC_BOT_URL.split("?")[0].rstrip("/"),

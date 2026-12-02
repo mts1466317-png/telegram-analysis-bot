@@ -643,6 +643,7 @@ function checkoutHTML() {
   return `<p class="lead">Кнопка откроет бота с уже введёнными именем и датой. Там останется перевести ${PRICE} и нажать «Я оплатил». Когда оплату подтвердят, эта страница откроет полный паспорт сама. В боте также придёт прямая ссылка.</p>
   <div class="meta-list" style="margin:14px 0">
     <div class="meta"><span>Сумма</span><b>${PRICE}</b></div>
+    <div class="meta"><span>Банк</span><b>Сбербанк</b></div>
     <div class="meta"><span>Карта</span><b>${CARD_PRETTY}</b></div>
     <div class="meta"><span>Получатель</span><b>${RECIPIENT}</b></div>
   </div>
