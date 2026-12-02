@@ -216,6 +216,11 @@ def _build_story(passport: dict, st: dict) -> list:
 
 def build_pdf_bytes(passport: dict, fonts_dir: str = "fonts") -> bytes:
     """Генерирует PDF в память (bytes) — удобно для отправки через Telegram-бот."""
+    try:
+        from passport_book import render_passport_pdf
+        return render_passport_pdf(passport)
+    except (ImportError, OSError) as exc:
+        print(f"⚠️ печатный шаблон недоступен, остаётся прежний PDF: {exc}")
     _register_fonts(fonts_dir)
     buf = io.BytesIO()
     doc = SimpleDocTemplate(

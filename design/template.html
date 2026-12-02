@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Паспорт души — персональный разбор</title>
+<style>
+/* ---------- ШРИФТЫ ---------- */
+@font-face { font-family:'Manrope'; font-weight:400; src:url(fonts/manrope-400.ttf) format('truetype'); }
+@font-face { font-family:'Manrope'; font-weight:500; src:url(fonts/manrope-500.ttf) format('truetype'); }
+@font-face { font-family:'Manrope'; font-weight:600; src:url(fonts/manrope-600.ttf) format('truetype'); }
+@font-face { font-family:'Manrope'; font-weight:700; src:url(fonts/manrope-700.ttf) format('truetype'); }
+@font-face { font-family:'Manrope'; font-weight:800; src:url(fonts/manrope-800.ttf) format('truetype'); }
+@font-face { font-family:'Playfair Display'; font-weight:400; font-style:normal; src:url(fonts/playfair-400.ttf) format('truetype'); }
+@font-face { font-family:'Playfair Display'; font-weight:700; font-style:normal; src:url(fonts/playfair-700.ttf) format('truetype'); }
+@font-face { font-family:'Playfair Display'; font-weight:400; font-style:italic; src:url(fonts/playfair-italic-400.ttf) format('truetype'); }
+
+/* ---------- СТРАНИЦЫ И КОЛОНТИТУЛЫ ---------- */
+@page {
+  size: A4;
+  margin: 20mm 17mm 16mm 17mm;
+  @top-left {
+    content: "ПАСПОРТ ДУШИ";
+    font-family:'Manrope','DejaVu Sans',sans-serif; font-size:7pt; font-weight:800;
+    letter-spacing:0.22em; color:#A49DBB; vertical-align:bottom; padding-bottom:3.5mm;
+  }
+  @top-right {
+    content: string(secname);
+    font-family:'Manrope','DejaVu Sans',sans-serif; font-size:7.6pt; font-weight:700;
+    letter-spacing:0.05em; color:#7A7392; vertical-align:bottom; padding-bottom:3.5mm;
+  }
+  @bottom-left {
+    content: "Персональный разбор · {{ owner.report_date[-4:] }}";
+    font-family:'Manrope','DejaVu Sans',sans-serif; font-size:7.5pt; color:#A49DBB;
+    vertical-align:top; padding-top:3.5mm; letter-spacing:0.04em;
+  }
+  @bottom-right {
+    content: "Стр. " counter(page) " из " counter(pages);
+    font-family:'Manrope','DejaVu Sans',sans-serif; font-size:7.5pt; color:#A49DBB;
+    vertical-align:top; padding-top:3.5mm;
+  }
+}
+@page cover {
+  margin: 0;
+  @top-left { content:""; } @top-right { content:""; }
+  @bottom-left { content:""; } @bottom-right { content:""; }
+}
+
+/* ---------- БАЗА ---------- */
+* { box-sizing: border-box; }
+body {
+  font-family:'Manrope','DejaVu Sans',sans-serif;
+  color:#2A2440; font-size:10pt; line-height:1.5; margin:0;
+  hyphens:manual;
+}
+p { margin:0 0 2.8mm; orphans:2; widows:2; }
+
+/* ---------- ОБЛОЖКА ---------- */
+.cover {
+  page: cover;
+  width:210mm; height:296.5mm;
+  background: linear-gradient(158deg, #1E1840 0%, #2C2358 42%, #413577 76%, #52448C 100%);
+  color:#fff; position:relative; text-align:center;
+  break-after: page;
+}
+.cover-frame { position:absolute; top:8mm; right:8mm; bottom:8mm; left:8mm; border:0.8pt solid rgba(211,178,95,0.75); }
+.cover-frame2 { position:absolute; top:9.8mm; right:9.8mm; bottom:9.8mm; left:9.8mm; border:0.4pt solid rgba(211,178,95,0.32); }
+.cover-inner { position:absolute; top:0; left:0; right:0; bottom:0; padding:29mm 18mm 16mm; }
+.cover-kicker {
+  font-size:8pt; font-weight:700; letter-spacing:0.42em; text-transform:uppercase;
+  color:#D3B25F; margin:7mm 0 0;
+}
+.cover-emblem { margin:9mm auto 0; }
+.cover-title {
+  font-family:'Playfair Display','DejaVu Serif',serif; font-weight:700;
+  font-size:31pt; letter-spacing:0.13em; margin:10mm 0 0; color:#FFFFFF;
+  text-transform:uppercase; line-height:1.15;
+}
+.cover-sep { width:64mm; height:0.5pt; background:#C9A24B; margin:7mm auto 0; position:relative; }
+.cover-sep::after {
+  content:""; position:absolute; top:-1.1mm; left:50%; margin-left:-1.1mm;
+  width:2.2mm; height:2.2mm; background:#C9A24B; transform:rotate(45deg);
+}
+.cover-subtitle {
+  font-family:'Playfair Display','DejaVu Serif',serif; font-style:italic;
+  font-size:12.5pt; color:#DAD3F0; margin:6.5mm auto 0; width:140mm; line-height:1.55;
+}
+.owner-card {
+  display:table; width:140mm; margin:13mm auto 0;
+  background:rgba(255,255,255,0.065); border:0.7pt solid rgba(211,178,95,0.5);
+  border-radius:3mm; padding:4.5mm 5mm;
+}
+.oc-row { display:table-row; }
+.oc-cell { display:table-cell; width:50%; padding:2.6mm 4mm; text-align:center; }
+.oc-cell + .oc-cell { border-left:0.4pt solid rgba(211,178,95,0.28); }
+.oc-row + .oc-row .oc-cell { border-top:0.4pt solid rgba(211,178,95,0.28); }
+.oc-label {
+  font-size:7pt; font-weight:800; letter-spacing:0.2em; text-transform:uppercase;
+  color:#D3B25F; margin-bottom:1.3mm;
+}
+.oc-value { font-size:11.5pt; font-weight:600; color:#FFFFFF; }
+.cover-intro {
+  font-family:'Playfair Display','DejaVu Serif',serif; font-style:italic;
+  font-size:10.5pt; line-height:1.75; color:#CFC8E8; width:148mm; margin:13mm auto 0;
+  hyphens:auto;
+}
+.cover-bottom { position:absolute; bottom:14mm; left:0; right:0; }
+.cover-diamonds span {
+  display:inline-block; width:1.8mm; height:1.8mm; background:#C9A24B;
+  transform:rotate(45deg); margin:0 2.2mm; opacity:0.9;
+}
+
+/* ---------- СОДЕРЖАНИЕ ---------- */
+.toc { break-before: page; break-after: page; }
+.toc-kicker { font-size:7.6pt; font-weight:800; letter-spacing:0.26em; text-transform:uppercase; color:#B08A2E; margin-bottom:2mm; }
+.toc h1 {
+  font-family:'Playfair Display','DejaVu Serif',serif; font-size:24pt; font-weight:700;
+  color:#241E3D; margin:0 0 3mm;
+}
+.toc-rule { height:2px; background:linear-gradient(90deg,#C9A24B 0%, rgba(201,162,75,0.08) 75%); margin:0 0 6mm; }
+.toc-line {
+  display:block; position:relative; text-decoration:none; color:inherit;
+  padding:4.1mm 14mm 4.1mm 0; border-bottom:0.6pt dotted #D8D3E6;
+  break-inside:avoid;
+}
+.toc-line::after {
+  content: target-counter(attr(href), page);
+  position:absolute; right:0; top:4.6mm;
+  font-size:11pt; font-weight:800; color:var(--c);
+}
+.toc-badge {
+  display:inline-block; width:9mm; height:9mm; line-height:9mm; text-align:center;
+  border-radius:2.2mm; background:var(--c); color:#fff;
+  font-weight:800; font-size:10pt; vertical-align:middle; margin-right:3.6mm;
+}
+.toc-title { font-size:11.5pt; font-weight:800; color:#241E3D; vertical-align:middle; }
+.toc-desc { display:block; margin:1mm 0 0 12.6mm; font-size:8.8pt; color:#77718C; line-height:1.4; }
+.legend {
+  margin-top:12mm; border:0.7pt solid #E4E0EE; border-radius:3mm;
+  background:#FAF9FC; padding:5mm 6mm; break-inside:avoid;
+}
+.legend-title { font-size:8pt; font-weight:800; letter-spacing:0.18em; text-transform:uppercase; color:#565073; margin-bottom:3mm; }
+.legend-row { font-size:9.2pt; color:#4A4658; margin-bottom:2.4mm; line-height:1.5; }
+.legend-row b { color:#241E3D; }
+.lg-chip { display:inline-block; width:3.4mm; height:3.4mm; border-radius:1mm; margin-right:2.4mm; vertical-align:-0.3mm; }
+.lg-how { background:#565073; } .lg-risk { background:#B0523A; } .lg-rec { background:#3D7A55; }
+
+/* ---------- РАЗДЕЛЫ ---------- */
+.section { break-before: page; }
+
+.sec-head { break-inside:avoid; break-after:avoid; margin-bottom:0; }
+.sec-badge {
+  float:left; width:17mm; height:17mm; border-radius:4mm;
+  background:var(--c); color:#fff; text-align:center;
+  font-family:'Playfair Display','DejaVu Serif',serif; font-weight:700;
+  font-size:19pt; line-height:17.6mm;
+}
+.sec-titles { margin-left:21.5mm; padding-top:0.6mm; }
+.sec-title {
+  font-family:'Playfair Display','DejaVu Serif',serif; font-size:20pt; font-weight:700;
+  color:#241E3D; margin:0; line-height:1.12;
+}
+.sec-sub {
+  font-family:'Playfair Display','DejaVu Serif',serif; font-style:italic;
+  font-size:11pt; color:var(--c); margin-top:1.8mm;
+}
+.sec-rule { clear:both; height:2px; background:linear-gradient(90deg, var(--c) 0%, var(--c) 16%, var(--ct) 100%); margin:5.5mm 0 6mm; }
+.sec-lead { font-size:9.8pt; color:#5A5470; margin:0 0 5.5mm; line-height:1.55; }
+
+.sub { margin-bottom:6.5mm; }
+.sub-title {
+  font-family:'Playfair Display','DejaVu Serif',serif; font-size:13pt; font-weight:700;
+  color:#241E3D; margin:0 0 3mm; break-after:avoid;
+}
+.sub-title::before {
+  content:""; display:inline-block; width:2.5mm; height:2.5mm;
+  background:var(--c); margin-right:3mm; transform:rotate(45deg);
+}
+
+/* ---------- КАРТОЧКИ ---------- */
+.callout {
+  break-inside:avoid; padding:3.4mm 4.6mm 3.6mm; margin:0 0 2.8mm;
+  border-radius:0 2.4mm 2.4mm 0;
+}
+.callout p { margin:0; font-size:9.9pt; line-height:1.55; text-align:justify; }
+.callout p:last-child { margin-bottom:0; }
+.co-label {
+  font-size:7.8pt; font-weight:800; letter-spacing:0.15em; text-transform:uppercase;
+  margin-bottom:1.6mm;
+}
+.co-how { background:#F4F2FA; border-left:1.1mm solid #565073; }
+.co-how .co-label { color:#565073; }
+.co-risk { background:#FAF0EA; border-left:1.1mm solid #B0523A; }
+.co-risk .co-label { color:#B0523A; }
+.co-rec { background:#EEF5EF; border-left:1.1mm solid #3D7A55; }
+.co-rec .co-label { color:#3D7A55; }
+
+/* ---------- ТАБЛИЦЫ ---------- */
+table.data {
+  width:100%; border-collapse:collapse; table-layout:fixed;
+  font-size:9.4pt; margin:1mm 0 0;
+}
+table.data thead { display:table-header-group; }
+table.data th {
+  background:var(--c); color:#fff; text-align:left;
+  font-size:8pt; font-weight:800; letter-spacing:0.1em; text-transform:uppercase;
+  padding:3mm 3.6mm;
+}
+table.data td {
+  padding:3.2mm 3.6mm; border-bottom:0.5pt solid #E5E1EF;
+  vertical-align:top; line-height:1.5;
+}
+table.data tbody tr { break-inside:avoid; }
+table.data tbody tr:nth-child(even) td { background:#FAF9FC; }
+td.vec { font-weight:700; color:#241E3D; }
+.chip {
+  display:inline-block; padding:1.2mm 3mm; border-radius:6mm;
+  font-size:8.4pt; font-weight:700; white-space:nowrap;
+}
+
+/* ---------- ТАЙМЛАЙН ЭПОХ ---------- */
+.epochs { margin-top:1mm; }
+.epoch { display:table; width:100%; break-inside:avoid; margin-bottom:3.2mm; }
+.epoch-age { display:table-cell; width:26mm; vertical-align:top; padding-right:3mm; text-align:right; }
+.epoch-rail { display:table-cell; width:5mm; vertical-align:top; }
+.epoch-dot { width:2.6mm; height:2.6mm; background:var(--c); transform:rotate(45deg); margin:1.7mm auto 0; }
+.epoch-body { display:table-cell; vertical-align:top; border-left:0.8pt solid #DFDAEC; padding:0 0 0 4.5mm; }
+.epoch-name { font-weight:800; font-size:10.3pt; color:#241E3D; margin-bottom:1mm; }
+.epoch-body p { margin:0; font-size:9.5pt; line-height:1.5; }
+
+/* ---------- ПРОФЕССИИ ---------- */
+.prof {
+  border:0.7pt solid #DCE7D2; background:#F6F9F1; border-radius:2.6mm;
+  padding:4.5mm 5mm 3.5mm; margin:0 0 2.8mm; break-inside:avoid;
+}
+.prof-title {
+  font-size:8pt; font-weight:800; letter-spacing:0.14em; text-transform:uppercase;
+  color:#4F7A3E; margin-bottom:1.5mm;
+}
+.prof-row { display:table; width:100%; padding:1.7mm 0; border-top:0.5pt solid #E2EAD8; }
+.prof-row.first { border-top:none; padding-top:0.5mm; }
+.prof-cat { display:table-cell; width:46mm; font-weight:700; font-size:9.1pt; color:#3D6330; vertical-align:top; line-height:1.45; }
+.prof-list { display:table-cell; font-size:9.1pt; color:#4A4658; line-height:1.5; }
+.prof-note { margin-top:1mm; padding-top:2.6mm; border-top:0.5pt solid #E2EAD8; font-size:9.1pt; color:#4A4658; line-height:1.5; }
+
+/* ---------- ФИНАЛ ---------- */
+.final-wrap { padding-top:64mm; }
+.final-mid { display:block; }
+.final {
+  border:0.9pt solid #C9A24B; border-radius:3mm;
+  background:linear-gradient(135deg, #FDFBF3 0%, #F7F1E0 100%);
+  padding:7mm 8mm 6mm;
+}
+.final .sub-title::before { background:#B08A2E; }
+.closing { text-align:center; margin-top:4.5mm; }
+.closing-diamonds span {
+  display:inline-block; width:1.6mm; height:1.6mm; background:#B08A2E;
+  transform:rotate(45deg); margin:0 2mm;
+}
+.closing-text {
+  font-family:'Playfair Display','DejaVu Serif',serif; font-style:italic;
+  font-size:10pt; color:#8A6D1F; margin-top:2.6mm;
+}
+</style>
+</head>
+<body>
+{% set PALETTE = [('#5B4B9E','#EFECF8'), ('#B07E28','#F8F1DF'), ('#2E8090','#EAF4F6'),
+                  ('#7D5BA6','#F2EDF8'), ('#96485E','#F7EDEF'), ('#4F7A3E','#EFF5EA'),
+                  ('#345E8C','#EBF1F8')] %}
+{% set LABELS = {'how': 'Как проявляется', 'risk': 'Риски', 'rec': 'Рекомендации'} %}
+
+{% macro callout(kind, text) -%}
+<div class="callout co-{{ kind }}">
+  <div class="co-label">{{ LABELS[kind] }}</div>
+  {%- for para in text.split('\n') %}
+  <p>{{ para }}</p>
+  {%- endfor %}
+</div>
+{%- endmacro %}
+
+{% macro datatable(t) -%}
+<table class="data">
+  {%- if t.col_widths %}
+  <colgroup>{% for w in t.col_widths %}<col style="width: {{ w }}">{% endfor %}<col></colgroup>
+  {%- endif %}
+  <thead>
+    <tr>{% for h in t.headers %}<th>{{ h }}</th>{% endfor %}</tr>
+  </thead>
+  <tbody>
+    {%- for row in t.rows %}
+    <tr>
+      {%- for cell in row %}
+      {%- if cell.chip_style %}
+      <td{% if cell.bold %} class="vec"{% endif %}><span class="chip" style="{{ cell.chip_style }}">{{ cell.text }}</span></td>
+      {%- else %}
+      <td{% if cell.bold %} class="vec"{% endif %}>{{ cell.text }}</td>
+      {%- endif %}
+      {%- endfor %}
+    </tr>
+    {%- endfor %}
+  </tbody>
+</table>
+{%- endmacro %}
+
+{% macro profc(p) -%}
+<div class="prof">
+  <div class="prof-title">{{ p.title }}</div>
+  {%- for r in p.rows %}
+  <div class="prof-row{% if loop.first %} first{% endif %}">
+    <div class="prof-cat">{{ r.cat }}</div>
+    <div class="prof-list">{{ r.list }}</div>
+  </div>
+  {%- endfor %}
+  {%- if p.note %}
+  <div class="prof-note"><b>Важно:</b> {{ p.note }}</div>
+  {%- endif %}
+</div>
+{%- endmacro %}
+
+{% macro epochs(e) -%}
+<div class="epochs">
+  {%- for it in e['items'] %}
+  <div class="epoch">
+    <div class="epoch-age"><span class="chip" style="{{ it.age_style }}">{{ it.age }}</span></div>
+    <div class="epoch-rail"><div class="epoch-dot"></div></div>
+    <div class="epoch-body">
+      <div class="epoch-name">{{ it.name }}</div>
+      <p>{{ it.text }}</p>
+    </div>
+  </div>
+  {%- endfor %}
+</div>
+{%- endmacro %}
+
+
+<!-- ================= ОБЛОЖКА ================= -->
+<div class="cover">
+  <div class="cover-frame"></div>
+  <div class="cover-frame2"></div>
+  <div class="cover-inner">
+    <div class="cover-kicker">{{ cover.kicker }}</div>
+    <div class="cover-emblem">
+      <svg width="36mm" height="36mm" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
+        <g fill="none" stroke="#D3B25F">
+          <circle cx="60" cy="60" r="56" stroke-width="0.6" opacity="0.75"/>
+          <circle cx="60" cy="60" r="46" stroke-width="1.3"/>
+          <circle cx="60" cy="60" r="30" stroke-width="0.6" opacity="0.85"/>
+          <g stroke-width="0.9" opacity="0.9">
+            <line x1="90" y1="60" x2="106" y2="60"/><line x1="85.98" y1="75" x2="99.84" y2="83"/>
+            <line x1="75" y1="85.98" x2="83" y2="99.84"/><line x1="60" y1="90" x2="60" y2="106"/>
+            <line x1="45" y1="85.98" x2="37" y2="99.84"/><line x1="34.02" y1="75" x2="20.16" y2="83"/>
+            <line x1="30" y1="60" x2="14" y2="60"/><line x1="34.02" y1="45" x2="20.16" y2="37"/>
+            <line x1="45" y1="34.02" x2="37" y2="20.16"/><line x1="60" y1="30" x2="60" y2="14"/>
+            <line x1="75" y1="34.02" x2="83" y2="20.16"/><line x1="85.98" y1="45" x2="99.84" y2="37"/>
+          </g>
+          <polygon points="60,38 82,60 60,82 38,60" stroke-width="1"/>
+          <polygon points="44.5,44.5 75.5,44.5 75.5,75.5 44.5,75.5" stroke-width="1" opacity="0.85"/>
+          <circle cx="60" cy="60" r="11" stroke-width="0.8"/>
+        </g>
+        <circle cx="60" cy="60" r="6" fill="#D3B25F"/>
+        <g fill="#D3B25F" opacity="0.9">
+          <circle cx="111" cy="60" r="1.1"/><circle cx="104.16" cy="85.5" r="1.1"/><circle cx="85.5" cy="104.16" r="1.1"/>
+          <circle cx="60" cy="111" r="1.1"/><circle cx="34.5" cy="104.16" r="1.1"/><circle cx="15.84" cy="85.5" r="1.1"/>
+          <circle cx="9" cy="60" r="1.1"/><circle cx="15.84" cy="34.5" r="1.1"/><circle cx="34.5" cy="15.84" r="1.1"/>
+          <circle cx="60" cy="9" r="1.1"/><circle cx="85.5" cy="15.84" r="1.1"/><circle cx="104.16" cy="34.5" r="1.1"/>
+        </g>
+      </svg>
+    </div>
+    <h1 class="cover-title">{{ cover.title }}</h1>
+    <div class="cover-sep"></div>
+    <div class="cover-subtitle">{{ cover.subtitle }}</div>
+    <div class="owner-card">
+      <div class="oc-row">
+        <div class="oc-cell">
+          <div class="oc-label">Владелец</div>
+          <div class="oc-value">{{ owner.name }}</div>
+        </div>
+        <div class="oc-cell">
+          <div class="oc-label">Дата рождения</div>
+          <div class="oc-value">{{ owner.birth_date }}</div>
+        </div>
+      </div>
+      <div class="oc-row">
+        <div class="oc-cell">
+          <div class="oc-label">Дата составления</div>
+          <div class="oc-value">{{ owner.report_date }}</div>
+        </div>
+        <div class="oc-cell">
+          <div class="oc-label">Возраст</div>
+          <div class="oc-value">{{ owner.age }}</div>
+        </div>
+      </div>
+    </div>
+    <div class="cover-intro">{{ cover.intro }}</div>
+    <div class="cover-bottom">
+      <div class="cover-diamonds"><span></span><span></span><span></span></div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= СОДЕРЖАНИЕ ================= -->
+<nav class="toc">
+  <div class="toc-kicker">Паспорт души</div>
+  <h1>Содержание</h1>
+  <div class="toc-rule"></div>
+  {% for s in sections %}
+  <a class="toc-line" href="#{{ s.id }}" style="--c: {{ PALETTE[loop.index0 % 7][0] }}">
+    <span class="toc-badge">{{ s.num }}</span><span class="toc-title">{{ s.title }}</span>
+    <span class="toc-desc">{{ s.toc_desc }}</span>
+  </a>
+{% endfor %}
+  <div class="legend">
+    <div class="legend-title">Как устроен документ</div>
+    <div class="legend-row"><span class="lg-chip lg-how"></span><b>Как проявляется</b> — суть качества: что встроено в твою природу.</div>
+    <div class="legend-row"><span class="lg-chip lg-risk"></span><b>Риски</b> — на что смотреть внимательно и что может мешать.</div>
+    <div class="legend-row"><span class="lg-chip lg-rec"></span><b>Рекомендации</b> — что помогает и какие шаги работают.</div>
+  </div>
+</nav>
+
+{% for s in sections %}
+<section class="section" id="{{ s.id }}" style="string-set: secname '{{ s.num }} · {{ s.title }}'; --c: {{ PALETTE[loop.index0 % 7][0] }}; --ct: {{ PALETTE[loop.index0 % 7][1] }};">
+  <header class="sec-head">
+    <div class="sec-badge">{{ s.num }}</div>
+    <div class="sec-titles">
+      <h2 class="sec-title">{{ s.title }}</h2>
+      <div class="sec-sub">{{ s.sub }}</div>
+    </div>
+  </header>
+  <div class="sec-rule"></div>
+  {%- for lead in s.leads %}
+  <p class="sec-lead">{{ lead }}</p>
+  {%- endfor %}
+  {%- for b in s.blocks %}
+  {%- if b.kind == 'sub' %}
+  <div class="sub">
+    <h3 class="sub-title">{{ b.title }}</h3>
+    {%- for it in b['items'] %}
+    {%- if it.kind == 'callout' %}{{ callout(it['which'], it['text']) }}
+    {%- elif it.kind == 'table' %}{{ datatable(it) }}
+    {%- elif it.kind == 'prof' %}{{ profc(it) }}
+    {%- elif it.kind == 'epochs' %}{{ epochs(it) }}
+    {%- endif %}
+    {%- endfor %}
+  </div>
+  {%- elif b.kind == 'table' %}
+  {{ datatable(b) }}
+  {%- endif %}
+  {%- endfor %}
+</section>
+{% endfor %}
+
+<div class="final-wrap"><div class="final-mid">
+  <div class="final">
+    <h3 class="sub-title">{{ final.title }}</h3>
+    {%- for it in final['items'] %}{{ callout(it['which'], it['text']) }}{% endfor %}
+    <div class="closing">
+      <div class="closing-diamonds"><span></span><span></span><span></span></div>
+      <div class="closing-text">{{ final.closing }}</div>
+    </div>
+  </div>
+</div></div>
+
+</body>
+</html>

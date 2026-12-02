@@ -1,0 +1,13 @@
+.git
+.agents
+.u2net
+.vendor
+.vendor_translator
+__pycache__
+*.pyc
+scripts
+content_i18n.py
+locales/.content_en_translation_cache.json
+site/media/cosmic-*.png
+*.md
+.DS_Store
