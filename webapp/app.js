@@ -1091,7 +1091,7 @@ async function init() {
   }
   renderCover();
   showScreen("cover");
-  openPassportBtn?.addEventListener("click", () => playBookOpen("today"));
+  openPassportBtn?.addEventListener("click", () => playBookOpen("passport"));
   backCoverBtn?.addEventListener("click", () => goBack());
   tg?.BackButton?.onClick(goBack);
   tabPanel.addEventListener("click", (event) => {
