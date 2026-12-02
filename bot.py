@@ -1,4 +1,4 @@
-from telegram import InputFile, LabeledPrice, Update, InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
+from telegram import InputFile, KeyboardButton, LabeledPrice, ReplyKeyboardMarkup, Update, InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 from telegram.ext import ApplicationBuilder, CommandHandler, MessageHandler, ContextTypes, CallbackQueryHandler, PreCheckoutQueryHandler, filters
 import re
 import random
@@ -2402,6 +2402,14 @@ def set_notifications_enabled(user_id: int, enabled: bool) -> None:
         save_last_snapshot(user_id, payload)
 
 
+def build_start_reply_keyboard() -> ReplyKeyboardMarkup:
+    return ReplyKeyboardMarkup(
+        [[KeyboardButton(t("btn_start"))]],
+        resize_keyboard=True,
+        is_persistent=True,
+    )
+
+
 def build_start_keyboard(user_id: int) -> InlineKeyboardMarkup:
     rhythm = t("btn_rhythm_on") if notifications_enabled(user_id) else t("btn_rhythm_off")
     return InlineKeyboardMarkup([
@@ -2573,6 +2581,10 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
 
     touch_journey(user_id, "start", "get_stats")
+    await update.message.reply_text(
+        t("btn_start"),
+        reply_markup=build_start_reply_keyboard(),
+    )
     await update.message.reply_text(
         t("start_welcome"),
         reply_markup=build_start_keyboard(user_id),
@@ -4621,6 +4633,12 @@ async def _handle_compatibility_text(update: Update, context: ContextTypes.DEFAU
 
 async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE, identity=None):
     try:
+        typed = update.message.text.strip().casefold() if identity is None and update.message and update.message.text else ""
+        if typed in {"старт", "start"}:
+            await start(update, context)
+            return
+            await start(update, context)
+            return
         if identity is None and context.user_data.get("step") == "brand_line":
             await _handle_brand_text(update, context)
             return

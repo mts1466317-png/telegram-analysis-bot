@@ -6,6 +6,7 @@ from app_locale import get_locale
 UI = {
     "ru": {
         "start_welcome": "В твоих инициалах и дате рождения уже хранятся все ответы🌟",
+        "btn_start": "Старт",
         "btn_get_passport": "Получить мой Паспорт Души",
         "btn_compatibility": "❤️ Проверить совместимость",
         "btn_brand": "💼 Код бренда и даты запуска",
@@ -176,6 +177,7 @@ UI = {
     },
     "en": {
         "start_welcome": "Your initials and date of birth already hold all the answers🌟",
+        "btn_start": "Start",
         "btn_get_passport": "Get my Soul Passport",
         "btn_compatibility": "❤️ Check compatibility",
         "btn_brand": "💼 Brand code and launch date",

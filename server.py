@@ -16,7 +16,7 @@ import pdf_compatibility_v2
 import pdf_v2
 
 from flask import Flask, Response, request, send_from_directory, jsonify
-from telegram import MenuButtonWebApp, Update, WebAppInfo
+from telegram import BotCommand, MenuButtonCommands, Update
 from telegram.ext import (
     ApplicationBuilder,
     CommandHandler,
@@ -81,7 +81,6 @@ from bot import (
     passport_star_price,
     build_user_narrative,
     visible_narrative,
-    MINI_APP_URL,
     create_site_handoff,
     site_pass_status,
 )
@@ -165,20 +164,20 @@ else:
         "Telegram setWebhook must be done manually"
     )
 
-if is_en():
-    try:
-        _run_on_loop(
-            tg_app.bot.set_chat_menu_button(
-                menu_button=MenuButtonWebApp(
-                    text="Open",
-                    web_app=WebAppInfo(url=MINI_APP_URL),
-                )
-            ),
-            timeout=15.0,
-        )
-        print(f"✅ chat menu button set to {MINI_APP_URL}")
-    except Exception as _menu_exc:
-        print(f"⚠️ chat menu button setup failed ({_menu_exc})")
+try:
+    _run_on_loop(
+        tg_app.bot.set_my_commands([
+            BotCommand("start", "Start" if is_en() else "Старт"),
+        ]),
+        timeout=15.0,
+    )
+    _run_on_loop(
+        tg_app.bot.set_chat_menu_button(menu_button=MenuButtonCommands()),
+        timeout=15.0,
+    )
+    print("✅ меню команд: /start снова открывается кнопкой")
+except Exception as _menu_exc:
+    print(f"⚠️ меню команд не настроено ({_menu_exc})")
 
 app = Flask(__name__)
 WEBAPP_DIR = os.path.join(os.path.dirname(__file__), "webapp")
