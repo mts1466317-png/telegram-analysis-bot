@@ -143,7 +143,7 @@ const tabPanel = document.getElementById("tab-panel");
 const openPassportBtn = document.getElementById("open-passport-btn");
 const backCoverBtn = document.getElementById("back-cover-btn");
 
-const TAB_IDS = ["today", "passport", "pair", "brand", "pdf", "chancellery", "chronicle", "sky"];
+const TAB_IDS = ["today", "passport", "pair", "brand", "pdf", "chronicle"];
 const TAB_ICON = {
   today: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
   passport: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3.5" width="16" height="17" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8 8h8M8 12h8M8 16h5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
