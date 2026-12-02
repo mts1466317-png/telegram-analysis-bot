@@ -12,6 +12,7 @@ const UI = {
     errorTitle: "Разбор недоступен",
     open: "Открыть паспорт",
     back: "Назад",
+    sections: "Разделы",
     coverLine: "Твой ритм на сегодня уже собран. Дальше — повествование, без формул и чужих имён.",
     openFromChat: "Откройте мини-приложение из чата с ботом после расчёта.",
     noData: "Данные пока недоступны. Сначала пройдите расчёт в боте.",
@@ -73,6 +74,7 @@ const UI = {
     errorTitle: "Reading unavailable",
     open: "Open the passport",
     back: "Back",
+    sections: "Sections",
     coverLine: "Today's rhythm is already here. What follows is a narrative, without formulas or borrowed names.",
     openFromChat: "Open the mini app from the bot chat after your calculation.",
     noData: "No reading yet. Finish the calculation in the bot first.",
@@ -160,6 +162,7 @@ let contentData = null;
 let reading = null;
 let activeTab = "today";
 let passportChapter = null;
+let navStack = [];
 let effectiveUid = "";
 
 const params = new URLSearchParams(window.location.search);
@@ -179,6 +182,32 @@ function showScreen(name) {
   Object.entries(SCREENS).forEach(([key, el]) => {
     if (el) el.classList.toggle("hidden", key !== name);
   });
+  syncTelegramBack();
+}
+
+function syncTelegramBack() {
+  const back = tg?.BackButton;
+  if (!back) return;
+  const inApp = SCREENS.app && !SCREENS.app.classList.contains("hidden");
+  if (inApp) back.show();
+  else back.hide();
+}
+
+function enterSection(id) {
+  navStack = [];
+  passportChapter = null;
+  showScreen("app");
+  showTab(id, { remember: false });
+}
+
+function goBack() {
+  if (SCREENS.app?.classList.contains("hidden")) return;
+  const prev = navStack.pop();
+  if (!prev) {
+    showScreen("cover");
+    return;
+  }
+  showTab(prev.tab, { chapter: prev.chapter, remember: false });
 }
 
 function showError(text) {
@@ -203,6 +232,8 @@ function applyLocale(locale) {
   if (headerTitle) headerTitle.textContent = L.title;
   if (openPassportBtn) openPassportBtn.textContent = L.open;
   if (backCoverBtn) backCoverBtn.setAttribute("aria-label", L.back);
+  const coverSections = document.getElementById("cover-sections");
+  if (coverSections) coverSections.setAttribute("aria-label", L.sections);
 }
 
 function splitProfileName(fio) {
@@ -423,15 +454,9 @@ function renderPassport() {
 }
 
 function bindPassport() {
-  document.getElementById("toc-back")?.addEventListener("click", () => {
-    passportChapter = null;
-    showTab("passport");
-  });
+  document.getElementById("toc-back")?.addEventListener("click", () => goBack());
   document.querySelectorAll("[data-chapter]").forEach((button) => {
-    button.addEventListener("click", () => {
-      passportChapter = Number(button.dataset.chapter);
-      showTab("passport");
-    });
+    button.addEventListener("click", () => showTab("passport", { chapter: Number(button.dataset.chapter) }));
   });
 }
 
@@ -899,9 +924,17 @@ function renderTab(id) {
   return renderPdf();
 }
 
-function showTab(id) {
-  if (id !== "passport") passportChapter = null;
-  activeTab = TAB_IDS.includes(id) ? id : "today";
+function showTab(id, options = {}) {
+  const next = TAB_IDS.includes(id) ? id : "today";
+  const nextChapter = next === "passport"
+    ? (Object.prototype.hasOwnProperty.call(options, "chapter") ? options.chapter : passportChapter)
+    : null;
+  if (options.remember !== false && (activeTab !== next || passportChapter !== nextChapter)) {
+    navStack.push({ tab: activeTab, chapter: passportChapter });
+    if (navStack.length > 24) navStack.shift();
+  }
+  passportChapter = next === "passport" ? nextChapter : null;
+  activeTab = next;
   tabBar.innerHTML = TAB_IDS.map((tabId) => `<button type="button" class="tab-btn${tabId === activeTab ? " active" : ""}" data-tab="${tabId}" role="tab"><span class="tab-icon">${TAB_ICON[tabId]}</span><span class="tab-label">${escapeHtml(L.tabs[tabId])}</span></button>`).join("");
   tabBar.querySelectorAll(".tab-btn").forEach((btn) => {
     btn.addEventListener("click", () => showTab(btn.dataset.tab));
@@ -918,6 +951,7 @@ function showTab(id) {
   if (headerTitle) headerTitle.textContent = L.tabs[activeTab] || L.title;
   tabBar.querySelector(".tab-btn.active")?.scrollIntoView({ inline: "center", block: "nearest" });
   tabPanel.scrollTop = 0;
+  syncTelegramBack();
 }
 
 function renderCover() {
@@ -928,6 +962,13 @@ function renderCover() {
   coverSummary.textContent = L.coverLine;
   const mark = document.getElementById("cover-mark");
   if (mark) mark.innerHTML = roundStamp(L.lang === "en" ? "Office" : "Канцелярия", L.lang === "en" ? "Issued" : "Выдан");
+  const menu = document.getElementById("cover-sections");
+  if (menu) {
+    menu.innerHTML = TAB_IDS.map((id) => `<button type="button" class="cover-section" data-open="${id}"><span class="tab-icon">${TAB_ICON[id]}</span><span>${escapeHtml(L.tabs[id])}</span></button>`).join("");
+    menu.querySelectorAll("[data-open]").forEach((button) => {
+      button.addEventListener("click", () => enterSection(button.dataset.open));
+    });
+  }
 }
 
 async function loadIdentity() {
@@ -991,11 +1032,9 @@ async function init() {
   }
   renderCover();
   showScreen("cover");
-  openPassportBtn?.addEventListener("click", () => {
-    showScreen("app");
-    showTab("today");
-  });
-  backCoverBtn?.addEventListener("click", () => showScreen("cover"));
+  openPassportBtn?.addEventListener("click", () => enterSection("today"));
+  backCoverBtn?.addEventListener("click", () => goBack());
+  tg?.BackButton?.onClick(goBack);
   tabPanel.addEventListener("click", (event) => {
     if (event.target.closest(".open-full")) showTab("pdf");
   });
