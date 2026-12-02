@@ -157,6 +157,10 @@ let CONTENT = null;
 let state = { profile: null, paid: false, accessCode: null, sound: false, waitlist: null };
 let accessTimer = null;
 let V = null;
+let reading = null;
+let readingError = "";
+let readingTab = "today";
+const READING_TABS = ["today", "passport", "pair", "brand", "pdf"];
 
 function load() {
   try {
@@ -233,7 +237,7 @@ function renderBanner() {
   }
   if (!state.paid) {
     b.className = "banner basic";
-    b.innerHTML = `<span>${tr("Базовая версия · момент проявленности", "Basic version · moment of manifestation")}</span><button class="btn sm" data-act="buy" type="button">${tr("Полный паспорт в боте", "Full passport in the bot")}</button>`;
+    b.innerHTML = `<span>${tr("Базовая версия · ритм и ядро паспорта", "Basic version · the rhythm and the core")}</span><button class="btn sm" data-act="reading-pdf" type="button">${tr("Открыть полный доступ", "Open full access")}</button>`;
   } else {
     b.className = "banner full";
     b.innerHTML = "<span>" + tr("Полный паспорт", "Full passport") + "</span>";
@@ -511,41 +515,326 @@ function keysHTML() {
   </div>`;
 }
 
+function profileDate() {
+  const p = state.profile;
+  if (!p || !p.d || !p.m || !p.y) return "";
+  return `${String(p.d).padStart(2, "0")}.${String(p.m).padStart(2, "0")}.${p.y}`;
+}
+
+function readingBlock(label, text) {
+  const value = String(text || "").trim();
+  if (!value) return "";
+  return `<p class="reading-k">${esc(label)}</p><p>${esc(value)}</p>`;
+}
+
+function readingLocked(title, teaser) {
+  return `<article class="pair-card reading-card is-locked">
+    <h3>${esc(title || "")}</h3>
+    <p class="teaser">${esc(teaser || "")}</p>
+    <button class="btn sm" type="button" data-act="reading-pdf">${tr("Открыть полный доступ", "Open full access")}</button>
+  </article>`;
+}
+
+function readingOpen(card) {
+  return `<article class="pair-card reading-card">
+    <h3>${esc(card.title || "")}</h3>
+    ${readingBlock(tr("Как проявляется", "How it shows up"), card.manifestation)}
+    ${readingBlock(tr("Риски", "Risks"), card.risks)}
+    ${readingBlock(tr("Рекомендации", "Recommendations"), card.recommendations)}
+    ${readingBlock(tr("Профессии", "Professions"), card.professions)}
+  </article>`;
+}
+
+function readingSection(section) {
+  if (section.locked) return readingLocked(section.title, section.teaser);
+  const cards = (section.cards || []).map((card) => (card.locked ? readingLocked(card.title, card.teaser) : readingOpen(card))).join("");
+  const lines = (section.lines || []).map((line) => `<article class="pair-card reading-card">
+      <h3>${esc(line.title || "")}</h3>
+      ${readingBlock(tr("Уровень", "Level"), line.level)}
+      <p>${esc(line.description || "")}</p>
+    </article>`).join("");
+  const timeline = (section.timeline || []).map((row) => `<article class="pair-card reading-card">
+      <p class="reading-k">${esc(row.horizon || "")}</p>
+      <h3>${esc(row.period || "")}</h3>
+      <p>${esc(row.focus || "")}</p>
+    </article>`).join("");
+  const epochs = (section.epochs || []).map((row) => `<article class="pair-card reading-card">
+      <p class="reading-k">${esc(row.title || "")}</p>
+      <h3>${esc(row.period || "")}</h3>
+      <p>${esc(row.focus || "")}</p>
+    </article>`).join("");
+  return `<section class="reading-stack"><h2 class="reading-h">${esc(section.title || "")}</h2>${cards}${lines}${timeline}${epochs}</section>`;
+}
+
+function renderTodayReading() {
+  const today = reading?.tabs?.today || {};
+  const cards = (today.cards || []).map((row) => `<article class="pair-card reading-card">
+      <p class="reading-k">${esc(row.horizon || "")}</p>
+      <h3>${esc(row.period || "")}</h3>
+      <p>${esc(row.focus || "")}</p>
+    </article>`).join("");
+  return `<p class="reading-date">${esc(today.date || "")}</p>
+    <h2 class="reading-h">${esc(today.headline || tr("Твой ритм на сегодня", "Your rhythm for today"))}</h2>${cards}`;
+}
+
+function renderPassportReading() {
+  const tab = reading?.tabs?.passport || {};
+  const sections = (tab.sections || []).map(readingSection).join("");
+  const synthesis = tab.synthesis || {};
+  const closing = synthesis.locked ? readingLocked(synthesis.title, synthesis.teaser) : readingOpen(synthesis);
+  return `${sections}${closing}`;
+}
+
+function renderPairReading() {
+  const p = state.profile || {};
+  const field = (id, label, value, placeholder) => `
+    <div class="field"><label for="${id}">${esc(label)}</label>
+      <input id="${id}" type="text" value="${esc(value)}" placeholder="${esc(placeholder)}" autocomplete="off" spellcheck="false">
+    </div>`;
+  return `<form id="docPairForm" class="reading-form">
+      <h2 class="reading-h">${tr("Совместимость пары", "Pair compatibility")}</h2>
+      <div class="reading-people">
+        <div>
+          <h3>${tr("Вы", "You")}</h3>
+          ${field("doc-p1-last", tr("Фамилия", "Surname"), p.last || "", "")}
+          ${field("doc-p1-first", tr("Имя", "First name"), p.first || "", "")}
+          ${field("doc-p1-middle", tr("Отчество", "Middle name"), p.middle || "", "")}
+          ${field("doc-p1-date", tr("Дата рождения", "Date of birth"), profileDate(), "16.07.2000")}
+        </div>
+        <div>
+          <h3>${tr("Второй человек", "The other person")}</h3>
+          ${field("doc-p2-last", tr("Фамилия", "Surname"), "", "")}
+          ${field("doc-p2-first", tr("Имя", "First name"), "", "")}
+          ${field("doc-p2-middle", tr("Отчество", "Middle name"), "", "")}
+          ${field("doc-p2-date", tr("Дата рождения", "Date of birth"), "", "03.11.1995")}
+        </div>
+      </div>
+      <button class="btn solid" type="submit">${tr("Собрать разбор", "Assemble the reading")}</button>
+      <p id="doc-pair-status" class="reading-date"></p>
+      <div id="doc-pair-cards" class="reading-stack"></div>
+    </form>`;
+}
+
+function renderBrandReading() {
+  const p = state.profile || {};
+  const field = (id, label, value, placeholder) => `
+    <div class="field"><label for="${id}">${esc(label)}</label>
+      <input id="${id}" type="text" value="${esc(value)}" placeholder="${esc(placeholder)}" autocomplete="off" spellcheck="false">
+    </div>`;
+  return `<form id="docBrandForm" class="reading-form">
+      <h2 class="reading-h">${tr("Код бренда и даты запуска", "Brand code and launch date")}</h2>
+      ${field("doc-brand-name", tr("Название бренда", "Brand name"), "", tr("Паспорт души", "Soul Passport"))}
+      ${field("doc-brand-launch", tr("Дата запуска", "Launch date"), "", "01.12.2026")}
+      <h3>${tr("Основатель", "Founder")}</h3>
+      ${field("doc-brand-last", tr("Фамилия", "Surname"), p.last || "", "")}
+      ${field("doc-brand-first", tr("Имя", "First name"), p.first || "", "")}
+      ${field("doc-brand-middle", tr("Отчество", "Middle name"), p.middle || "", "")}
+      ${field("doc-brand-date", tr("Дата рождения", "Date of birth"), profileDate(), "16.07.2000")}
+      <button class="btn solid" type="submit">${tr("Собрать код бренда", "Assemble the brand code")}</button>
+      <p id="doc-brand-status" class="reading-date"></p>
+      <div id="doc-brand-cards" class="reading-stack"></div>
+    </form>`;
+}
+
+function renderPdfReading() {
+  const pdf = reading?.tabs?.pdf || {};
+  const pay = reading?.pay || {};
+  if (pdf.ready && !EN && state.accessCode) {
+    return `<article class="pair-card reading-card">
+      <h2 class="reading-h">${esc(pdf.cta_title || tr("Скачать PDF", "Download the PDF"))}</h2>
+      <p>${esc(pdf.cta_subtitle || "")}</p>
+      <button class="btn solid" id="docPdfDownload" type="button">${tr("Скачать Паспорт души", "Download the Soul Passport")}</button>
+    </article>`;
+  }
+  if (pdf.ready && EN) {
+    return `<article class="pair-card reading-card">
+      <h2 class="reading-h">${esc(pdf.cta_title || "PDF")}</h2>
+      <p>${esc(pdf.cta_subtitle || "")}</p>
+      <button class="btn solid" id="docPdfBot" type="button">${tr("Открыть PDF в боте", "Open the PDF in the bot")}</button>
+    </article>`;
+  }
+  const card = pay.method === "card"
+    ? `<p class="reading-k">${tr("Банк", "Bank")}</p><p>${esc(pay.bank || "Сбербанк")}</p>
+       <p class="reading-k">${tr("Карта", "Card")}</p><p>${esc(pay.card || "")}</p>
+       <p class="reading-k">${tr("Получатель", "Recipient")}</p><p>${esc(pay.recipient || "")}</p>
+       <button class="btn sm" id="docCopyCard" type="button">${tr("Скопировать карту", "Copy the card")}</button>`
+    : `<p>${tr("Оплата в боте через Telegram Stars.", "Payment in the bot with Telegram Stars.")}</p>`;
+  return `<article class="pair-card reading-card">
+      <h2 class="reading-h">${esc(pdf.cta_title || tr("Открыть полный доступ", "Open full access"))}</h2>
+      <p class="reading-price">${esc(pay.price || "")}</p>
+      <p>${esc(pdf.cta_subtitle || "")}</p>
+      ${card}
+      <div class="form-actions"><button class="btn solid" id="docPdfBot" type="button">${tr("Я оплатил в боте", "I paid in the bot")}</button></div>
+    </article>`;
+}
+
+function renderReading(id) {
+  if (id === "today") return renderTodayReading();
+  if (id === "passport") return renderPassportReading();
+  if (id === "pair") return renderPairReading();
+  if (id === "brand") return renderBrandReading();
+  return renderPdfReading();
+}
+
+function docPerson(prefix) {
+  const read = (part) => $(`#doc-${prefix}-${part}`)?.value.trim() || "";
+  return { last: read("last"), first: read("first"), middle: read("middle"), date: read("date") };
+}
+
+function bindReading(id) {
+  if (id === "pair") {
+    $("#docPairForm")?.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const status = $("#doc-pair-status");
+      if (status) status.textContent = tr("Собираем разбор…", "Assembling the reading…");
+      try {
+        const response = await fetch("/api/compatibility", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ person_1: docPerson("p1"), person_2: docPerson("p2") }),
+        });
+        const data = await response.json();
+        if (!response.ok || !Array.isArray(data.axes) || data.axes.length < 3) {
+          if (status) status.textContent = data.error || tr("Проверьте оба имени и обе даты.", "Check both names and both dates.");
+          return;
+        }
+        if (status) status.textContent = "";
+        const root = $("#doc-pair-cards");
+        const titles = { path: tr("Путь", "Path"), emotional: tr("Эмоциональный резонанс", "Emotional resonance"), daily: tr("Быт и опора", "Home and support") };
+        root.innerHTML = (data.axes || []).map((axis) => `<article class="pair-card reading-card">
+            <h3>${esc(titles[axis.id] || axis.title || "")}</h3>
+            ${readingBlock(tr("Как проявляется", "How it shows up"), axis.manifestation)}
+            ${readingBlock(tr("Риски", "Risks"), axis.risks)}
+            ${readingBlock(tr("Рекомендации", "Recommendations"), axis.recommendations)}
+          </article>`).join("") + `<div class="form-actions"><button class="btn solid" id="docPairPdf" type="button">${tr("Скачать PDF-разбор пары", "Download the pair PDF")}</button></div>`;
+        $("#docPairPdf")?.addEventListener("click", () => {
+          if (EN || !state.paid || !state.accessCode) {
+            toast(tr("PDF-разбор пары открывается вместе с полным Паспортом Души.", "The pair PDF opens together with the full Soul Passport."), "err");
+            if (EN) openBotPayment();
+            else setTab("pdf");
+            return;
+          }
+          const first = docPerson("p1");
+          const second = docPerson("p2");
+          const query = new URLSearchParams({
+            code: state.accessCode,
+            p1_last: first.last, p1_first: first.first, p1_middle: first.middle, p1_date: first.date,
+            p2_last: second.last, p2_first: second.first, p2_middle: second.middle, p2_date: second.date,
+          });
+          window.open("/api/compatibility/pdf?" + query.toString(), "_blank", "noopener");
+        });
+      } catch (err) {
+        if (status) status.textContent = tr("Разбор сейчас не собрался.", "The reading could not be assembled.");
+      }
+    });
+  }
+  if (id === "brand") {
+    $("#docBrandForm")?.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const status = $("#doc-brand-status");
+      if (status) status.textContent = tr("Собираем код бренда…", "Assembling the brand code…");
+      const read = (idName) => $("#" + idName)?.value.trim() || "";
+      const founder = {
+        last: read("doc-brand-last"),
+        first: read("doc-brand-first"),
+        middle: read("doc-brand-middle"),
+        date: read("doc-brand-date"),
+      };
+      const body = { brand_name: read("doc-brand-name"), launch_date: read("doc-brand-launch") };
+      if (founder.last && founder.first && founder.date) body.founder = founder;
+      try {
+        const response = await fetch("/api/brand", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        const data = await response.json();
+        if (!response.ok || !data.positioning) {
+          if (status) status.textContent = data.error || tr("Проверьте название и дату запуска.", "Check the name and the launch date.");
+          return;
+        }
+        if (status) status.textContent = "";
+        const launch = data.launch
+          ? `<article class="pair-card reading-card"><h3>${tr("Энергия даты запуска", "Launch-date energy")}</h3><p>${esc(data.launch.date || "")}</p><p>${esc(data.launch.focus || "")}</p></article>`
+          : "";
+        const synergy = data.founder_synergy
+          ? `<article class="pair-card reading-card"><h3>${tr("Синергия с основателем", "Synergy with the founder")}</h3><p>${esc(data.founder_synergy.summary || "")}</p></article>`
+          : "";
+        $("#doc-brand-cards").innerHTML = `
+          <article class="pair-card reading-card"><h3>${tr("Позиционирование", "Positioning")}</h3><p>${esc(data.positioning || "")}</p></article>
+          <article class="pair-card reading-card"><h3>${tr("Как монетизировать", "How to monetize")}</h3><p>${esc(data.monetization || "")}</p></article>
+          <article class="pair-card reading-card"><h3>${tr("Риски", "Risks")}</h3><p>${esc(data.risks || "")}</p></article>
+          ${launch}${synergy}`;
+      } catch (err) {
+        if (status) status.textContent = tr("Код бренда сейчас не собрался.", "The brand code could not be assembled.");
+      }
+    });
+  }
+  if (id === "pdf") {
+    $("#docPdfDownload")?.addEventListener("click", () => {
+      if (!state.paid || !state.accessCode) return;
+      window.open("/mysoulpassport/pdf/" + state.accessCode, "_blank", "noopener");
+    });
+    $("#docCopyCard")?.addEventListener("click", () => {
+      copyText(String(reading?.pay?.card || "").replace(/\s/g, ""), tr("Номер карты скопирован", "Card number copied"));
+    });
+    $("#docPdfBot")?.addEventListener("click", openBotPayment);
+  }
+}
+
+async function loadReading() {
+  readingError = "";
+  if (!state.profile) {
+    reading = null;
+    return;
+  }
+  const res = await fetch("/mysoulpassport/narrative", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    cache: "no-store",
+    body: JSON.stringify({
+      last: state.profile.last,
+      first: state.profile.first,
+      middle: state.profile.middle || "",
+      d: state.profile.d,
+      m: state.profile.m,
+      y: state.profile.y,
+      code: state.accessCode || "",
+    }),
+  });
+  const data = await res.json();
+  if (!res.ok || !data.reading) throw new Error(data.error || "reading");
+  reading = data.reading;
+  state.paid = !!data.paid;
+}
+
 function renderPassport() {
   if (state.profile) V = compute(state.profile);
   else V = null;
   if (V && V.error) V = null;
   renderBanner();
-  const spheres = $("#p-spheres");
-  const energies = $("#p-energies");
-  const cycles = $("#p-cycles");
-  const matrix = $("#p-matrix");
-  const keys = $("#p-keys");
-  if (!V) {
-    const empty = `<div class="pad"><p class="lead">${tr("Подайте прошение — документ соберётся из фамилии, имени, отчества и даты.", "File a petition. The document is assembled from the surname, first name, middle name, and date.")}</p></div>`;
-    spheres.innerHTML = empty;
-    if (energies) energies.innerHTML = "";
-    cycles.innerHTML = "";
-    matrix.innerHTML = "";
-    keys.innerHTML = "";
+  const panel = $("#p-reading");
+  if (!panel) return;
+  if (!state.profile) {
+    panel.innerHTML = `<div class="pad"><p class="lead">${tr("Подайте прошение — документ соберётся из фамилии, имени, отчества и даты.", "File a petition. The document is assembled from the surname, first name, middle name, and date.")}</p></div>`;
     return;
   }
-  spheres.innerHTML = spheresHTML();
-  if (energies) energies.innerHTML = energiesHTML();
-  cycles.innerHTML = cyclesHTML();
-  matrix.innerHTML = matrixHTML();
-  keys.innerHTML = keysHTML();
-  fillDateSelects($("#kDay"), $("#kMonth"), $("#kYear"));
+  if (!reading) {
+    panel.innerHTML = `<div class="pad"><p class="lead">${esc(readingError || tr("Документ собирается.", "The document is being assembled."))}</p></div>`;
+    return;
+  }
+  panel.innerHTML = `<div class="pad reading-stack">${renderReading(readingTab)}</div>`;
+  bindReading(readingTab);
 }
 
 function setTab(id) {
-  if (id === "matrix") id = "spheres";
-  $$(".tab").forEach((t) => {
-    const on = t.dataset.tab === id;
+  readingTab = READING_TABS.includes(id) ? id : "today";
+  $$("#passport .tab").forEach((t) => {
+    const on = t.dataset.tab === readingTab;
     t.classList.toggle("on", on);
     t.setAttribute("aria-selected", on ? "true" : "false");
   });
-  $$(".panel").forEach((p) => p.classList.toggle("on", p.id === "p-" + id));
+  renderPassport();
 }
 
 function liveReadout() {
@@ -710,14 +999,8 @@ async function loadPaidPassport() {
   } catch (e) {
     return;
   }
-  if (!data.paid) return;
-  let fullBody = null;
-  try {
-    const full = await fetch("/mysoulpassport/full/" + state.accessCode, { cache: "no-store" });
-    if (full.ok) fullBody = await full.json();
-  } catch (e) { /* keep polling */ }
-  if (!fullBody || !fullBody.bodies) return;
-  CONTENT = fullBody;
+  if (!data.paid || !data.reading) return;
+  reading = data.reading;
   state.paid = true;
   if (data.profile) state.profile = data.profile;
   save();
@@ -752,6 +1035,23 @@ function issue() {
   const bar = $("#issBar");
   let step = 0;
   const steps = $$("#issSteps .iss-step");
+  const pending = loadReading();
+  let finished = false;
+  const finish = async () => {
+    if (finished) return;
+    finished = true;
+    clearInterval(timer);
+    try {
+      await pending;
+    } catch (e) {
+      readingError = tr("Документ сейчас не собрался. Подайте прошение ещё раз.", "The document could not be assembled. File the petition again.");
+      toast(readingError, "err");
+    }
+    overlay.classList.remove("on");
+    updateStatus();
+    location.hash = "#passport";
+    setTab("today");
+  };
   const timer = setInterval(() => {
     steps.forEach((el, i) => {
       el.classList.toggle("done", i < step);
@@ -759,22 +1059,9 @@ function issue() {
     });
     step += 1;
     if (bar) bar.style.width = Math.min(100, step * 25) + "%";
-    if (step > steps.length) {
-      clearInterval(timer);
-      overlay.classList.remove("on");
-      renderPassport();
-      updateStatus();
-      location.hash = "#passport";
-      setTab("spheres");
-    }
+    if (step > steps.length) finish();
   }, 450);
-  $("#issSkip").onclick = () => {
-    clearInterval(timer);
-    overlay.classList.remove("on");
-    renderPassport();
-    updateStatus();
-    location.hash = "#passport";
-  };
+  $("#issSkip").onclick = () => finish();
 }
 
 function bindNav() {
@@ -1108,10 +1395,10 @@ function hash(str) {
 
 function faq() {
   const items = [
-    [tr("Это гороскоп?", "Is this a horoscope?"), tr("Нет. Число собирается из букв имени по фиксированной таблице и из даты рождения, затем сворачивается. Планета — имя этого числа в методике, а не положение на небе.", "No. The number is assembled from the letters of the name by a fixed table and from the date of birth, then folded. The planet is the name of that number in the method, not a position in the sky.")],
-    [tr("Почему социальная задача не совпала с текстом сочетания?", "Why does the social task not match the combination text?"), tr("Сочетание — отдельное число: социальная плюс жизненная. Текст сочетания описывает эту сумму. Он не переписывает жизненную и социальную задачи, у них свои числа и свои тексты.", "The combination is a separate number: social plus life. Its text describes that sum. It does not rewrite the life task or the social task. Those keep their own numbers and their own texts.")],
-    [tr("Куда делась печать имени?", "Where did the name seal go?"), tr("Рисунок из букв убран, чтобы не спорить с расчётом. В документе остаются числа, планеты и тексты сфер.", "The drawing made of letters was removed so it would not argue with the calculation. The document keeps the numbers, the planets, and the sphere texts.")],
-    [tr("Где хранятся данные?", "Where is the data kept?"), tr("В этом браузере. На сервер уходит только сам файл страницы и тексты сфер, без вашего имени.", "In this browser. Only the page file and the sphere texts go to the server, not your name.")],
+    [tr("Это гороскоп?", "Is this a horoscope?"), tr("Нет. Документ собирается из имени и даты рождения. Это инструмент самопознания, не предсказание.", "No. The document is assembled from the name and the date of birth. It is a tool of self-knowledge, not a prediction.")],
+    [tr("Что открыто сразу?", "What is open at once?"), tr("Вкладка «Сегодня», ядро паспорта, форма пары и код бренда. Остальные слои и PDF открываются после подтверждения оплаты.", "The Today tab, the core of the passport, the pair form, and the brand code. The remaining layers and the PDF open after payment is confirmed.")],
+    [tr("Где пара и бренд?", "Where are the pair and the brand?"), tr("Во вкладках документа. Совместимость пары также собрана отдельным окном ниже на странице.", "In the document tabs. Pair compatibility is also collected in a separate window further down the page.")],
+    [tr("Где хранятся данные?", "Where is the data kept?"), tr("Имя и дата остаются в этом браузере. На сервер они уходят, чтобы собрать текст паспорта.", "The name and the date stay in this browser. They are sent to the server to assemble the passport text.")],
   ];
   const root = $("#faq");
   if (!root) return;
@@ -1272,6 +1559,7 @@ function bind() {
     const act = e.target.closest("[data-act]");
     if (!act) return;
     if (act.dataset.act === "buy") showBuy();
+    if (act.dataset.act === "reading-pdf") setTab("pdf");
     if (act.dataset.act === "toggle") {
       const card = act.closest(".sphere");
       if (!card || card.classList.contains("locked")) return;
@@ -1302,9 +1590,11 @@ function bind() {
     state.profile = null;
     state.paid = false;
     state.accessCode = null;
+    reading = null;
+    readingError = "";
     save();
     closeModal("confirm");
-    renderPassport();
+    setTab("today");
     updateStatus();
     location.hash = "#registry";
   });
@@ -1389,7 +1679,7 @@ function applyEnglishPage() {
   if (titleWord) titleWord.textContent = "Soul";
   setText("#chancellery .l2 em", "Passport");
   setText(".hero-sub", "A document issued once — and for life.");
-  setText(".hero-p", "A name and a date of birth become a document: nine spheres, seven-year cycles, and a matrix where every addition is visible. Not a prediction and not a horoscope — a tool of self-knowledge.");
+  setText(".hero-p", "A name and a date of birth become a document: today's rhythm, seven passport layers, pair compatibility, a brand code, and a PDF. Not a prediction and not a horoscope — a tool of self-knowledge.");
   const heroBtns = $$("#chancellery .hero-cta a");
   if (heroBtns[0]) heroBtns[0].textContent = "File a petition";
   if (heroBtns[1]) heroBtns[1].textContent = "Open the document";
@@ -1420,9 +1710,9 @@ function applyEnglishPage() {
   const steps = $$("#protocol .step");
   const stepCopy = [
     ["Window 01", "Free", "Petition", "Surname, first name, middle name, and date of birth. No email and no password."],
-    ["Window 02", "Instant", "Calculation", "The basic version shows at once the moment of manifestation of four spheres. Formulas and the other readings are not included."],
-    ["Window 03", "Basic version", "Document in hand", "The moment of manifestation: physical body, life task, Higher Self, and social task."],
-    ["Window 04", "One payment", "Full access", "After confirmation in Telegram the whole passport opens on the site. The bot sends the PDF and access to the app."],
+    ["Window 02", "Instant", "Calculation", "Today's rhythm and the core of the passport open at once. The remaining layers wait for payment."],
+    ["Window 03", "Basic version", "Document in hand", "Five tabs: Today, Passport, Pair, Brand, and PDF. The pair and the brand are assembled at once."],
+    ["Window 04", "One payment", "Full access", "After confirmation in Telegram the remaining layers and the PDF open on the site. The same reading is in the bot and in the app."],
   ];
   steps.forEach((step, i) => {
     const row = stepCopy[i];
@@ -1469,9 +1759,9 @@ function applyEnglishPage() {
   setText("#passport .eyebrow", "Issue of the document");
   const passH = $("#passport h2");
   if (passH) passH.innerHTML = "Your <em>Soul Passport</em>";
-  ["Spheres", "Energies", "Cycles", "Matrix", "Resonance"].forEach((name, i) => {
-    const tab = $$("#passport .tab")[i];
-    if (tab) tab.textContent = name;
+  const tabNames = { today: "Today", passport: "Passport", pair: "Pair", brand: "Brand", pdf: "PDF" };
+  $$("#passport .tab").forEach((tab) => {
+    if (tabNames[tab.dataset.tab]) tab.textContent = tabNames[tab.dataset.tab];
   });
   setText("#pdfBtn", "PDF in the bot");
   setText("#shareBtn", "Link");
@@ -1480,7 +1770,7 @@ function applyEnglishPage() {
   const accH = $("#access h2");
   if (accH) accH.innerHTML = "One payment. <em>Site, bot, and app.</em>";
   const accLead = $("#access .lead");
-  if (accLead) accLead.textContent = `One payment of ${OFFICE.price}. The button opens the bot with the name and date already filled in. Telegram Stars confirms it there. When the payment is confirmed, the whole passport opens on this page.`;
+  if (accLead) accLead.textContent = `One payment of ${OFFICE.price}. The button opens the bot with the name and date already filled in. Telegram Stars confirms it there. When the payment is confirmed, the remaining passport layers and the PDF open on this page.`;
   ["On the site", "In the bot", "In the app"].forEach((name, i) => {
     const card = $$("#access .unlock")[i];
     if (!card) return;
@@ -1488,21 +1778,21 @@ function applyEnglishPage() {
     if (b) b.textContent = name;
   });
   const unlockText = [
-    "Every sphere, the risks, the recommendations, the cycles, and the formulas — here, after confirmation.",
-    "The PDF and the full reading arrive in Telegram when the payment is confirmed.",
-    "A separate access in Telegram: spheres, the cycle, and the personal matrix.",
+    "Today, the core of the passport, the pair, and the brand are open at once. After confirmation — the remaining layers and the PDF.",
+    "The same reading and the PDF arrive in Telegram when the payment is confirmed.",
+    "The same five tabs: Today, Passport, Pair, Brand, and PDF.",
   ];
   $$("#access .unlock span").forEach((el, i) => { if (unlockText[i]) el.textContent = unlockText[i]; });
   setText(".price-tag", "Full access · once");
   setText(".price-sub", "Telegram Stars · paid in the bot");
   $$("#access .incl li span").forEach((el, i) => {
     const lines = [
-      "The whole passport on the site after confirmation",
-      "The full reading of nine spheres",
-      "Risks, recommendations, and seven-year cycles",
-      "The calculation formulas and the resonance of two passports",
-      "A PDF in Telegram after confirmation",
-      "Access to the app in Telegram",
+      "Today's rhythm: the stage, the year, the month, and the day",
+      "The core at once, the remaining layers after confirmation",
+      "Pair compatibility and the brand code",
+      "Risks and recommendations on the open cards",
+      "A PDF in the browser after confirmation",
+      "The same tabs in the Telegram app",
     ];
     if (lines[i]) el.textContent = lines[i];
   });
@@ -1514,10 +1804,10 @@ function applyEnglishPage() {
   const heads = $$(".cmp th");
   ["Section", "On the site", "In the bot"].forEach((name, i) => { if (heads[i]) heads[i].textContent = name; });
   const rows = [
-    ["Manifestation of four spheres", "at once", "yes"],
-    ["The whole passport", "after confirmation", "after confirmation"],
-    ["PDF", "in the bot", "after confirmation"],
-    ["The Telegram app", "in the bot", "after confirmation"],
+    ["Today's rhythm", "at once", "yes"],
+    ["The core, the pair, and the brand", "at once", "yes"],
+    ["The remaining passport layers", "after confirmation", "after confirmation"],
+    ["PDF", "in the browser", "after confirmation"],
   ];
   $$(".cmp tbody tr").forEach((tr, i) => {
     const cells = rows[i];
@@ -1582,7 +1872,7 @@ function applyEnglishPage() {
   if (footB[1]) footB[1].textContent = "Registry of souls · desk VII";
   setText("#issuing .iss-sub", "The chancellery is calculating");
   setText("#issuing h3", "The passport is being assembled");
-  ["Letters of the name", "Nine spheres", "Seven-year cycle", "Document"].forEach((name, i) => {
+  ["Letters of the name", "Seven layers", "Today's rhythm", "Document"].forEach((name, i) => {
     const span = $$("#issSteps span")[i];
     if (span) span.textContent = name;
   });
@@ -1608,13 +1898,15 @@ async function main() {
   accessFromQuery();
   state.paid = false;
   await refreshAccess();
-  if (!state.paid) {
-    try {
-      const res = await fetch("content.json");
-      CONTENT = await res.json();
-    } catch (e) {
-      toast(tr("Тексты сфер не загрузились. Числа всё равно считаются.", "The sphere texts did not load. The numbers are still calculated."), "err");
-    }
+  if (state.profile && !reading) {
+    try { await loadReading(); }
+    catch (e) { readingError = tr("Документ сейчас не собрался. Подайте прошение ещё раз.", "The document could not be assembled. File the petition again."); }
+  }
+  try {
+    const res = await fetch("content.json");
+    CONTENT = await res.json();
+  } catch (e) {
+    toast(tr("Тексты сфер не загрузились. Числа всё равно считаются.", "The sphere texts did not load. The numbers are still calculated."), "err");
   }
   fillDateSelects($("#iDay"), $("#iMonth"), $("#iYear"), state.profile || null);
   bindPair();

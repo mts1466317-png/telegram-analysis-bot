@@ -405,29 +405,36 @@ def _miniapp_paid(payload: dict) -> bool:
     return bool(payload.get("is_paid"))
 
 
+def _public_pay() -> dict:
+    bot_url = PUBLIC_BOT_URL.split("?")[0].rstrip("/")
+    if is_en():
+        return {
+            "method": "stars",
+            "price": f"{passport_star_price()} Stars",
+            "bot_url": bot_url,
+        }
+    return {
+        "method": "card",
+        "price": "3 333 ₽",
+        "bank": "Сбербанк",
+        "card": "2202 2089 7358 7430",
+        "recipient": "Егор Малеев",
+        "bot_url": bot_url,
+    }
+
+
+def _reading_payload(passport: dict, paid: bool) -> dict:
+    result = miniapp_api_v2.build_miniapp_payload(passport, is_paid=paid)
+    result["pay"] = _public_pay()
+    return result
+
+
 def _miniapp_passport(payload: dict) -> dict:
     person = _compatibility_person(payload.get("person") or payload)
     _, passport = build_user_narrative(
         person["last"], person["first"], person["middle"], person["day"], person["month"], person["year"]
     )
-    paid = _miniapp_paid(payload)
-    result = miniapp_api_v2.build_miniapp_payload(passport, is_paid=paid)
-    if is_en():
-        result["pay"] = {
-            "method": "stars",
-            "price": f"{passport_star_price()} Stars",
-            "bot_url": PUBLIC_BOT_URL.split("?")[0].rstrip("/"),
-        }
-    else:
-        result["pay"] = {
-            "method": "card",
-            "price": "3 333 ₽",
-            "bank": "Сбербанк",
-            "card": "2202 2089 7358 7430",
-            "recipient": "Егор Малеев",
-            "bot_url": PUBLIC_BOT_URL.split("?")[0].rstrip("/"),
-        }
-    return result
+    return _reading_payload(passport, _miniapp_paid(payload))
 
 
 @app.route("/api/miniapp/passport", methods=["POST"])
@@ -676,11 +683,15 @@ def office_access(code: str):
             profile["last"], profile["first"], profile["middle"], profile["d"], profile["m"], profile["y"]
         )
         passport = visible_narrative(full, paid)
+        reading = _reading_payload(full, paid)
     except (TypeError, ValueError, KeyError):
         passport = None
+        reading = None
     body = {"paid": paid, "profile": profile, "passport_access": "full" if paid else "basic"}
     if passport:
         body["passport"] = passport
+    if reading:
+        body["reading"] = reading
     return _no_store(jsonify(body))
 
 
@@ -708,6 +719,7 @@ def office_narrative():
         "paid": paid,
         "passport_access": "full" if paid else "basic",
         "passport": visible_narrative(full, paid),
+        "reading": _reading_payload(full, paid),
     }))
 
 
