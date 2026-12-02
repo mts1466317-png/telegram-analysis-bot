@@ -343,13 +343,19 @@ def _pair_from_payload(payload: dict):
         return _compatibility_person(nested_a or {}), _compatibility_person(nested_b or {})
 
     def side(prefix: str) -> dict:
-        return _compatibility_person({
+        person = {
             "last": payload.get(f"{prefix}_last") or "",
             "first": payload.get(f"{prefix}_first") or "",
             "middle": payload.get(f"{prefix}_middle") or "",
-            "date": payload.get(f"{prefix}_date") or "",
             "fio": payload.get(f"{prefix}_fio") or "",
-        })
+        }
+        if payload.get(f"{prefix}_date"):
+            person["date"] = payload.get(f"{prefix}_date")
+        if payload.get(f"{prefix}_d") and payload.get(f"{prefix}_m") and payload.get(f"{prefix}_y"):
+            person["d"] = payload.get(f"{prefix}_d")
+            person["m"] = payload.get(f"{prefix}_m")
+            person["y"] = payload.get(f"{prefix}_y")
+        return _compatibility_person(person)
 
     return side("p1"), side("p2")
 
@@ -703,6 +709,26 @@ def office_narrative():
         "passport_access": "full" if paid else "basic",
         "passport": visible_narrative(full, paid),
     }))
+
+
+@app.route("/mysoulpassport/pdf/<code>", methods=["GET"])
+def office_pdf(code: str):
+    status = site_pass_status(code)
+    if not status or not status.get("paid"):
+        message = "The PDF opens with the full Soul Passport" if is_en() else "PDF открывается вместе с полным Паспортом Души"
+        return _no_store(jsonify({"error": message})), 403
+    try:
+        profile = _access_profile(status["profile"])
+        _, passport = build_user_narrative(
+            profile["last"], profile["first"], profile["middle"], profile["d"], profile["m"], profile["y"]
+        )
+        pdf_bytes = pdf_v2.build_pdf_bytes(
+            passport, fonts_dir=os.path.join(os.path.dirname(__file__), "fonts")
+        )
+    except (TypeError, ValueError, KeyError, OSError):
+        message = "Check the name and the date" if is_en() else "Проверьте имя и дату"
+        return _no_store(jsonify({"error": message})), 400
+    return _pdf_response(pdf_bytes, "Паспорт_души.pdf")
 
 
 @app.route("/mysoulpassport/full/<code>", methods=["GET"])

@@ -214,6 +214,8 @@ function updateStatus() {
     d.style.boxShadow = "0 0 10px #31d68a";
     cta.textContent = tr("Мой паспорт", "My passport");
   }
+  const pdf = $("#pdfBtn");
+  if (pdf && !EN) pdf.textContent = state.paid ? "Скачать PDF" : "PDF в боте";
 }
 
 function lens(kind, label, text) {
@@ -1146,31 +1148,29 @@ function renderPairCards(report) {
     </article>`).join("");
   root.hidden = false;
   root.innerHTML = `${cards}<div class="form-actions"><button class="btn solid" id="pairPdf" type="button">${tr("Скачать PDF-разбор пары", "Download the pair PDF")}</button><button class="btn ghost" id="pairShare" type="button">${tr("Поделиться разбором пары", "Share the pair reading")}</button></div>`;
-  $("#pairPdf").addEventListener("click", async () => {
-    try {
-      const response = await fetch("/api/compatibility/pdf", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          person_1: pairPerson("p1"),
-          person_2: pairPerson("p2"),
-          code: state.accessCode || "",
-        }),
-      });
-      if (!response.ok) {
-        toast(tr("PDF-разбор пары открывается вместе с полным Паспортом Души.", "The pair PDF opens together with the full Soul Passport."), "err");
-        return;
-      }
-      const blob = await response.blob();
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = "Совместимость_пары.pdf";
-      link.click();
-      URL.revokeObjectURL(url);
-    } catch (err) {
-      toast(tr("Не удалось собрать PDF пары.", "The pair PDF could not be assembled."), "err");
+  $("#pairPdf").addEventListener("click", () => {
+    if (!state.paid || !state.accessCode) {
+      toast(tr("PDF-разбор пары открывается вместе с полным Паспортом Души.", "The pair PDF opens together with the full Soul Passport."), "err");
+      return;
     }
+    const first = pairPerson("p1");
+    const second = pairPerson("p2");
+    const query = new URLSearchParams({
+      code: state.accessCode,
+      p1_last: first.last,
+      p1_first: first.first,
+      p1_middle: first.middle || "",
+      p1_d: first.d,
+      p1_m: first.m,
+      p1_y: first.y,
+      p2_last: second.last,
+      p2_first: second.first,
+      p2_middle: second.middle || "",
+      p2_d: second.d,
+      p2_m: second.m,
+      p2_y: second.y,
+    });
+    window.open("/api/compatibility/pdf?" + query.toString(), "_blank", "noopener");
   });
   $("#pairShare").addEventListener("click", async () => {
     const text = report.share_text || report.share_summary || "";
@@ -1330,7 +1330,11 @@ function bind() {
     }
   });
   $("#pdfBtn").addEventListener("click", () => {
-    toast(tr("Полный PDF выдаёт бот после оплаты", "The bot issues the full PDF after payment"), "info");
+    if (!EN && state.paid && state.accessCode) {
+      window.open("/mysoulpassport/pdf/" + state.accessCode, "_blank", "noopener");
+      return;
+    }
+    toast(tr("Полный PDF открывается в браузере после оплаты", "The full PDF opens in the browser after payment"), "info");
     openBotPayment();
   });
   document.addEventListener("keydown", (e) => {
