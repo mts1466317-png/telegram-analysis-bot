@@ -160,6 +160,7 @@ let reading = null;
 let activeTab = "today";
 let passportChapter = null;
 let navStack = [];
+let bookOpening = false;
 let effectiveUid = "";
 
 const params = new URLSearchParams(window.location.search);
@@ -195,6 +196,68 @@ function enterSection(id) {
   passportChapter = null;
   showScreen("app");
   showTab(id, { remember: false });
+}
+
+function turnCover(cover, duration) {
+  const start = performance.now();
+  return new Promise((resolve) => {
+    const step = () => {
+      const t = Math.min(1, (performance.now() - start) / duration);
+      const eased = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+      cover.style.transform = `rotateY(${(-158 * eased).toFixed(2)}deg)`;
+      if (t < 1) window.setTimeout(step, 16);
+      else resolve();
+    };
+    window.setTimeout(step, 16);
+  });
+}
+
+function fadeBook(layer, duration) {
+  const start = performance.now();
+  return new Promise((resolve) => {
+    const step = () => {
+      const t = Math.min(1, (performance.now() - start) / duration);
+      layer.style.opacity = String(1 - t);
+      if (t < 1) window.setTimeout(step, 16);
+      else resolve();
+    };
+    step();
+  });
+}
+
+function playBookOpen(nextId) {
+  const layer = document.getElementById("book-open");
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (!layer || reduce) {
+    enterSection(nextId);
+    return;
+  }
+  if (bookOpening) return;
+  bookOpening = true;
+  const kicker = layer.querySelector(".book-kicker");
+  const title = layer.querySelector(".book-title");
+  const owner = layer.querySelector(".book-owner");
+  const when = layer.querySelector(".book-when");
+  if (kicker) kicker.textContent = L.kicker;
+  if (title) title.textContent = L.title;
+  if (owner) owner.textContent = coverName.textContent;
+  if (when) when.textContent = coverDate.textContent;
+  const cover = layer.querySelector(".book-cover3d");
+  layer.style.opacity = "1";
+  if (cover) cover.style.transform = "rotateY(0deg)";
+  layer.hidden = false;
+  enterSection(nextId);
+  const finish = () => {
+    layer.hidden = true;
+    layer.style.opacity = "";
+    if (cover) cover.style.transform = "";
+    bookOpening = false;
+  };
+  if (!cover) {
+    finish();
+    return;
+  }
+  turnCover(cover, 1050).then(() => fadeBook(layer, 420)).then(finish);
 }
 
 function goBack() {
@@ -1028,7 +1091,7 @@ async function init() {
   }
   renderCover();
   showScreen("cover");
-  openPassportBtn?.addEventListener("click", () => enterSection("today"));
+  openPassportBtn?.addEventListener("click", () => playBookOpen("today"));
   backCoverBtn?.addEventListener("click", () => goBack());
   tg?.BackButton?.onClick(goBack);
   tabPanel.addEventListener("click", (event) => {
