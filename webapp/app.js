@@ -54,7 +54,7 @@ const UI = {
     brandSynergy: "Синергия с основателем",
     brandEnergy: "Энергия даты запуска",
     pdfReady: "Полный документ уже ваш. Его можно забрать файлом.",
-    pdfLocked: "Полный паспорт собирает все семь слоёв, матрицу ресурсов, точки роста и четыре эпохи.",
+    pdfLocked: "Полный паспорт собирает все семь слоёв, карту ресурсов, точки роста и четыре эпохи.",
     pdfDownload: "Скачать Паспорт души",
     pdfFail: "PDF сейчас не собрался.",
     payBank: "Банк",
@@ -114,7 +114,7 @@ const UI = {
     brandSynergy: "Synergy with the founder",
     brandEnergy: "Launch-date energy",
     pdfReady: "The full document is yours. You can take it as a file.",
-    pdfLocked: "The full passport gathers all seven layers, the resource matrix, the growth points, and the four life epochs.",
+    pdfLocked: "The full passport gathers all seven layers, the resource map, the growth points, and the four life epochs.",
     pdfDownload: "Download the Soul Passport",
     pdfFail: "The PDF could not be assembled.",
     payBank: "Bank",
@@ -238,12 +238,20 @@ function renderToday() {
     <h2 class="pair-title">${escapeHtml(today.headline || "")}</h2>${cards}`;
 }
 
+function resourceLevel(line) {
+  const chip = line.chip || "";
+  const label = line.level || "";
+  if (!chip) return `<p class="pair-k">${escapeHtml(label)}</p>`;
+  return `<p class="resource-level" data-level="${escapeHtml(chip)}">${escapeHtml(label)}</p>`;
+}
+
 function renderSection(section) {
   if (section.locked) return lockedCard(section.title, section.teaser);
   const cards = (section.cards || []).map((card) => (card.locked ? lockedCard(card.title, card.teaser) : openCard(card))).join("");
+  const lead = section.lead ? `<p class="resource-lead">${escapeHtml(section.lead)}</p>` : "";
   const lines = (section.lines || []).map((line) => `<article class="story-card">
       <h3>${escapeHtml(line.title || "")}</h3>
-      <p class="pair-k">${escapeHtml(line.level || "")}</p>
+      ${resourceLevel(line)}
       <p>${escapeHtml(line.description || "")}</p>
     </article>`).join("");
   const timeline = (section.timeline || []).map((row) => `<article class="story-card">
@@ -256,7 +264,7 @@ function renderSection(section) {
       <h3>${escapeHtml(row.period || "")}</h3>
       <p>${escapeHtml(row.focus || "")}</p>
     </article>`).join("");
-  return `<section class="passport-section"><h2 class="pair-title">${escapeHtml(section.title || "")}</h2>${cards}${lines}${timeline}${epochs}</section>`;
+  return `<section class="passport-section"><h2 class="pair-title">${escapeHtml(section.title || "")}</h2>${lead}${cards}${lines}${timeline}${epochs}</section>`;
 }
 
 function renderPassport() {

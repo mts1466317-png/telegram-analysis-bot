@@ -7,12 +7,36 @@
 - Полный доступ (все 7 слоёв + Итоговый синтез)
 """
 
+RESOURCE_TITLE = "2. Карта ресурсов — сильные стороны и их уровень"
+
+
 def _teaser_text(text: str, max_chars: int = 95) -> str:
     text = (text or "").strip()
     if len(text) <= max_chars:
         return text
     cut = text[:max_chars].rsplit(" ", 1)[0]
     return f"{cut}…"
+
+
+def _resource_section(layer: dict, is_paid: bool) -> dict:
+    from passport_book import present_resource
+
+    view = present_resource(layer.get("lines") or [])
+    if is_paid:
+        return {
+            "id": "layer_2",
+            "title": RESOURCE_TITLE,
+            "lead": view["lead"],
+            "lines": view["lines"],
+            "locked": False,
+        }
+    first = view["lines"][0]["description"] if view["lines"] else ""
+    return {
+        "id": "layer_2",
+        "title": RESOURCE_TITLE,
+        "locked": True,
+        "teaser": _teaser_text(first),
+    }
 
 
 def build_miniapp_payload(passport: dict, is_paid: bool = False) -> dict:
@@ -39,6 +63,9 @@ def build_miniapp_payload(passport: dict, is_paid: bool = False) -> dict:
     passport_sections = []
     for layer in passport.get("layers", []):
         lid = layer["id"]
+        if lid == "layer_2":
+            passport_sections.append(_resource_section(layer, is_paid))
+            continue
         if is_paid:
             passport_sections.append({**layer, "locked": False})
             continue
@@ -106,7 +133,7 @@ def build_miniapp_payload(passport: dict, is_paid: bool = False) -> dict:
                 "ready": is_paid,
                 "cta_title": "Скачать полный PDF «Паспорт души»" if is_paid else "Открыть полный Паспорт души + PDF",
                 "cta_subtitle": (
-                    "Все 7 слоёв, энергоматрица, финансовый поток, точки роста и 4 эпохи жизни."
+                    "Все 7 слоёв, карта ресурсов, финансовый поток, точки роста и 4 эпохи жизни."
                 ),
             },
         },

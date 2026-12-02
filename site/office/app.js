@@ -545,12 +545,20 @@ function readingOpen(card) {
   </article>`;
 }
 
+function resourceLevel(line) {
+  const chip = line.chip || "";
+  const label = line.level || "";
+  if (!chip) return readingBlock(tr("Уровень", "Level"), label);
+  return `<p class="resource-level" data-level="${esc(chip)}">${esc(label)}</p>`;
+}
+
 function readingSection(section) {
   if (section.locked) return readingLocked(section.title, section.teaser);
   const cards = (section.cards || []).map((card) => (card.locked ? readingLocked(card.title, card.teaser) : readingOpen(card))).join("");
+  const lead = section.lead ? `<p class="resource-lead">${esc(section.lead)}</p>` : "";
   const lines = (section.lines || []).map((line) => `<article class="pair-card reading-card">
       <h3>${esc(line.title || "")}</h3>
-      ${readingBlock(tr("Уровень", "Level"), line.level)}
+      ${resourceLevel(line)}
       <p>${esc(line.description || "")}</p>
     </article>`).join("");
   const timeline = (section.timeline || []).map((row) => `<article class="pair-card reading-card">
@@ -563,7 +571,7 @@ function readingSection(section) {
       <h3>${esc(row.period || "")}</h3>
       <p>${esc(row.focus || "")}</p>
     </article>`).join("");
-  return `<section class="reading-stack"><h2 class="reading-h">${esc(section.title || "")}</h2>${cards}${lines}${timeline}${epochs}</section>`;
+  return `<section class="reading-stack"><h2 class="reading-h">${esc(section.title || "")}</h2>${lead}${cards}${lines}${timeline}${epochs}</section>`;
 }
 
 function renderTodayReading() {

@@ -256,6 +256,29 @@ def _resource_chip(level: str) -> str:
     return RESOURCE_LEVEL.get(level.strip().lower(), "средняя")
 
 
+def present_resource(lines: list) -> dict:
+    """Те же сферы и уровни, что в PDF: закрытый словарь и фактическое число строк."""
+    rows = []
+    seen = set()
+    for line in lines or []:
+        title = _plain(line.get("title") or "")
+        if not title or title in seen:
+            continue
+        seen.add(title)
+        chip = _resource_chip(line.get("level") or "")
+        rows.append({
+            "title": title,
+            "level": chip[:1].upper() + chip[1:],
+            "chip": chip,
+            "description": _plain(line.get("description") or ""),
+        })
+    count = len(rows)
+    return {
+        "lead": _sphere_lead(count) if count in _SPHERE_PREP else "",
+        "lines": rows,
+    }
+
+
 def _sphere_lead(count: int) -> str:
     if count == 1:
         opening = "Одна сфера, на которой держится твой способ действовать в мире."
@@ -290,17 +313,12 @@ def passport_document(passport: dict) -> dict:
     ]))
 
     rows = []
-    seen = set()
-    for line in (layers.get("layer_2") or {}).get("lines") or []:
-        title = _plain(line.get("title", ""))
-        if not title or title in seen:
-            continue
-        seen.add(title)
-        chip = _resource_chip(line.get("level", ""))
+    resource_view = present_resource((layers.get("layer_2") or {}).get("lines") or [])
+    for line in resource_view["lines"]:
         rows.append([
-            {"text": title, "bold": True},
-            {"text": chip[:1].upper() + chip[1:], "chip": chip},
-            {"text": _plain(line.get("description", ""))},
+            {"text": line["title"], "bold": True},
+            {"text": line["level"], "chip": line["chip"]},
+            {"text": line["description"]},
         ])
     resource = _section(1, [{
         "kind": "table",
@@ -311,7 +329,7 @@ def passport_document(passport: dict) -> dict:
     count = len(rows)
     if count in _SPHERE_PREP:
         resource["toc_desc"] = f"сильные стороны и их уровень по {_SPHERE_PREP[count]}"
-        resource["leads"] = [_sphere_lead(count)]
+        resource["leads"] = [resource_view["lead"]]
     sections.append(resource)
 
     sections.append(_section(2, [
