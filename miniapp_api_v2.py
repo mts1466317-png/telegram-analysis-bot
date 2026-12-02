@@ -66,6 +66,25 @@ def build_miniapp_payload(passport: dict, is_paid: bool = False) -> dict:
         if lid == "layer_2":
             passport_sections.append(_resource_section(layer, is_paid))
             continue
+        if lid == "layer_7":
+            epochs = layer.get("epochs") or []
+            title = "7. Периоды жизни — четыре эпохи"
+            if is_paid:
+                passport_sections.append({
+                    "id": lid,
+                    "title": title,
+                    "epochs": epochs,
+                    "locked": False,
+                })
+            else:
+                teaser = epochs[0].get("focus", "") if epochs else ""
+                passport_sections.append({
+                    "id": lid,
+                    "title": title,
+                    "locked": True,
+                    "teaser": _teaser_text(teaser),
+                })
+            continue
         if is_paid:
             passport_sections.append({**layer, "locked": False})
             continue
