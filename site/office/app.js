@@ -819,26 +819,87 @@ function sky() {
   }
   resize();
   window.addEventListener("resize", resize, { passive: true });
+  const pointer = { x: w * 0.72, y: h * 0.42, tx: w * 0.72, ty: h * 0.42, on: false };
+  window.addEventListener("pointermove", (e) => {
+    pointer.tx = e.clientX;
+    pointer.ty = e.clientY;
+    pointer.on = true;
+  }, { passive: true });
+  const seal = document.querySelector(".hero-seal");
+  const slips = $$(".float-doc");
   let last = performance.now();
+  function drawnY(s, sy) {
+    let yy = (s.y - sy * s.s * 0.35) % h;
+    if (yy < 0) yy += h;
+    return yy;
+  }
   function frame(t) {
     const dt = Math.min(0.05, (t - last) / 1000 || 0);
     last = t;
+    if (!pointer.on) {
+      pointer.tx = w * (0.62 + Math.sin(t / 2800) * 0.22);
+      pointer.ty = h * (0.38 + Math.cos(t / 3600) * 0.16);
+    }
+    pointer.x += (pointer.tx - pointer.x) * 0.14;
+    pointer.y += (pointer.ty - pointer.y) * 0.14;
     x.clearRect(0, 0, w, h);
     const sy = window.scrollY || 0;
+    const placed = [];
     stars.forEach((s) => {
       s.p += dt * s.tw;
+      const yy = drawnY(s, sy);
+      const dx = pointer.x - s.x;
+      const dy = pointer.y - yy;
+      const dist = Math.hypot(dx, dy);
+      const reach = dist < 280 && !reduced;
+      const pull = reach ? (1 - dist / 280) * 22 : 0;
+      const px = s.x + (dist ? dx / dist : 0) * pull;
+      const py = yy + (dist ? dy / dist : 0) * pull;
       const a = 0.28 + Math.abs(Math.sin(s.p)) * 0.62;
-      let yy = (s.y - sy * s.s * 0.35) % h;
-      if (yy < 0) yy += h;
-      x.globalAlpha = a;
-      x.fillStyle = s.c;
+      x.globalAlpha = reach ? Math.min(1, a + 0.35) : a;
+      x.fillStyle = reach ? "#f0b429" : s.c;
       x.beginPath();
-      x.arc(s.x, yy, s.r, 0, TAU);
+      x.arc(px, py, reach ? s.r * 1.8 : s.r, 0, TAU);
       x.fill();
+      if (reach) placed.push({ x: px, y: py, d: dist });
+    });
+    if (!reduced && placed.length > 1) {
+      placed.sort((a, b) => a.d - b.d);
+      const knot = placed.slice(0, 18);
+      x.lineWidth = 1.15;
+      x.strokeStyle = "rgba(240,180,41,.55)";
+      x.globalAlpha = 1;
+      for (let i = 0; i < knot.length; i++) {
+        for (let j = i + 1; j < knot.length; j++) {
+          if (Math.hypot(knot[i].x - knot[j].x, knot[i].y - knot[j].y) > 150) continue;
+          x.beginPath();
+          x.moveTo(knot[i].x, knot[i].y);
+          x.lineTo(knot[j].x, knot[j].y);
+          x.stroke();
+        }
+      }
+      x.strokeStyle = "rgba(240,180,41,.8)";
+      x.beginPath();
+      x.arc(pointer.x, pointer.y, 16 + Math.sin(t / 280) * 3, 0, TAU);
+      x.stroke();
+      x.globalAlpha = 0.28;
+      x.beginPath();
+      x.arc(pointer.x, pointer.y, 52, 0, TAU);
+      x.stroke();
+    }
+    if (seal && !reduced) {
+      const rx = (0.42 - pointer.y / h) * 16;
+      const ry = (pointer.x / w - 0.62) * 20;
+      seal.style.transform = "rotateX(" + rx.toFixed(2) + "deg) rotateY(" + ry.toFixed(2) + "deg)";
+    }
+    slips.forEach((el, i) => {
+      if (reduced) return;
+      const k = (i + 1) * 10;
+      el.style.translate = ((pointer.x / w - 0.62) * k).toFixed(1) + "px " + ((pointer.y / h - 0.4) * k).toFixed(1) + "px";
     });
     x.globalAlpha = 1;
     if (!reduced) {
-      if (!shoot && Math.random() < dt * 0.09) {
+      if (!shoot && Math.random() < dt * 0.28) {
         shoot = { x: Math.random() * w * 0.8, y: Math.random() * h * 0.4, vx: 260 + Math.random() * 220, vy: 90 + Math.random() * 70, life: 0, max: 1.1 };
       }
       if (shoot) {
@@ -1052,6 +1113,122 @@ function faq() {
   const root = $("#faq");
   if (!root) return;
   root.innerHTML = items.map(([q, a]) => `<div class="qa"><button type="button">${esc(q)}<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg></button><div class="a"><div><p>${esc(a)}</p></div></div></div>`).join("");
+}
+
+function pairPerson(prefix) {
+  return {
+    last: $("#" + prefix + "Last").value,
+    first: $("#" + prefix + "First").value,
+    middle: $("#" + prefix + "Middle").value,
+    d: Number($("#" + prefix + "Day").value),
+    m: Number($("#" + prefix + "Month").value),
+    y: Number($("#" + prefix + "Year").value),
+  };
+}
+
+function renderPairCards(report) {
+  const root = $("#pairResult");
+  if (!root) return;
+  const titles = {
+    path: tr("Путь", "Path"),
+    emotional: tr("Эмоциональный резонанс", "Emotional resonance"),
+    daily: tr("Быт и опора", "Home and support"),
+  };
+  const how = tr("Как проявляется", "How it shows up");
+  const risks = tr("Риски", "Risks");
+  const advice = tr("Рекомендации", "Recommendations");
+  const cards = (report.axes || []).map((axis) => `<article class="pair-card">
+      <h3>${esc(titles[axis.id] || axis.title || "")}</h3>
+      <p class="pair-k">${esc(how)}</p><p>${esc(axis.manifestation || "")}</p>
+      <p class="pair-k">${esc(risks)}</p><p>${esc(axis.risks || "")}</p>
+      <p class="pair-k">${esc(advice)}</p><p>${esc(axis.recommendations || "")}</p>
+    </article>`).join("");
+  root.hidden = false;
+  root.innerHTML = `${cards}<div class="form-actions"><button class="btn solid" id="pairPdf" type="button">${tr("Скачать PDF-разбор пары", "Download the pair PDF")}</button><button class="btn ghost" id="pairShare" type="button">${tr("Поделиться разбором пары", "Share the pair reading")}</button></div>`;
+  $("#pairPdf").addEventListener("click", async () => {
+    try {
+      const response = await fetch("/api/compatibility/pdf", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          person_1: pairPerson("p1"),
+          person_2: pairPerson("p2"),
+          code: state.accessCode || "",
+        }),
+      });
+      if (!response.ok) {
+        toast(tr("PDF-разбор пары открывается вместе с полным Паспортом Души.", "The pair PDF opens together with the full Soul Passport."), "err");
+        return;
+      }
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "Совместимость_пары.pdf";
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      toast(tr("Не удалось собрать PDF пары.", "The pair PDF could not be assembled."), "err");
+    }
+  });
+  $("#pairShare").addEventListener("click", async () => {
+    const text = report.share_text || report.share_summary || "";
+    const link = report.bot_url || OFFICE.botUrl || "";
+    if (navigator.share) {
+      try {
+        await navigator.share({ text, url: link });
+        return;
+      } catch (err) {
+        if (err && err.name === "AbortError") return;
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(text);
+      toast(tr("Текст разбора скопирован", "The reading text is copied."));
+    } catch (err) {
+      toast(tr("Не удалось скопировать текст", "The text could not be copied."), "err");
+    }
+  });
+}
+
+function bindPair() {
+  const form = $("#pairForm");
+  if (!form) return;
+  fillDateSelects($("#p1Day"), $("#p1Month"), $("#p1Year"), state.profile || null);
+  fillDateSelects($("#p2Day"), $("#p2Month"), $("#p2Year"), null);
+  if (state.profile) {
+    $("#p1Last").value = state.profile.last || "";
+    $("#p1First").value = state.profile.first || "";
+    $("#p1Middle").value = state.profile.middle || "";
+  }
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const button = $("#pairSubmit");
+    button.disabled = true;
+    try {
+      const response = await fetch("/api/compatibility", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ person_1: pairPerson("p1"), person_2: pairPerson("p2") }),
+      });
+      const data = await response.json();
+      if (!response.ok || !Array.isArray(data.axes) || data.axes.length < 3) {
+        toast(data.error || tr("Проверьте оба имени и обе даты.", "Check both names and both dates."), "err");
+        return;
+      }
+      const empty = data.axes.some((axis) => !axis.manifestation || !axis.risks || !axis.recommendations);
+      if (empty) {
+        toast(tr("Разбор собрался не полностью.", "The reading came back incomplete."), "err");
+        return;
+      }
+      renderPairCards(data);
+      $("#pairResult").scrollIntoView({ behavior: "smooth", block: "start" });
+    } catch (err) {
+      toast(tr("Разбор сейчас не собрался.", "The reading could not be assembled."), "err");
+    } finally {
+      button.disabled = false;
+    }
+  });
 }
 
 function bind() {
@@ -1369,13 +1546,28 @@ function applyEnglishPage() {
     if (b) b.textContent = row[0];
     if (span) span.textContent = row[1];
   });
+  const pairH = $("#pair h2");
+  if (pairH) pairH.innerHTML = "Pair <em>compatibility</em>";
+  setText("#pairEyebrow", "Pair window · form 7-Σ");
+  setText("#pairLead", "Two names and two dates. Three cards: path, emotional resonance, home and support.");
+  setText("#pairYou", "You");
+  setText("#pairThem", "The other person");
+  setText("#pairSubmit", "Assemble the reading");
+  $$("#pair .field label").forEach((el, i) => {
+    const copy = ["Surname", "First name", "Middle name ", "Date of birth", "Surname", "First name", "Middle name ", "Date of birth"][i];
+    if (!copy) return;
+    if (el.firstChild && el.firstChild.nodeType === Node.TEXT_NODE) el.firstChild.textContent = copy;
+  });
+  $("#p2Last").placeholder = "Brown";
+  $("#p2First").placeholder = "Anna";
+  $("#p2Middle").placeholder = "Marie";
   $$("footer h5").forEach((el, i) => {
     el.textContent = ["Heavenly Chancellery", "Windows", "Order"][i] || el.textContent;
   });
   const footP = $("footer p");
   if (footP) footP.textContent = "A Soul Passport is a tool of self-knowledge. It is not a prediction and not medical, legal, or financial advice.";
   const footLinks = $$("footer .foot a");
-  ["File a petition", "Document", "Access", "Physical edition", "Protocol", "Bot"].forEach((name, i) => {
+  ["File a petition", "Document", "Access", "Physical edition", "Compatibility", "Protocol", "Bot"].forEach((name, i) => {
     if (footLinks[i]) footLinks[i].textContent = name;
   });
   const botLink = $$("footer a[href*='t.me']")[0];
@@ -1420,6 +1612,7 @@ async function main() {
     }
   }
   fillDateSelects($("#iDay"), $("#iMonth"), $("#iYear"), state.profile || null);
+  bindPair();
   if (state.profile) {
     $("#iLast").value = state.profile.last || "";
     $("#iFirst").value = state.profile.first || "";

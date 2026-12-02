@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;0,700;1,300;1,400&family=Manrope:wght@200;300;400;500;600;700&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="office.css?v=19">
+<link rel="stylesheet" href="office.css?v=22">
 </head>
 <body>
 <canvas id="sky" aria-hidden="true"></canvas>
@@ -313,6 +313,54 @@
     </div>
   </div>
 </section>
+
+<section id="pair">
+  <div class="wrap">
+    <div class="eyebrow" id="pairEyebrow">Окно пары · форма №7-Σ</div>
+    <h2>Совместимость <em>пары</em></h2>
+    <p class="lead" id="pairLead">Два имени и две даты. Три карточки: путь, эмоциональный резонанс, быт и опора.</p>
+    <form class="form-card" id="pairForm" novalidate>
+      <div class="pair-grid">
+        <div>
+          <h3 id="pairYou">Вы</h3>
+          <div class="fields">
+            <div class="field"><label for="p1Last">Фамилия</label><input type="text" id="p1Last" autocomplete="family-name" spellcheck="false"></div>
+            <div class="field"><label for="p1First">Имя</label><input type="text" id="p1First" autocomplete="given-name" spellcheck="false"></div>
+            <div class="field"><label for="p1Middle">Отчество <span>— если есть</span></label><input type="text" id="p1Middle" spellcheck="false"></div>
+            <div class="field">
+              <label>Дата рождения</label>
+              <div class="dob">
+                <select id="p1Day" aria-label="День"></select>
+                <select id="p1Month" aria-label="Месяц"></select>
+                <select id="p1Year" aria-label="Год"></select>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div>
+          <h3 id="pairThem">Второй человек</h3>
+          <div class="fields">
+            <div class="field"><label for="p2Last">Фамилия</label><input type="text" id="p2Last" spellcheck="false" placeholder="Иванова"></div>
+            <div class="field"><label for="p2First">Имя</label><input type="text" id="p2First" spellcheck="false" placeholder="Анна"></div>
+            <div class="field"><label for="p2Middle">Отчество <span>— если есть</span></label><input type="text" id="p2Middle" spellcheck="false" placeholder="Сергеевна"></div>
+            <div class="field">
+              <label>Дата рождения</label>
+              <div class="dob">
+                <select id="p2Day" aria-label="День"></select>
+                <select id="p2Month" aria-label="Месяц"></select>
+                <select id="p2Year" aria-label="Год"></select>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="form-actions">
+        <button class="btn solid" id="pairSubmit" type="submit">Собрать разбор</button>
+      </div>
+    </form>
+    <div class="pair-result" id="pairResult" hidden></div>
+  </div>
+</section>
 </main>
 
 <footer>
@@ -327,6 +375,7 @@
       <a href="#passport">Документ</a>
       <a href="#access">Доступ</a>
       <a href="#physical">Физический тираж</a>
+      <a href="#pair">Совместимость</a>
     </div>
     <div>
       <h5>Порядок</h5>
@@ -377,6 +426,6 @@
 
 <script src="boot.js"></script>
 <script src="energies.js?v=3"></script>
-<script src="app.js?v=24"></script>
+<script src="app.js?v=27"></script>
 </body>
 </html>

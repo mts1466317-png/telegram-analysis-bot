@@ -215,8 +215,138 @@ body {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding-bottom: 24px;
+  padding-bottom: 12px;
 }
+
+.app-screen {
+  padding-bottom: calc(84px + env(safe-area-inset-bottom));
+}
+
+.bottom-nav {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 6;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+  padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
+  background: rgba(7, 9, 20, 0.94);
+  border-top: 1px solid var(--border);
+}
+
+.bottom-nav .tab-btn {
+  width: 100%;
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  border-radius: 12px;
+  padding: 6px 2px;
+  font-size: 11px;
+  white-space: normal;
+}
+
+.bottom-nav .tab-btn.active {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.story-card, .pair-card {
+  background: rgba(16, 23, 42, 0.88);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 16px;
+}
+
+.story-card h2, .story-card h3, .pair-card h3 {
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+.story-card h2 { font-size: 1.7rem; margin: 0 0 8px; }
+.story-card h3, .pair-card h3 { font-size: 1.45rem; margin: 0 0 8px; }
+.story-card p, .pair-card p { margin: 0 0 8px; line-height: 1.55; }
+.today-date { color: var(--accent); letter-spacing: 0.14em; text-transform: uppercase; font-size: 12px; }
+.pay-price { color: var(--accent); font-size: 1.35rem; }
+.pay-value { letter-spacing: 0.04em; }
+
+.story-card.is-locked {
+  position: relative;
+  overflow: hidden;
+}
+
+.story-card.is-locked .teaser {
+  filter: blur(2.5px);
+  opacity: 0.72;
+  user-select: none;
+}
+
+.lock-mark {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(7, 9, 20, 0.72);
+  border: 1px solid rgba(213, 178, 119, 0.45);
+}
+
+.passport-section { display: flex; flex-direction: column; gap: 12px; }
+
+.pair-form { display: flex; flex-direction: column; gap: 14px; }
+.pair-title {
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-size: 1.8rem;
+  font-weight: 400;
+  margin: 0;
+}
+.pair-people { display: grid; grid-template-columns: 1fr; gap: 12px; }
+.pair-form fieldset {
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+.pair-form legend { padding: 0 6px; color: var(--gold, #d5b277); }
+.pair-field { display: flex; flex-direction: column; gap: 4px; margin-top: 10px; font-size: 13px; color: var(--muted); }
+.pair-field input {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.03);
+  color: inherit;
+  border-radius: 10px;
+  padding: 12px;
+  font: inherit;
+  font-size: 16px;
+}
+.pair-card {
+  background: rgba(16, 23, 42, 0.88);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 16px;
+}
+.pair-card h3 {
+  margin: 0 0 8px;
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-size: 1.55rem;
+  font-weight: 500;
+}
+.pair-card p { margin: 0 0 8px; line-height: 1.55; }
+.pair-k {
+  margin-top: 12px;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--gold, #d5b277);
+}
+#pair-cards { display: flex; flex-direction: column; gap: 12px; }
 
 .sphere-card {
   background: rgba(16, 23, 42, 0.88);

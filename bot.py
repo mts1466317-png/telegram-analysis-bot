@@ -7,16 +7,26 @@ import os
 import secrets
 import sys
 import time
-from datetime import datetime
+from datetime import datetime, time as dt_time
+from zoneinfo import ZoneInfo
+from telegram.error import BadRequest, Forbidden
 import html
 import json
+import io
 import tempfile
 from urllib.parse import quote
 
 from app_locale import is_en, planet_label
 from env_token import resolve_bot_token
+import numerology_v2
+import content_v2
+import brand_v2
+import compatibility_v2
+import pdf_v2
+import pdf_compatibility_v2
+import retention_v2
 from locales import t
-from snapshot_store import load_last_snapshot, save_last_snapshot
+from snapshot_store import list_last_snapshots, load_last_snapshot, save_last_snapshot
 from site_pass import (
     bind_site_pass_user,
     load_site_pass,
@@ -52,7 +62,7 @@ try:
     from reportlab.lib.units import cm
     from reportlab.pdfbase import pdfmetrics
     from reportlab.pdfbase.ttfonts import TTFont
-    from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, PageBreak, Table, TableStyle
+    from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, PageBreak, Table, TableStyle, KeepTogether
     REPORTLAB_AVAILABLE = True
 except Exception as e:
     print("ERROR:", e)
@@ -1645,6 +1655,157 @@ def generate_compiled_insight(calc_snapshot: dict, sections: list[dict]) -> str:
     return "\n".join(blocks)
 
 
+def narrative_legacy_dicts() -> dict:
+    return {
+        "physical": PHYSICAL_BODY,
+        "astral": ASTRAL_BODY,
+        "mental": MENTAL_BODY,
+        "life_task": LIFE_TASK_BODY,
+        "egregor": ANCESTRAL_EGREGOR_BODY,
+        "higher_self": HIGHER_SELF_BODY,
+        "ancestral_program": ANCESTRAL_PROGRAM_BODY,
+        "social": SOCIAL_TASK_BODY,
+    }
+
+
+def build_user_narrative(last, first, middle, day, month, year, today=None) -> tuple[dict, dict]:
+    calc = numerology_v2.calculate_passport(last, first, middle or "", int(day), int(month), int(year), today=today)
+    passport = content_v2.build_narrative_passport(calc, legacy_dicts=narrative_legacy_dicts())
+    return calc, passport
+
+
+def visible_narrative(passport: dict, paid: bool) -> dict:
+    """Бесплатный экран: слой 1, слой 4 и личные год/день. Полный разбор — все 7 слоёв."""
+    if paid:
+        return passport
+    layers = []
+    for layer in passport.get("layers") or []:
+        layer_id = layer.get("id")
+        if layer_id in {"layer_1", "layer_4"}:
+            layers.append(layer)
+        elif layer_id == "layer_7":
+            timeline = [
+                row
+                for row in (layer.get("timeline") or [])
+                if row.get("horizon") in {"Личный год", "Личный день"}
+            ]
+            layers.append({
+                "id": "layer_7",
+                "title": layer.get("title") or "",
+                "timeline": timeline,
+                "epochs": [],
+            })
+    return {
+        "meta": passport.get("meta") or {},
+        "layers": layers,
+        "synthesis": {},
+    }
+
+
+def publish_full_narrative(user_id: int) -> None:
+    stored = user_storage.get(user_id) or {}
+    narrative = (stored.get("calc_snapshot") or {}).get("narrative")
+    if not isinstance(narrative, dict):
+        return
+    payload = get_cached_webapp_payload(user_id)
+    if not isinstance(payload, dict):
+        return
+    payload["passport_v2"] = narrative
+    payload["passport_access"] = "full"
+    WEBAPP_PAYLOAD_CACHE[user_id] = payload
+    save_last_snapshot(user_id, payload)
+
+
+def _narrative_table(headers, rows, widths, tbl_head, tbl_cell_l) -> "KeepTogether":
+    data = [[Paragraph(_pdf_flowable_text(cell), tbl_head) for cell in headers]]
+    for row in rows:
+        data.append([Paragraph(_pdf_flowable_text(cell), tbl_cell_l) for cell in row])
+    table = Table(data, colWidths=widths, repeatRows=1)
+    zebra = [("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.HexColor("#FFFFFF"), colors.HexColor("#F4F5F7")])] if rows else []
+    table.setStyle(
+        TableStyle(
+            [
+                ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#222222")),
+                ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+                ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#DDDDDD")),
+                ("LEFTPADDING", (0, 0), (-1, -1), 8),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 8),
+                ("TOPPADDING", (0, 0), (-1, -1), 7),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 7),
+            ]
+            + zebra
+        )
+    )
+    return KeepTogether([table, Spacer(1, 0.35 * cm)])
+
+
+def _narrative_card(title: str, card: dict, block_heading_style, planet_kicker_style, body_style):
+    flow = [Paragraph(_pdf_flowable_text(title), block_heading_style), Spacer(1, 0.12 * cm)]
+    for label, key in (
+        ("Как проявляется", "manifestation"),
+        ("Риски", "risks"),
+        ("Рекомендации", "recommendations"),
+        ("Профессии", "professions"),
+    ):
+        text = str((card or {}).get(key) or "").strip()
+        if not text:
+            continue
+        flow.append(Paragraph(_pdf_flowable_text(label), planet_kicker_style))
+        flow.append(Paragraph(_pdf_flowable_text(text), body_style))
+        flow.append(Spacer(1, 0.12 * cm))
+    flow.append(Spacer(1, 0.15 * cm))
+    return KeepTogether(flow)
+
+
+def _append_narrative_passport(story, narrative, content_width, section_style, block_heading_style, planet_kicker_style, body_style, tbl_head, tbl_cell_l) -> None:
+    layers = narrative.get("layers") or []
+    for index, layer in enumerate(layers):
+        if index:
+            story.append(PageBreak())
+        story.append(Paragraph(_pdf_flowable_text(layer.get("title") or ""), section_style))
+        story.append(Spacer(1, 0.25 * cm))
+        for card in layer.get("cards") or []:
+            story.append(_narrative_card(card.get("title") or "", card, block_heading_style, planet_kicker_style, body_style))
+        lines = layer.get("lines") or []
+        if lines:
+            story.append(
+                _narrative_table(
+                    ["Качество", "Характер", "Как это проживается"],
+                    [[line.get("title") or "", line.get("level") or "", line.get("description") or ""] for line in lines],
+                    [content_width * 0.28, content_width * 0.22, content_width * 0.50],
+                    tbl_head,
+                    tbl_cell_l,
+                )
+            )
+        timeline = layer.get("timeline") or []
+        if timeline:
+            story.append(
+                _narrative_table(
+                    ["Горизонт", "Период", "Фокус"],
+                    [[row.get("horizon") or "", row.get("period") or "", row.get("focus") or ""] for row in timeline],
+                    [content_width * 0.24, content_width * 0.28, content_width * 0.48],
+                    tbl_head,
+                    tbl_cell_l,
+                )
+            )
+        epochs = layer.get("epochs") or []
+        if epochs:
+            story.append(
+                _narrative_table(
+                    ["Эпоха", "Период", "Фокус"],
+                    [[row.get("title") or row.get("epoch") or "", row.get("period") or "", row.get("focus") or ""] for row in epochs],
+                    [content_width * 0.24, content_width * 0.28, content_width * 0.48],
+                    tbl_head,
+                    tbl_cell_l,
+                )
+            )
+    synthesis = narrative.get("synthesis") or {}
+    if synthesis.get("manifestation") or synthesis.get("recommendations"):
+        story.append(PageBreak())
+        story.append(_narrative_card(synthesis.get("title") or "Целостность", synthesis, block_heading_style, planet_kicker_style, body_style))
+
+
 def build_pdf_report(
     fio: str,
     birth_date: str,
@@ -1654,6 +1815,19 @@ def build_pdf_report(
     if not REPORTLAB_AVAILABLE:
         print("ReportLab недоступен (REPORTLAB_AVAILABLE=False), PDF не создаётся")
         return None
+
+    narrative = (calc_snapshot or {}).get("narrative") if isinstance(calc_snapshot, dict) else None
+    if isinstance(narrative, dict) and narrative.get("layers"):
+        try:
+            pdf_bytes = pdf_v2.build_pdf_bytes(narrative, fonts_dir=os.path.join(BASE_DIR, "fonts"))
+        except Exception as e:
+            print("ERROR pdf_v2:", e)
+            return None
+        fd, pdf_path = tempfile.mkstemp(prefix="soul_report_", suffix=".pdf")
+        os.close(fd)
+        with open(pdf_path, "wb") as handle:
+            handle.write(pdf_bytes)
+        return pdf_path
 
     def _is_valid_font_file(path: str) -> bool:
         if not os.path.exists(path):
@@ -1885,98 +2059,115 @@ def build_pdf_report(
     )
     story.append(PageBreak())
 
-    # Персональная матрица
-    story.append(Paragraph(_pdf_flowable_text(t("pdf_matrix")), section_style))
-    story.append(Spacer(1, 0.25 * cm))
-    summary_rows = [
-        [
-            Paragraph(f"<b>{html.escape(t('pdf_col_sphere'))}</b>", tbl_head),
-            Paragraph(f"<b>{html.escape(t('pdf_col_vibration'))}</b>", tbl_head),
-            Paragraph(f"<b>{html.escape(t('pdf_col_planet'))}</b>", tbl_head),
-        ],
-    ]
-    for s in sections:
-        summary_rows.append(
+    narrative = (calc_snapshot or {}).get("narrative") if isinstance(calc_snapshot, dict) else None
+    content_width = A4[0] - doc.leftMargin - doc.rightMargin
+    if isinstance(narrative, dict) and narrative.get("layers"):
+        _append_narrative_passport(
+            story,
+            narrative,
+            content_width,
+            section_style,
+            block_heading_style,
+            planet_kicker_style,
+            body_style,
+            tbl_head,
+            tbl_cell_l,
+        )
+        story.append(Spacer(1, 0.6 * cm))
+        story.append(Paragraph(_pdf_flowable_text(t("pdf_share")), body_center_style))
+    else:
+        # Персональная матрица
+        story.append(Paragraph(_pdf_flowable_text(t("pdf_matrix")), section_style))
+        story.append(Spacer(1, 0.25 * cm))
+        summary_rows = [
             [
-                Paragraph(_safe_cell(s["title"].upper()), tbl_cell_l),
-                Paragraph(_safe_cell(s.get("vibration", "")), tbl_cell_c),
-                Paragraph(_safe_cell(_pdf_planet_label_with_emoji(s["planet"])), tbl_cell_c),
-            ]
+                Paragraph(f"<b>{html.escape(t('pdf_col_sphere'))}</b>", tbl_head),
+                Paragraph(f"<b>{html.escape(t('pdf_col_vibration'))}</b>", tbl_head),
+                Paragraph(f"<b>{html.escape(t('pdf_col_planet'))}</b>", tbl_head),
+            ],
+        ]
+        for s in sections:
+            summary_rows.append(
+                [
+                    Paragraph(_safe_cell(s["title"].upper()), tbl_cell_l),
+                    Paragraph(_safe_cell(s.get("vibration", "")), tbl_cell_c),
+                    Paragraph(_safe_cell(_pdf_planet_label_with_emoji(s["planet"])), tbl_cell_c),
+                ]
+            )
+        table_w = A4[0] - doc.leftMargin - doc.rightMargin
+        col_a = table_w * 0.46
+        col_b = table_w * 0.18
+        col_c = table_w * 0.36
+        summary_table = Table(summary_rows, colWidths=[col_a, col_b, col_c], repeatRows=1)
+        n_data = len(sections)
+        zebra_cmds: list[tuple] = []
+        if n_data:
+            zebra_cmds.append(("ROWBACKGROUNDS", (0, 1), (-1, -1), [C_ZEBRA_A, C_ZEBRA_B]))
+        summary_table.setStyle(
+            TableStyle(
+                [
+                    ("BACKGROUND", (0, 0), (-1, 0), C_HEADER_BG),
+                    ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+                    ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                    ("GRID", (0, 0), (-1, -1), 0.4, C_BORDER),
+                    ("LINEBELOW", (0, 0), (-1, 0), 0.8, C_HEADER_BG),
+                    ("LEFTPADDING", (0, 0), (-1, -1), 8),
+                    ("RIGHTPADDING", (0, 0), (-1, -1), 8),
+                    ("TOPPADDING", (0, 0), (-1, -1), 7),
+                    ("BOTTOMPADDING", (0, 0), (-1, -1), 7),
+                ]
+                + zebra_cmds
+            )
         )
-    table_w = A4[0] - doc.leftMargin - doc.rightMargin
-    col_a = table_w * 0.46
-    col_b = table_w * 0.18
-    col_c = table_w * 0.36
-    summary_table = Table(summary_rows, colWidths=[col_a, col_b, col_c], repeatRows=1)
-    n_data = len(sections)
-    zebra_cmds: list[tuple] = []
-    if n_data:
-        zebra_cmds.append(("ROWBACKGROUNDS", (0, 1), (-1, -1), [C_ZEBRA_A, C_ZEBRA_B]))
-    summary_table.setStyle(
-        TableStyle(
-            [
-                ("BACKGROUND", (0, 0), (-1, 0), C_HEADER_BG),
-                ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
-                ("VALIGN", (0, 0), (-1, -1), "TOP"),
-                ("GRID", (0, 0), (-1, -1), 0.4, C_BORDER),
-                ("LINEBELOW", (0, 0), (-1, 0), 0.8, C_HEADER_BG),
-                ("LEFTPADDING", (0, 0), (-1, -1), 8),
-                ("RIGHTPADDING", (0, 0), (-1, -1), 8),
-                ("TOPPADDING", (0, 0), (-1, -1), 7),
-                ("BOTTOMPADDING", (0, 0), (-1, -1), 7),
-            ]
-            + zebra_cmds
-        )
-    )
-    story.append(summary_table)
-    story.append(PageBreak())
+        story.append(summary_table)
+        story.append(PageBreak())
 
-    # Разбор сфер — «чистый» текст; цифры и планеты только в персональной матрице выше
-    for idx, section in enumerate(sections):
-        if idx:
-            story.append(PageBreak())
-        story.append(Paragraph(_pdf_flowable_text(section["title"]), section_style))
-        clean_text = _pdf_clean_section_text(section.get("text", "") or "")
-        for part_title, part_text in _pdf_split_section_blocks(clean_text):
-            story.append(Paragraph(_pdf_flowable_text(part_title), block_heading_style))
-            if part_text:
-                text_paragraphs = [p.strip() for p in part_text.split("\n\n") if p.strip()]
-                if not text_paragraphs:
-                    text_paragraphs = [part_text.strip()]
-                for p in text_paragraphs:
-                    story.append(Paragraph(_pdf_flowable_text(p), body_style))
-                    story.append(Spacer(1, 0.12 * cm))
-            story.append(Spacer(1, 0.18 * cm))
+        # Разбор сфер — «чистый» текст; цифры и планеты только в персональной матрице выше
+        for idx, section in enumerate(sections):
+            if idx:
+                story.append(PageBreak())
+            story.append(Paragraph(_pdf_flowable_text(section["title"]), section_style))
+            clean_text = _pdf_clean_section_text(section.get("text", "") or "")
+            for part_title, part_text in _pdf_split_section_blocks(clean_text):
+                story.append(Paragraph(_pdf_flowable_text(part_title), block_heading_style))
+                if part_text:
+                    text_paragraphs = [p.strip() for p in part_text.split("\n\n") if p.strip()]
+                    if not text_paragraphs:
+                        text_paragraphs = [part_text.strip()]
+                    for p in text_paragraphs:
+                        story.append(Paragraph(_pdf_flowable_text(p), body_style))
+                        story.append(Spacer(1, 0.12 * cm))
+                story.append(Spacer(1, 0.18 * cm))
 
-    # Итоговый профиль
-    story.append(PageBreak())
-    story.append(Paragraph(_pdf_flowable_text(t("pdf_profile")), section_style))
-    profile_lines: list[str] = []
-    for s in sections:
-        v = s.get("vibration")
-        if v is not None and str(v).strip() != "":
-            profile_lines.append(t("pdf_profile_line").format(title=s["title"], v=v, planet=s.get("planet", "")))
-        else:
-            profile_lines.append(t("pdf_profile_line_plain").format(title=s["title"], planet=s.get("planet", "")))
-    brief = t("pdf_profile_intro") + "\n\n" + "\n".join(profile_lines)
-    if calc_snapshot:
-        cs = calc_snapshot
-        brief += "\n\n" + t("pdf_age_line").format(
-            age=cs["age"],
-            cycle_number=cs["cycle_number"],
-            cycle_start_age=cs["cycle_start_age"],
-            cycle_end_age=cs["cycle_end_age"],
-            cycle_energy=cs["cycle_energy"],
-            planet_cycle=cs["planet_cycle"],
+        # Итоговый профиль
+        story.append(PageBreak())
+        story.append(Paragraph(_pdf_flowable_text(t("pdf_profile")), section_style))
+        profile_lines: list[str] = []
+        for s in sections:
+            v = s.get("vibration")
+            if v is not None and str(v).strip() != "":
+                profile_lines.append(t("pdf_profile_line").format(title=s["title"], v=v, planet=s.get("planet", "")))
+            else:
+                profile_lines.append(t("pdf_profile_line_plain").format(title=s["title"], planet=s.get("planet", "")))
+        brief = t("pdf_profile_intro") + "\n\n" + "\n".join(profile_lines)
+        if calc_snapshot:
+            cs = calc_snapshot
+            brief += "\n\n" + t("pdf_age_line").format(
+                age=cs["age"],
+                cycle_number=cs["cycle_number"],
+                cycle_start_age=cs["cycle_start_age"],
+                cycle_end_age=cs["cycle_end_age"],
+                cycle_energy=cs["cycle_energy"],
+                planet_cycle=cs["planet_cycle"],
+            )
+        story.append(Paragraph(_pdf_flowable_text(brief), body_style))
+        story.append(Spacer(1, 0.6 * cm))
+        story.append(
+            Paragraph(
+                _pdf_flowable_text(t("pdf_share")),
+                body_center_style,
+            )
         )
-    story.append(Paragraph(_pdf_flowable_text(brief), body_style))
-    story.append(Spacer(1, 0.6 * cm))
-    story.append(
-        Paragraph(
-            _pdf_flowable_text(t("pdf_share")),
-            body_center_style,
-        )
-    )
 
     def _draw_page_decor(canvas, doc_obj):
         width, height = A4
@@ -2066,7 +2257,7 @@ async def send_pdf_report(
             return False
 
         # ASCII-имя файла — кириллица в multipart filename часто ломает клиенты/API
-        pdf_filename = f"SoulReport_{birth_date.replace('.', '')}.pdf"
+        pdf_filename = "Паспорт_души.pdf"
 
         print("📤 Отправка PDF...")
 
@@ -2098,6 +2289,7 @@ async def send_pdf_report(
         else:
             second_button = InlineKeyboardButton(t("btn_support_project"), callback_data="support_project")
         keyboard = InlineKeyboardMarkup([
+            [InlineKeyboardButton(t("btn_compatibility"), callback_data="compat_start")],
             [InlineKeyboardButton(t("btn_new_reading"), callback_data="get_stats")],
             [second_button],
         ])
@@ -2185,6 +2377,161 @@ def cycle_description(num: int, cycle: dict) -> str:
 # Команды
 # =========================
 
+MSK = ZoneInfo("Europe/Moscow")
+
+
+def notifications_enabled(user_id: int, payload: dict | None = None) -> bool:
+    """По умолчанию ритм включён, пока человек сам его не выключит."""
+    stored = user_storage.get(user_id) or {}
+    if "notifications_enabled" in stored:
+        return bool(stored["notifications_enabled"])
+    if payload is None:
+        payload = get_cached_webapp_payload(user_id) or {}
+    if isinstance(payload, dict) and "notifications_enabled" in payload:
+        return bool(payload["notifications_enabled"])
+    return True
+
+
+def set_notifications_enabled(user_id: int, enabled: bool) -> None:
+    entry = user_storage.setdefault(user_id, {})
+    entry["notifications_enabled"] = bool(enabled)
+    payload = get_cached_webapp_payload(user_id)
+    if isinstance(payload, dict):
+        payload["notifications_enabled"] = bool(enabled)
+        WEBAPP_PAYLOAD_CACHE[user_id] = payload
+        save_last_snapshot(user_id, payload)
+
+
+def build_start_keyboard(user_id: int) -> InlineKeyboardMarkup:
+    rhythm = t("btn_rhythm_on") if notifications_enabled(user_id) else t("btn_rhythm_off")
+    return InlineKeyboardMarkup([
+        [InlineKeyboardButton(t("btn_get_passport"), callback_data="get_stats")],
+        [InlineKeyboardButton(t("btn_compatibility"), callback_data="compat_start")],
+        [InlineKeyboardButton(t("btn_brand"), callback_data="brand_start")],
+        [InlineKeyboardButton(t("btn_partners"), callback_data="practitioner_entry")],
+        [InlineKeyboardButton(rhythm, callback_data="rhythm_toggle")],
+    ])
+
+
+def _identity_from_fio(fio: str, birth_date: str) -> dict | None:
+    parts = str(fio or "").split()
+    birth_date = str(birth_date or "").strip()
+    if len(parts) < 2 or not re.match(r"^\d{2}\.\d{2}\.\d{4}$", birth_date):
+        return None
+    middle = " ".join(parts[2:])
+    if middle == "-":
+        middle = ""
+    try:
+        birth = datetime.strptime(birth_date, "%d.%m.%Y")
+    except ValueError:
+        return None
+    return {
+        "last": parts[0],
+        "first": parts[1],
+        "middle": middle,
+        "day": birth.day,
+        "month": birth.month,
+        "year": birth.year,
+        "date": birth_date,
+        "fio": " ".join(part for part in (parts[0], parts[1], middle) if part),
+    }
+
+
+def _retention_blocked(exc: Exception) -> bool:
+    if isinstance(exc, Forbidden):
+        return True
+    return isinstance(exc, BadRequest) and "chat not found" in str(exc).lower()
+
+
+def _retention_keyboard(user_id: int, cta: dict) -> InlineKeyboardMarkup:
+    label = str((cta or {}).get("label") or t("btn_open_passport"))
+    action = str((cta or {}).get("action") or "")
+    if action == "open_miniapp":
+        button = InlineKeyboardButton(label, web_app=WebAppInfo(url=f"{MINI_APP_URL}?uid={user_id}"))
+    elif action == "open_compatibility":
+        button = InlineKeyboardButton(label, callback_data="compat_start")
+    elif action == "open_paywall":
+        button = InlineKeyboardButton(label, callback_data="retention_paywall")
+    else:
+        button = InlineKeyboardButton(label, callback_data="get_stats")
+    return InlineKeyboardMarkup([[button]])
+
+
+def _retention_audience() -> list[tuple[int, dict, bool]]:
+    """Профили с ФИО и датой, у которых ритм не выключен."""
+    audience = []
+    seen = set()
+    for user_id in list(user_storage):
+        if not notifications_enabled(user_id):
+            continue
+        identity = _stored_identity(user_id)
+        if not identity:
+            continue
+        seen.add(user_id)
+        audience.append((user_id, identity, owns_full_passport(user_id)))
+    for user_id, payload in list_last_snapshots():
+        if user_id in seen or not notifications_enabled(user_id, payload):
+            continue
+        profile = payload.get("profile") or {}
+        identity = _identity_from_fio(profile.get("fio"), profile.get("birth_date"))
+        if not identity:
+            continue
+        seen.add(user_id)
+        audience.append((user_id, identity, owns_full_passport(user_id)))
+    return audience
+
+
+async def send_retention_pushes(context: ContextTypes.DEFAULT_TYPE) -> None:
+    today = datetime.now(MSK).date()
+    for user_id, identity, paid in _retention_audience():
+        events = retention_v2.should_send_events(identity["day"], identity["month"], today)
+        try:
+            calc = numerology_v2.calculate_passport(
+                identity["last"],
+                identity["first"],
+                identity.get("middle") or "",
+                identity["day"],
+                identity["month"],
+                identity["year"],
+                today=today,
+            )
+        except Exception as exc:
+            print(f"⚠️ retention calc {user_id}: {exc}")
+            continue
+        if "birthday" in events:
+            push = retention_v2.build_birthday_push(calc)
+        elif "monthly" in events:
+            push = retention_v2.build_monthly_push(calc)
+        else:
+            push = retention_v2.build_daily_push(calc, is_paid=paid)
+        try:
+            await context.bot.send_message(
+                chat_id=user_id,
+                text=push["text"],
+                parse_mode="HTML",
+                reply_markup=_retention_keyboard(user_id, push.get("cta") or {}),
+            )
+        except Exception as exc:
+            if _retention_blocked(exc):
+                set_notifications_enabled(user_id, False)
+                print(f"ℹ️ retention off, bot blocked by {user_id}")
+            else:
+                print(f"⚠️ retention send {user_id}: {exc}")
+
+
+def register_retention_jobs(application) -> None:
+    queue = application.job_queue
+    if queue is None:
+        print("⚠️ retention: JobQueue недоступен, утренний ритм не запланирован")
+        return
+    queue.run_daily(
+        send_retention_pushes,
+        time=dt_time(hour=9, minute=0, tzinfo=MSK),
+        name="retention_daily",
+    )
+    print("✅ retention: ежедневный ритм в 09:00 МСК")
+
+
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not update.effective_user or not update.message:
         return
@@ -2226,13 +2573,9 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
 
     touch_journey(user_id, "start", "get_stats")
-    keyboard = InlineKeyboardMarkup([
-        [InlineKeyboardButton(t("btn_get_passport"), callback_data="get_stats")],
-        [InlineKeyboardButton(t("btn_partners"), callback_data="practitioner_entry")],
-    ])
     await update.message.reply_text(
         t("start_welcome"),
-        reply_markup=keyboard,
+        reply_markup=build_start_keyboard(user_id),
     )
 
 
@@ -2613,6 +2956,7 @@ async def stars_successful_payment(update: Update, context: ContextTypes.DEFAULT
     )
     if site_code:
         await message.reply_text(site_unlock_text(site_code))
+    publish_full_narrative(user.id)
     try:
         pdf_path = await asyncio.to_thread(
             build_pdf_report,
@@ -2627,7 +2971,7 @@ async def stars_successful_payment(update: Update, context: ContextTypes.DEFAULT
         raw_fio = str(data.get("fio", "")).strip()
         safe_fio = re.sub(r"[\\/:*?\"<>|]+", "", raw_fio)
         safe_fio = re.sub(r"\s+", " ", safe_fio).strip() or t("pdf_title")
-        pdf_filename = f"{safe_fio}, {t('pdf_filename_suffix')}"
+        pdf_filename = "Паспорт_души.pdf"
         with open(pdf_path, "rb") as pdf_file:
             await message.reply_document(document=InputFile(pdf_file.read(), filename=pdf_filename), caption=t("pdf_caption"))
         try:
@@ -3316,6 +3660,89 @@ async def main_menu_callback(update: Update, context: ContextTypes.DEFAULT_TYPE)
     if data == "get_stats":
         context.user_data["step"] = "fio_birth_line"
         await query.message.reply_text(build_birth_input_prompt())
+    elif data == "rhythm_toggle":
+        user_id = query.from_user.id if query.from_user else None
+        if not user_id:
+            return
+        enabled = not notifications_enabled(user_id)
+        set_notifications_enabled(user_id, enabled)
+        await query.message.reply_text(
+            t("rhythm_on") if enabled else t("rhythm_off"),
+            reply_markup=build_start_keyboard(user_id),
+        )
+    elif data == "retention_paywall":
+        user = query.from_user
+        user_id = user.id if user else None
+        if user_id and not user_storage.get(user_id):
+            payload = get_cached_webapp_payload(user_id) or {}
+            profile = payload.get("profile") or {}
+            identity = _identity_from_fio(profile.get("fio"), profile.get("birth_date"))
+            if identity:
+                user_storage[user_id] = {
+                    "fio": identity["fio"],
+                    "birth_date": identity["date"],
+                    "notifications_enabled": notifications_enabled(user_id, payload),
+                }
+        if is_en():
+            await query.message.reply_text(t("stars_paywall").format(stars=passport_star_price()))
+            await send_passport_stars_invoice(context.bot, query.message.chat_id)
+            return
+        keyboard = InlineKeyboardMarkup([
+            [InlineKeyboardButton(t("btn_copy_card"), callback_data="copy_card")],
+            [InlineKeyboardButton(t("btn_i_paid"), callback_data="donate_paid")],
+        ])
+        await query.message.reply_text(t("paywall"), reply_markup=keyboard, parse_mode="HTML")
+    elif data == "brand_start":
+        context.user_data["step"] = "brand_line"
+        await query.message.reply_text(t("brand_prompt"))
+    elif data == "compat_start":
+        context.user_data.pop("compat_self", None)
+        stored = _stored_identity(query.from_user.id if query.from_user else None)
+        if stored:
+            context.user_data["compat_self"] = stored
+            context.user_data["step"] = "compat_partner"
+            await query.message.reply_text(
+                f"{stored['fio']}, {stored['date']}\n\n{t('compat_partner_prompt')}"
+            )
+        else:
+            context.user_data["step"] = "compat_self"
+            await query.message.reply_text(t("compat_self_prompt"))
+    elif data == "compat_pdf":
+        report = context.user_data.get("compat_report")
+        if not isinstance(report, dict) or not report.get("axes"):
+            await query.message.reply_text(t("compat_pdf_missing"))
+            return
+        user = query.from_user
+        if not owns_full_passport(user):
+            stored = user_storage.get(user.id) if user else None
+            if is_en() and stored and stored.get("sections"):
+                await query.message.reply_text(t("compat_pdf_locked"))
+                await send_passport_stars_invoice(context.bot, query.message.chat_id)
+                return
+            if stored and stored.get("sections") and not is_en():
+                keyboard = InlineKeyboardMarkup([
+                    [InlineKeyboardButton(t("btn_copy_card"), callback_data="copy_card")],
+                    [InlineKeyboardButton(t("btn_i_paid"), callback_data="donate_paid")],
+                ])
+            else:
+                keyboard = InlineKeyboardMarkup([
+                    [InlineKeyboardButton(t("btn_get_passport"), callback_data="get_stats")],
+                ])
+            await query.message.reply_text(t("compat_pdf_locked"), reply_markup=keyboard)
+            return
+        try:
+            pdf_bytes = await asyncio.to_thread(
+                pdf_compatibility_v2.build_compatibility_pdf_bytes,
+                report,
+                os.path.join(BASE_DIR, "fonts"),
+            )
+        except Exception as exc:
+            print("ERROR compat pdf:", exc)
+            await query.message.reply_text(t("compat_pdf_failed"))
+            return
+        await query.message.reply_document(
+            document=InputFile(io.BytesIO(pdf_bytes), filename="Совместимость_пары.pdf"),
+        )
     elif data == "practitioner_entry":
         intro = (
             "Работаешь с людьми и ценишь глубину, но устал от сложных методик? "
@@ -3793,6 +4220,7 @@ async def admin_payment_callback(update: Update, context: ContextTypes.DEFAULT_T
         )
         if site_code:
             await context.bot.send_message(chat_id=user_id, text=site_unlock_text(site_code))
+        publish_full_narrative(user_id)
         print(f"📄 SEND FORMAT TO: {user_id} (pdf)")
         try:
             pdf_path = await asyncio.to_thread(
@@ -3808,7 +4236,7 @@ async def admin_payment_callback(update: Update, context: ContextTypes.DEFAULT_T
                 safe_fio = re.sub(r"\s+", " ", safe_fio).strip()
                 if not safe_fio:
                     safe_fio = t("pdf_title")
-                pdf_filename = f"{safe_fio}, {t('pdf_filename_suffix')}"
+                pdf_filename = "Паспорт_души.pdf"
                 with open(pdf_path, "rb") as f:
                     await context.bot.send_document(
                         chat_id=user_id,
@@ -4004,8 +4432,201 @@ async def practitioner_list_cmd(update: Update, context: ContextTypes.DEFAULT_TY
     await update.message.reply_text(text)
 
 
+def _parse_identity_line(text: str) -> dict:
+    parts = (text or "").split()
+    if len(parts) not in {3, 4}:
+        raise ValueError("format")
+    if is_en():
+        if len(parts) == 3:
+            surname, name, birth_date = parts
+            patronymic = ""
+        else:
+            surname, name, patronymic, birth_date = parts
+        if any("\u0400" <= ch <= "\u04FF" for ch in f"{surname} {name} {patronymic}"):
+            raise ValueError("latin")
+    elif len(parts) == 3:
+        name, surname, birth_date = parts
+        patronymic = ""
+    else:
+        surname, name, patronymic, birth_date = parts
+    if not re.match(r"^\d{2}\.\d{2}\.\d{4}$", birth_date):
+        raise ValueError("date")
+    birth = datetime.strptime(birth_date, "%d.%m.%Y")
+    if birth.year < 1900 or birth.year > 2100:
+        raise ValueError("date")
+    middle = "" if patronymic == "-" else patronymic
+    fio = " ".join(part for part in (surname, name, middle) if part)
+    return {
+        "last": surname,
+        "first": name,
+        "middle": middle,
+        "day": birth.day,
+        "month": birth.month,
+        "year": birth.year,
+        "date": birth_date,
+        "fio": fio,
+    }
+
+
+def _stored_identity(user_id: int | None) -> dict | None:
+    data = user_storage.get(user_id) or {}
+    return _identity_from_fio(data.get("fio"), data.get("birth_date"))
+
+
+def _compatibility_report(person_a: dict, person_b: dict) -> dict:
+    first = numerology_v2.calculate_passport(
+        person_a["last"], person_a["first"], person_a.get("middle") or "",
+        person_a["day"], person_a["month"], person_a["year"],
+    )
+    second = numerology_v2.calculate_passport(
+        person_b["last"], person_b["first"], person_b.get("middle") or "",
+        person_b["day"], person_b["month"], person_b["year"],
+    )
+    return compatibility_v2.build_compatibility_report(first, second)
+
+
+def owns_full_passport(user) -> bool:
+    """Полный паспорт уже открыт: оплата, доступ практика или бесплатный проход."""
+    if user is None:
+        return False
+    user_id = getattr(user, "id", user)
+    try:
+        user_id = int(user_id)
+    except (TypeError, ValueError):
+        return False
+    if passport_is_free_for(user) or has_practitioner_access(user_id):
+        return True
+    payload = get_cached_webapp_payload(user_id) or {}
+    return payload.get("passport_access") == "full"
+
+
+def _format_compatibility_axis(axis: dict) -> str:
+    blocks = [str(axis.get("title") or "").strip()]
+    for label, key in (
+        (t("label_manifestation"), "manifestation"),
+        (t("label_risks"), "risks"),
+        (t("label_recommendations"), "recommendations"),
+    ):
+        text = str(axis.get(key) or "").strip()
+        if text:
+            blocks.append(f"{label}\n{text}")
+    return "\n\n".join(block for block in blocks if block)
+
+
+def _parse_brand_line(text: str) -> tuple[str, datetime | None]:
+    parts = str(text or "").split()
+    launch = None
+    if parts and re.match(r"^\d{2}\.\d{2}\.\d{4}$", parts[-1]):
+        parsed = datetime.strptime(parts[-1], "%d.%m.%Y")
+        if parsed.year < 1900 or parsed.year > 2100:
+            raise ValueError("date")
+        launch = parsed.date()
+        parts = parts[:-1]
+    name = " ".join(parts).strip()
+    if not name or not any(ch.isalpha() for ch in name):
+        raise ValueError("name")
+    return name, launch
+
+
+def _format_brand_report(report: dict) -> str:
+    blocks = [
+        str(report.get("brand_name") or "").strip(),
+        f"{t('brand_positioning')}\n{report.get('positioning') or ''}".strip(),
+        f"{t('brand_monetization')}\n{report.get('monetization') or ''}".strip(),
+        f"{t('brand_risks')}\n{report.get('risks') or ''}".strip(),
+    ]
+    launch = report.get("launch") or {}
+    if launch.get("focus"):
+        blocks.append(f"{t('brand_launch')}\n{launch.get('date') or ''}\n{launch.get('focus')}".strip())
+    synergy = report.get("founder_synergy") or {}
+    if synergy.get("summary"):
+        blocks.append(f"{t('brand_synergy')}\n{synergy.get('summary')}".strip())
+    return "\n\n".join(block for block in blocks if block)
+
+
+async def _handle_brand_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    try:
+        name, launch = _parse_brand_line(update.message.text.strip())
+    except ValueError:
+        await update.message.reply_text(t("brand_failed"))
+        return
+    founder_calc = None
+    stored = _stored_identity(update.effective_user.id if update.effective_user else None)
+    if stored:
+        try:
+            founder_calc = numerology_v2.calculate_passport(
+                stored["last"], stored["first"], stored.get("middle") or "",
+                stored["day"], stored["month"], stored["year"],
+            )
+        except Exception as exc:
+            print("ERROR brand founder:", exc)
+            founder_calc = None
+    try:
+        report = brand_v2.analyze_brand(name, launch_date=launch, founder_calc=founder_calc)
+    except Exception as exc:
+        print("ERROR brand:", exc)
+        await update.message.reply_text(t("brand_failed"))
+        return
+    context.user_data["step"] = None
+    await update.message.reply_text(_format_brand_report(report))
+
+
+async def _handle_compatibility_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    step = context.user_data.get("step")
+    try:
+        person = _parse_identity_line(update.message.text.strip())
+    except ValueError as exc:
+        code = str(exc)
+        if code == "latin":
+            await update.message.reply_text(t("latin_only_error"))
+        elif code == "date":
+            await update.message.reply_text(t("date_format_error"))
+        else:
+            await update.message.reply_text(t("input_format_error"))
+        return
+    if step == "compat_self":
+        context.user_data["compat_self"] = person
+        context.user_data["step"] = "compat_partner"
+        await update.message.reply_text(t("compat_partner_prompt"))
+        return
+    person_a = context.user_data.get("compat_self")
+    if not isinstance(person_a, dict):
+        context.user_data["step"] = "compat_self"
+        await update.message.reply_text(t("compat_self_prompt"))
+        return
+    try:
+        report = _compatibility_report(person_a, person)
+    except Exception as exc:
+        print("ERROR compatibility:", exc)
+        await update.message.reply_text(t("compat_failed"))
+        return
+    context.user_data["step"] = None
+    context.user_data["compat_report"] = report
+    for axis in report.get("axes") or []:
+        await update.message.reply_text(_format_compatibility_axis(axis))
+    await update.message.reply_text(
+        t("btn_compat_pdf"),
+        reply_markup=InlineKeyboardMarkup([
+            [InlineKeyboardButton(t("btn_compat_pdf"), callback_data="compat_pdf")],
+        ]),
+    )
+    username = context.bot.username if context.bot else ""
+    link = f"https://t.me/{username}" if username else ""
+    share = str(report.get("share_summary") or "").strip()
+    if link:
+        share = f"{share}\n\n{link}".strip()
+    if share:
+        await update.message.reply_text(f"{t('compat_share_title')}\n\n{share}")
+
+
 async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE, identity=None):
     try:
+        if identity is None and context.user_data.get("step") == "brand_line":
+            await _handle_brand_text(update, context)
+            return
+        if identity is None and context.user_data.get("step") in {"compat_self", "compat_partner"}:
+            await _handle_compatibility_text(update, context)
+            return
         if identity is None:
             context.user_data.pop("site_code", None)
             text = update.message.text.strip()
@@ -4216,6 +4837,11 @@ async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE, identi
                 "cycle_energy": cycle_energy,
                 "planet_cycle": planet_label(cycle_energy),
             }
+            try:
+                _, _narrative = build_user_narrative(surname, name, patronymic, day, month, year)
+                calc_snapshot["narrative"] = _narrative
+            except Exception as e:
+                print("ERROR narrative v2:", e)
 
             pdf_sections = [
                 {"title": t("section_physical"), "vibration": physical, "planet": planet_label(physical), "text": block_description(physical, PHYSICAL_BODY)},
@@ -4241,11 +4867,13 @@ async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE, identi
 
         # Надёжное хранилище — на случай, если context.user_data окажется недоступен
         _uid = update.effective_user.id
+        _keep_rhythm = (user_storage.get(_uid) or {}).get("notifications_enabled", True)
         user_storage[_uid] = {
             "fio": fio,
             "birth_date": birth_date,
             "sections": pdf_sections,
             "calc_snapshot": calc_snapshot,
+            "notifications_enabled": _keep_rhythm,
         }
 
         # Сохраняем данные для передачи PDF после подтверждения доната
@@ -4267,6 +4895,12 @@ async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE, identi
         journey["roadmap"] = build_lightweight_roadmap(calc_snapshot, pdf_sections)
 
         compact_result = build_webapp_compact_payload(user_result, calc_snapshot, fio, birth_date)
+        _narrative = calc_snapshot.get("narrative")
+        _paid_now = has_practitioner_access(_uid) or (is_en() and passport_is_free_for(update.effective_user))
+        if isinstance(_narrative, dict):
+            compact_result["passport_v2"] = visible_narrative(_narrative, _paid_now)
+            compact_result["passport_access"] = "full" if _paid_now else "basic"
+        compact_result["notifications_enabled"] = user_storage[_uid].get("notifications_enabled", True)
         WEBAPP_PAYLOAD_CACHE[_uid] = compact_result
         save_last_snapshot(_uid, compact_result)
         track_event("calculation_completed", _uid, props={"cycle_number": calc_snapshot.get("cycle_number")})
@@ -4598,6 +5232,7 @@ def main():
     init_practitioner_store()
 
     app = ApplicationBuilder().token(TOKEN).build()
+    register_retention_jobs(app)
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("appss_verify", appss_verify_cmd))
     app.add_handler(CommandHandler("practitioner_grant", practitioner_grant_cmd))

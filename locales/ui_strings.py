@@ -7,7 +7,40 @@ UI = {
     "ru": {
         "start_welcome": "В твоих инициалах и дате рождения уже хранятся все ответы🌟",
         "btn_get_passport": "Получить мой Паспорт Души",
+        "btn_compatibility": "❤️ Проверить совместимость",
+        "btn_brand": "💼 Код бренда и даты запуска",
+        "brand_prompt": (
+            "Введите название бренда, канала или проекта.\n"
+            "Дату запуска можно добавить в конце той же строки.\n\n"
+            "Пример:\nПаспорт души 01.12.2026\n"
+            "Или только название:\nПаспорт души"
+        ),
+        "brand_failed": "Не удалось собрать код бренда. Проверьте название и дату.",
+        "brand_positioning": "Позиционирование",
+        "brand_monetization": "Как монетизировать",
+        "brand_risks": "Риски",
+        "brand_synergy": "Синергия с основателем",
+        "brand_launch": "Энергия даты запуска",
         "btn_partners": "🌛Партнерам и практикам🌜",
+        "btn_rhythm_on": "🔔 Ежедневный ритм: Вкл",
+        "btn_rhythm_off": "🔔 Ежедневный ритм: Выкл",
+        "rhythm_on": "Ежедневный ритм включён. В 9:00 по Москве придёт короткий настрой на день.",
+        "rhythm_off": "Ежедневный ритм выключен. Утренние сообщения больше не придут.",
+        "compat_self_prompt": (
+            "Введи свои ФИО и дату рождения одной строкой.\n\n"
+            "Пример:\nМалеев Егор Олегович 16.07.2000\n"
+            "Без отчества:\nЕгор Малеев 16.07.2000"
+        ),
+        "compat_partner_prompt": (
+            "Теперь одна строка второго человека.\n\n"
+            "Пример:\nИванова Анна Сергеевна 03.11.1995"
+        ),
+        "compat_failed": "Не удалось собрать разбор пары. Проверь обе строки и попробуй ещё раз.",
+        "compat_share_title": "Можно переслать этот текст:",
+        "btn_compat_pdf": "📄 Скачать PDF-разбор пары",
+        "compat_pdf_locked": "PDF-разбор пары открывается вместе с полным Паспортом Души.",
+        "compat_pdf_missing": "Сначала собери разбор пары, затем PDF можно будет скачать.",
+        "compat_pdf_failed": "Не удалось собрать PDF пары. Попробуй ещё раз.",
         "btn_passport_self": "💌 Паспорт для себя",
         "btn_i_paid": "✅ Я оплатил",
         "btn_copy_card": "📋 Скопировать номер карты",
@@ -144,7 +177,40 @@ UI = {
     "en": {
         "start_welcome": "Your initials and date of birth already hold all the answers🌟",
         "btn_get_passport": "Get my Soul Passport",
+        "btn_compatibility": "❤️ Check compatibility",
+        "btn_brand": "💼 Brand code and launch date",
+        "brand_prompt": (
+            "Enter the brand, channel, or project name.\n"
+            "A launch date can go at the end of the same line.\n\n"
+            "Example:\nSoul Passport 01.12.2026\n"
+            "Or the name only:\nSoul Passport"
+        ),
+        "brand_failed": "The brand code could not be assembled. Check the name and the date.",
+        "brand_positioning": "Positioning",
+        "brand_monetization": "How to monetize",
+        "brand_risks": "Risks",
+        "brand_synergy": "Synergy with the founder",
+        "brand_launch": "Launch-date energy",
         "btn_partners": "🌛 Partners & practitioners 🌜",
+        "btn_rhythm_on": "🔔 Daily rhythm: On",
+        "btn_rhythm_off": "🔔 Daily rhythm: Off",
+        "rhythm_on": "Daily rhythm is on. A short note for the day arrives at 9:00 Moscow time.",
+        "rhythm_off": "Daily rhythm is off. Morning notes will stop.",
+        "compat_self_prompt": (
+            "Enter your name and date of birth in one line.\n\n"
+            "Example:\nSmith John Michael 12.05.1991\n"
+            "Without a middle name:\nSmith John 12.05.1991"
+        ),
+        "compat_partner_prompt": (
+            "Now one line for the second person.\n\n"
+            "Example:\nBrown Anna Marie 03.11.1995"
+        ),
+        "compat_failed": "The pair reading could not be assembled. Check both lines and try again.",
+        "compat_share_title": "You can forward this text:",
+        "btn_compat_pdf": "📄 Download the pair PDF",
+        "compat_pdf_locked": "The pair PDF opens together with the full Soul Passport.",
+        "compat_pdf_missing": "Assemble the pair reading first, then the PDF can be downloaded.",
+        "compat_pdf_failed": "The pair PDF could not be assembled. Try again.",
         "btn_passport_self": "💌 Passport for myself",
         "btn_i_paid": "✅ I paid",
         "btn_copy_card": "📋 Copy card number",

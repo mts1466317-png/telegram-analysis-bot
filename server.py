@@ -1,9 +1,19 @@
 import asyncio
 import json
 import os
+import re
 import threading
 import traceback
+from datetime import datetime
 from typing import Optional
+from urllib.parse import quote
+
+import brand_v2
+import compatibility_v2
+import numerology_v2
+import miniapp_api_v2
+import pdf_compatibility_v2
+import pdf_v2
 
 from flask import Flask, Response, request, send_from_directory, jsonify
 from telegram import MenuButtonWebApp, Update, WebAppInfo
@@ -58,6 +68,8 @@ from bot import (
     admin_payment_callback,
     portal_callback_router,
     get_cached_webapp_payload,
+    has_practitioner_access,
+    owns_full_passport,
     appss_verify_cmd,
     practitioner_grant_cmd,
     practitioner_revoke_cmd,
@@ -65,7 +77,10 @@ from bot import (
     practitioner_list_cmd,
     stars_precheckout,
     stars_successful_payment,
+    register_retention_jobs,
     passport_star_price,
+    build_user_narrative,
+    visible_narrative,
     MINI_APP_URL,
     create_site_handoff,
     site_pass_status,
@@ -92,6 +107,7 @@ if _app_loop is None:
     raise RuntimeError("Asyncio event loop failed to start")
 
 tg_app = ApplicationBuilder().token(TOKEN).build()
+register_retention_jobs(tg_app)
 tg_app.add_handler(CommandHandler("start", start))
 tg_app.add_handler(CommandHandler("appss_verify", appss_verify_cmd))
 tg_app.add_handler(CommandHandler("practitioner_grant", practitioner_grant_cmd))
@@ -197,6 +213,216 @@ def webhook():
 @app.route("/", methods=["GET"])
 def health():
     return "Bot is running 🚀", 200
+
+
+def _compatibility_person(payload: dict) -> dict:
+    if not isinstance(payload, dict):
+        raise ValueError("person")
+    last = " ".join(str(payload.get("last") or "").split())
+    first = " ".join(str(payload.get("first") or "").split())
+    middle = " ".join(str(payload.get("middle") or "").split())
+    if middle == "-":
+        middle = ""
+    if not last or not first:
+        parts = str(payload.get("fio") or "").split()
+        if len(parts) < 2:
+            raise ValueError("name")
+        if is_en() and len(parts) == 2 and not payload.get("last"):
+            last, first = parts
+        elif not last and not first and not is_en() and len(parts) == 2:
+            first, last = parts
+        else:
+            last = last or parts[0]
+            first = first or parts[1]
+            middle = middle or " ".join(parts[2:])
+    if is_en() and any("\u0400" <= ch <= "\u04FF" for ch in f"{last} {first} {middle}"):
+        raise ValueError("latin")
+    if payload.get("d") and payload.get("m") and payload.get("y"):
+        day, month, year = int(payload["d"]), int(payload["m"]), int(payload["y"])
+    else:
+        date = str(payload.get("date") or payload.get("birth_date") or "").strip()
+        if not re.match(r"^\d{2}\.\d{2}\.\d{4}$", date):
+            raise ValueError("date")
+        birth = datetime.strptime(date, "%d.%m.%Y")
+        day, month, year = birth.day, birth.month, birth.year
+    birth = datetime(year, month, day)
+    if birth.year < 1900 or birth.year > 2100:
+        raise ValueError("date")
+    return {"last": last, "first": first, "middle": middle, "day": day, "month": month, "year": year}
+
+
+def _parse_launch_date(raw: str):
+    text = str(raw or "").strip()
+    if not text:
+        return None
+    if not re.match(r"^\d{2}\.\d{2}\.\d{4}$", text):
+        raise ValueError("date")
+    parsed = datetime.strptime(text, "%d.%m.%Y")
+    if parsed.year < 1900 or parsed.year > 2100:
+        raise ValueError("date")
+    return parsed.date()
+
+
+@app.route("/api/brand", methods=["POST"])
+def api_brand():
+    payload = request.get_json(silent=True) or {}
+    brand_name = " ".join(str(payload.get("brand_name") or "").split())
+    if not brand_name or not any(ch.isalpha() for ch in brand_name):
+        message = "Enter the brand name" if is_en() else "Введите название бренда"
+        return jsonify({"error": message}), 400
+    try:
+        launch_date = _parse_launch_date(payload.get("launch_date"))
+        founder_calc = None
+        founder = payload.get("founder")
+        if isinstance(founder, dict) and any(str(founder.get(key) or "").strip() for key in ("fio", "last", "first")):
+            person = _compatibility_person(founder)
+            founder_calc = numerology_v2.calculate_passport(
+                person["last"], person["first"], person["middle"],
+                person["day"], person["month"], person["year"],
+            )
+        report = brand_v2.analyze_brand(brand_name, launch_date=launch_date, founder_calc=founder_calc)
+    except (TypeError, ValueError, KeyError):
+        message = "Check the name and the launch date" if is_en() else "Проверьте название и дату запуска"
+        return jsonify({"error": message}), 400
+    return jsonify(report)
+
+
+@app.route("/api/compatibility", methods=["POST"])
+def api_compatibility():
+    payload = request.get_json(silent=True) or {}
+    try:
+        person_a = _compatibility_person(payload.get("person_1") or payload.get("a") or {})
+        person_b = _compatibility_person(payload.get("person_2") or payload.get("b") or {})
+        first = numerology_v2.calculate_passport(
+            person_a["last"], person_a["first"], person_a["middle"],
+            person_a["day"], person_a["month"], person_a["year"],
+        )
+        second = numerology_v2.calculate_passport(
+            person_b["last"], person_b["first"], person_b["middle"],
+            person_b["day"], person_b["month"], person_b["year"],
+        )
+        report = compatibility_v2.build_compatibility_report(first, second)
+    except (TypeError, ValueError, KeyError):
+        message = "Check both names and dates" if is_en() else "Проверьте оба имени и обе даты"
+        return jsonify({"error": message}), 400
+    bot_url = PUBLIC_BOT_URL.split("?")[0].rstrip("/")
+    share = str(report.get("share_summary") or "").strip()
+    report["bot_url"] = bot_url
+    report["share_text"] = f"{share}\n{bot_url}".strip()
+    return jsonify(report)
+
+
+def _pair_pdf_allowed(payload: dict) -> bool:
+    code = str(payload.get("code") or "").strip()
+    if code:
+        status = site_pass_status(code)
+        if status and status.get("paid"):
+            return True
+    try:
+        user_id = int(payload.get("user_id") or 0)
+    except (TypeError, ValueError):
+        user_id = 0
+    if not user_id:
+        return False
+    if has_practitioner_access(user_id) or owns_full_passport(user_id):
+        return True
+    cached = get_cached_webapp_payload(user_id) or {}
+    return cached.get("passport_access") == "full"
+
+
+@app.route("/api/compatibility/pdf", methods=["POST"])
+def api_compatibility_pdf():
+    payload = request.get_json(silent=True) or {}
+    if not _pair_pdf_allowed(payload):
+        message = "The pair PDF opens with the full Soul Passport" if is_en() else "PDF-разбор пары открывается вместе с полным Паспортом Души"
+        return jsonify({"error": message}), 403
+    try:
+        person_a = _compatibility_person(payload.get("person_1") or payload.get("a") or {})
+        person_b = _compatibility_person(payload.get("person_2") or payload.get("b") or {})
+        first = numerology_v2.calculate_passport(
+            person_a["last"], person_a["first"], person_a["middle"],
+            person_a["day"], person_a["month"], person_a["year"],
+        )
+        second = numerology_v2.calculate_passport(
+            person_b["last"], person_b["first"], person_b["middle"],
+            person_b["day"], person_b["month"], person_b["year"],
+        )
+        report = compatibility_v2.build_compatibility_report(first, second)
+        pdf_bytes = pdf_compatibility_v2.build_compatibility_pdf_bytes(
+            report, fonts_dir=os.path.join(os.path.dirname(__file__), "fonts")
+        )
+    except (TypeError, ValueError, KeyError, OSError):
+        message = "Check both names and dates" if is_en() else "Проверьте оба имени и обе даты"
+        return jsonify({"error": message}), 400
+    filename = "Совместимость_пары.pdf"
+    response = Response(pdf_bytes, mimetype="application/pdf")
+    response.headers["Content-Disposition"] = f"attachment; filename*=UTF-8''{quote(filename)}"
+    return response
+
+
+def _miniapp_paid(payload: dict) -> bool:
+    try:
+        user_id = int(payload.get("user_id") or 0)
+    except (TypeError, ValueError):
+        user_id = 0
+    if user_id:
+        return owns_full_passport(user_id)
+    return bool(payload.get("is_paid"))
+
+
+def _miniapp_passport(payload: dict) -> dict:
+    person = _compatibility_person(payload.get("person") or payload)
+    _, passport = build_user_narrative(
+        person["last"], person["first"], person["middle"], person["day"], person["month"], person["year"]
+    )
+    paid = _miniapp_paid(payload)
+    result = miniapp_api_v2.build_miniapp_payload(passport, is_paid=paid)
+    if is_en():
+        result["pay"] = {
+            "method": "stars",
+            "price": f"{passport_star_price()} Stars",
+            "bot_url": PUBLIC_BOT_URL.split("?")[0].rstrip("/"),
+        }
+    else:
+        result["pay"] = {
+            "method": "card",
+            "price": "3 333 ₽",
+            "card": "2202 2089 7358 7430",
+            "recipient": "Егор Малеев",
+            "bot_url": PUBLIC_BOT_URL.split("?")[0].rstrip("/"),
+        }
+    return result
+
+
+@app.route("/api/miniapp/passport", methods=["POST"])
+def api_miniapp_passport():
+    payload = request.get_json(silent=True) or {}
+    try:
+        return jsonify(_miniapp_passport(payload))
+    except (TypeError, ValueError, KeyError):
+        message = "Check the name and the date" if is_en() else "Проверьте имя и дату"
+        return jsonify({"error": message}), 400
+
+
+@app.route("/api/miniapp/pdf", methods=["POST"])
+def api_miniapp_pdf():
+    payload = request.get_json(silent=True) or {}
+    if not _miniapp_paid(payload):
+        message = "The PDF opens with the full Soul Passport" if is_en() else "PDF открывается вместе с полным Паспортом Души"
+        return jsonify({"error": message}), 403
+    try:
+        person = _compatibility_person(payload.get("person") or payload)
+        _, passport = build_user_narrative(
+            person["last"], person["first"], person["middle"], person["day"], person["month"], person["year"]
+        )
+        pdf_bytes = pdf_v2.build_pdf_bytes(passport, fonts_dir=os.path.join(os.path.dirname(__file__), "fonts"))
+    except (TypeError, ValueError, KeyError, OSError):
+        message = "Check the name and the date" if is_en() else "Проверьте имя и дату"
+        return jsonify({"error": message}), 400
+    filename = "Паспорт_души.pdf"
+    response = Response(pdf_bytes, mimetype="application/pdf")
+    response.headers["Content-Disposition"] = f"attachment; filename*=UTF-8''{quote(filename)}"
+    return response
 
 
 @app.route("/webapp", methods=["GET"])
@@ -410,7 +636,46 @@ def office_access(code: str):
         profile = _access_profile(status["profile"])
     except (TypeError, ValueError):
         return _no_store(jsonify({"paid": False}))
-    return _no_store(jsonify({"paid": bool(status["paid"]), "profile": profile}))
+    paid = bool(status["paid"])
+    passport = None
+    try:
+        _, full = build_user_narrative(
+            profile["last"], profile["first"], profile["middle"], profile["d"], profile["m"], profile["y"]
+        )
+        passport = visible_narrative(full, paid)
+    except (TypeError, ValueError, KeyError):
+        passport = None
+    body = {"paid": paid, "profile": profile, "passport_access": "full" if paid else "basic"}
+    if passport:
+        body["passport"] = passport
+    return _no_store(jsonify(body))
+
+
+@app.route("/mysoulpassport/narrative", methods=["POST"])
+def office_narrative():
+    payload = request.get_json(silent=True) or {}
+    try:
+        _, full = build_user_narrative(
+            payload.get("last", ""),
+            payload.get("first", ""),
+            payload.get("middle", ""),
+            payload.get("d"),
+            payload.get("m"),
+            payload.get("y"),
+        )
+    except (TypeError, ValueError, KeyError):
+        message = "Check the name and the date" if is_en() else "Проверьте имя и дату"
+        return jsonify({"error": message}), 400
+    paid = False
+    code = str(payload.get("code") or "").strip()
+    if code:
+        status = site_pass_status(code)
+        paid = bool(status and status.get("paid"))
+    return _no_store(jsonify({
+        "paid": paid,
+        "passport_access": "full" if paid else "basic",
+        "passport": visible_narrative(full, paid),
+    }))
 
 
 @app.route("/mysoulpassport/full/<code>", methods=["GET"])

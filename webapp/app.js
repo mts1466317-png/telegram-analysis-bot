@@ -2,10 +2,124 @@ const tg = window.Telegram?.WebApp;
 if (tg) {
   tg.ready();
   tg.expand();
-  if (tg.themeParams?.bg_color) {
-    document.documentElement.style.setProperty("--tg-bg", tg.themeParams.bg_color);
-  }
 }
+
+const UI = {
+  ru: {
+    lang: "ru",
+    title: "Паспорт Души",
+    loading: "Загружаем ваш паспорт…",
+    errorTitle: "Разбор недоступен",
+    open: "Открыть паспорт",
+    back: "Назад",
+    coverLine: "Твой ритм на сегодня уже собран. Дальше — повествование, без формул и чужих имён.",
+    openFromChat: "Откройте мини-приложение из чата с ботом после расчёта.",
+    noData: "Данные пока недоступны. Сначала пройдите расчёт в боте.",
+    loadError: "Ошибка загрузки данных.",
+    genericError: "Разбор сейчас не собрался.",
+    fallbackName: "Ваш паспорт",
+    tabs: { today: "Сегодня", passport: "Паспорт", pair: "Пара", brand: "Бренд", pdf: "PDF" },
+    how: "Как проявляется",
+    risks: "Риски",
+    advice: "Рекомендации",
+    work: "Профессии",
+    openFull: "Открыть полный доступ",
+    pairTitle: "Совместимость пары",
+    pairYou: "Вы",
+    pairThem: "Второй человек",
+    pairLast: "Фамилия",
+    pairFirst: "Имя",
+    pairMiddle: "Отчество",
+    pairDate: "Дата рождения",
+    pairSubmit: "Собрать разбор",
+    pairShare: "Поделиться разбором пары",
+    pairPdf: "Скачать PDF-разбор пары",
+    pairWait: "Собираем разбор…",
+    pairError: "Проверьте оба имени и обе даты.",
+    pairCopied: "Текст разбора скопирован.",
+    pairPdfLocked: "PDF-разбор пары открывается вместе с полным Паспортом Души.",
+    pairAxes: { path: "Путь", emotional: "Эмоциональный резонанс", daily: "Быт и опора" },
+    brandTitle: "Код бренда и даты запуска",
+    brandName: "Название бренда",
+    brandLaunch: "Дата запуска",
+    brandFounder: "Основатель",
+    brandSubmit: "Собрать код бренда",
+    brandWait: "Собираем код бренда…",
+    brandError: "Проверьте название и дату запуска.",
+    brandPositioning: "Позиционирование",
+    brandMoney: "Как монетизировать",
+    brandRisks: "Риски",
+    brandSynergy: "Синергия с основателем",
+    brandEnergy: "Энергия даты запуска",
+    pdfReady: "Полный документ уже ваш. Его можно забрать файлом.",
+    pdfLocked: "Полный паспорт собирает все семь слоёв, матрицу ресурсов, точки роста и четыре эпохи.",
+    pdfDownload: "Скачать Паспорт души",
+    pdfFail: "PDF сейчас не собрался.",
+    payCard: "Карта",
+    payRecipient: "Получатель",
+    payCopy: "Скопировать",
+    payCopied: "Скопировано.",
+    payReturn: "Вернуться в бот и подтвердить оплату",
+    payStars: "Оплата проходит в чате бота.",
+  },
+  en: {
+    lang: "en",
+    title: "Soul Passport",
+    loading: "Loading your passport…",
+    errorTitle: "Reading unavailable",
+    open: "Open the passport",
+    back: "Back",
+    coverLine: "Today's rhythm is already here. What follows is a narrative, without formulas or borrowed names.",
+    openFromChat: "Open the mini app from the bot chat after your calculation.",
+    noData: "No reading yet. Finish the calculation in the bot first.",
+    loadError: "Could not load the data.",
+    genericError: "The reading could not be assembled.",
+    fallbackName: "Your passport",
+    tabs: { today: "Today", passport: "Passport", pair: "Pair", brand: "Brand", pdf: "PDF" },
+    how: "How it shows up",
+    risks: "Risks",
+    advice: "Recommendations",
+    work: "Professions",
+    openFull: "Open full access",
+    pairTitle: "Pair compatibility",
+    pairYou: "You",
+    pairThem: "The other person",
+    pairLast: "Last name",
+    pairFirst: "First name",
+    pairMiddle: "Middle name",
+    pairDate: "Date of birth",
+    pairSubmit: "Assemble the reading",
+    pairShare: "Share the pair reading",
+    pairPdf: "Download the pair PDF",
+    pairWait: "Assembling the reading…",
+    pairError: "Check both names and both dates.",
+    pairCopied: "The reading text is copied.",
+    pairPdfLocked: "The pair PDF opens together with the full Soul Passport.",
+    pairAxes: { path: "Path", emotional: "Emotional resonance", daily: "Home and support" },
+    brandTitle: "Brand code and launch date",
+    brandName: "Brand name",
+    brandLaunch: "Launch date",
+    brandFounder: "Founder",
+    brandSubmit: "Assemble the brand code",
+    brandWait: "Assembling the brand code…",
+    brandError: "Check the name and the launch date.",
+    brandPositioning: "Positioning",
+    brandMoney: "How to monetize",
+    brandRisks: "Risks",
+    brandSynergy: "Synergy with the founder",
+    brandEnergy: "Launch-date energy",
+    pdfReady: "The full document is yours. You can take it as a file.",
+    pdfLocked: "The full passport gathers all seven layers, the resource matrix, the growth points, and the four life epochs.",
+    pdfDownload: "Download the Soul Passport",
+    pdfFail: "The PDF could not be assembled.",
+    payCard: "Card",
+    payRecipient: "Recipient",
+    payCopy: "Copy",
+    payCopied: "Copied.",
+    payReturn: "Return to the bot and confirm payment",
+    payStars: "Payment happens in the bot chat.",
+  },
+};
 
 const SCREENS = {
   loading: document.getElementById("screen-loading"),
@@ -13,7 +127,6 @@ const SCREENS = {
   cover: document.getElementById("screen-cover"),
   app: document.getElementById("screen-app"),
 };
-
 const coverName = document.getElementById("cover-name");
 const coverDate = document.getElementById("cover-date");
 const coverSummary = document.getElementById("cover-summary");
@@ -23,147 +136,39 @@ const tabPanel = document.getElementById("tab-panel");
 const openPassportBtn = document.getElementById("open-passport-btn");
 const backCoverBtn = document.getElementById("back-cover-btn");
 
-const I18N = {
-  ru: {
-    lang: "ru",
-    title: "Паспорт Души",
-    loading: "Загружаем ваш паспорт…",
-    errorTitle: "Разбор недоступен",
-    open: "Открыть паспорт",
-    back: "Назад",
-    coverSummary: "Персональный разбор внутренних сфер, жизненных задач и текущего цикла",
-    fallbackName: "Ваш паспорт",
-    emptyTab: "Раздел пока пуст.",
-    cycleEmpty: "Данные цикла пока недоступны.",
-    cycleTitle: "Текущий 7-летний цикл",
-    cycleNow: "сейчас",
-    cycleNth: (n) => `${n}-й цикл`,
-    years: "лет",
-    ageLine: (age, start, end) => `Возраст ${age ?? "—"} · полоса ${start}–${end} лет`,
-    matrixNote: "Персональная матрица — вибрации и планеты по всем сферам паспорта.",
-    colSphere: "Сфера",
-    colVibration: "Вибрация",
-    colPlanet: "Планета",
-    openFromChat: "Откройте мини-приложение из чата с ботом после расчёта.",
-    noData: "Данные пока недоступны. Сначала пройдите расчёт в боте.",
-    loadError: "Ошибка загрузки данных.",
-    badLink: "Ошибка формата данных в ссылке.",
-    genericError: "Ошибка загрузки данных",
-    tabs: { bodies: "Тела", tasks: "Задачи", rod: "Род", cycle: "Цикл", matrix: "Матрица" },
-    spheres: {
-      physical: "Физическое тело",
-      astral: "Астральное тело",
-      mental: "Ментальное тело",
-      higher: "Высшее Я",
-      life: "Жизненная задача",
-      egregor: "Родовой эгрегор",
-      program: "Родовая программа",
-      social: "Социальная задача",
-      combo: "Сочетание задач",
-      cycle: "Текущий цикл",
-    },
-    hints: {
-      physical: "Ресурсы тела, границы и точки силы.",
-      astral: "Эмоции, чувствительность и отклик на среду.",
-      mental: "Мышление, убеждения и способ принимать решения.",
-      higher: "Внутренний компас и опыт души.",
-      life: "Главный смысл и задача воплощения.",
-      egregor: "Родовые вибрации и поддержка рода.",
-      program: "Задача рода и наследуемые сценарии.",
-      social: "Ожидания социума и реализация в мире.",
-      combo: "Сочетание жизненной и социальной линии.",
-    },
-    markers: [
-      { marker: "🔹 Как проявляется:\n", pill: "Проявленность", key: "manifest" },
-      { marker: "🔹 Как задача реализуется в социуме:\n", pill: "Реализация", key: "social_impl" },
-      { marker: "🎯 Фокус периода:\n", pill: "Фокус", key: "focus" },
-      { marker: "⚠️ Риски:\n", pill: "Риски", key: "risks" },
-      { marker: "✅ Рекомендации:\n", pill: "Рекомендации", key: "rec" },
-      { marker: "💼 Профессии и сферы реализации:\n", pill: "Профессии", key: "professions" },
-    ],
-    masterWord: "Мастер",
-    masterMark: "(мастер)",
-  },
-  en: {
-    lang: "en",
-    title: "Soul Passport",
-    loading: "Loading your passport…",
-    errorTitle: "Reading unavailable",
-    open: "Open passport",
-    back: "Back",
-    coverSummary: "A personal reading of your inner spheres, life tasks, and current cycle",
-    fallbackName: "Your passport",
-    emptyTab: "This section is empty for now.",
-    cycleEmpty: "Cycle data is not available yet.",
-    cycleTitle: "Current 7-year cycle",
-    cycleNow: "now",
-    cycleNth: (n) => `Cycle ${n}`,
-    years: "years",
-    ageLine: (age, start, end) => `Age ${age ?? "—"} · ages ${start}–${end}`,
-    matrixNote: "Personal matrix — vibrations and planets across every sphere of the passport.",
-    colSphere: "Sphere",
-    colVibration: "Vibration",
-    colPlanet: "Planet",
-    openFromChat: "Open the mini app from the bot chat after your calculation.",
-    noData: "No reading yet. Finish the calculation in the bot first.",
-    loadError: "Could not load the data.",
-    badLink: "The link data is not valid.",
-    genericError: "Could not load the data",
-    tabs: { bodies: "Bodies", tasks: "Tasks", rod: "Lineage", cycle: "Cycle", matrix: "Matrix" },
-    spheres: {
-      physical: "Physical body",
-      astral: "Astral body",
-      mental: "Mental body",
-      higher: "Higher Self",
-      life: "Life task",
-      egregor: "Ancestral egregore",
-      program: "Ancestral program",
-      social: "Social task",
-      combo: "Task combination",
-      cycle: "Current cycle",
-    },
-    hints: {
-      physical: "Body resources, boundaries, and points of strength.",
-      astral: "Emotions, sensitivity, and how you respond to the world.",
-      mental: "Thinking, beliefs, and how decisions are made.",
-      higher: "Inner compass and the soul's accumulated experience.",
-      life: "The core meaning and task of this incarnation.",
-      egregor: "Ancestral vibrations and lineage support.",
-      program: "The family task and inherited patterns.",
-      social: "What the world expects and how you show up in it.",
-      combo: "Where the life task and the social task meet.",
-    },
-    markers: [
-      { marker: "🔹 How it shows up:\n", pill: "Expression", key: "manifest" },
-      { marker: "🔹 How the task plays out in society:\n", pill: "In society", key: "social_impl" },
-      { marker: "🎯 Focus of the period:\n", pill: "Focus", key: "focus" },
-      { marker: "⚠️ Risks:\n", pill: "Risks", key: "risks" },
-      { marker: "✅ Recommendations:\n", pill: "Guidance", key: "rec" },
-      { marker: "💼 Professions and fields of expression:\n", pill: "Professions", key: "professions" },
-    ],
-    masterWord: "Master",
-    masterMark: "(master)",
-  },
-};
+const TAB_IDS = ["today", "passport", "pair", "brand", "pdf"];
+let L = UI.ru;
+let contentData = null;
+let reading = null;
+let activeTab = "today";
+let effectiveUid = "";
 
-const TABS = [
-  { id: "bodies", label: "Тела", spheres: ["physical", "astral", "mental", "higher"] },
-  { id: "tasks", label: "Задачи", spheres: ["life", "social", "combo"] },
-  { id: "rod", label: "Род", spheres: ["egregor", "program"] },
-  { id: "cycle", label: "Цикл", special: "cycle" },
-  { id: "matrix", label: "Матрица", special: "matrix" },
-];
+const params = new URLSearchParams(window.location.search);
+const dataParam = params.get("data");
+const uidParam = params.get("uid");
+const tgUserId = tg?.initDataUnsafe?.user?.id ? String(tg.initDataUnsafe.user.id) : "";
 
-let L = I18N.ru;
-let MARKERS = I18N.ru.markers;
-let SPHERE_LABELS = I18N.ru.spheres;
-let COVER_SUMMARY = I18N.ru.coverSummary;
+function escapeHtml(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function showScreen(name) {
+  Object.entries(SCREENS).forEach(([key, el]) => {
+    if (el) el.classList.toggle("hidden", key !== name);
+  });
+}
+
+function showError(text) {
+  if (errorText) errorText.textContent = text;
+  showScreen("error");
+}
 
 function applyLocale(locale) {
-  L = I18N[locale] || I18N.ru;
-  MARKERS = L.markers;
-  SPHERE_LABELS = L.spheres;
-  COVER_SUMMARY = L.coverSummary;
+  L = UI[locale] || UI.ru;
   document.documentElement.lang = L.lang;
   document.title = L.title;
   const loading = document.querySelector(".loading-text");
@@ -176,364 +181,476 @@ function applyLocale(locale) {
   if (headerTitle) headerTitle.textContent = L.title;
   if (openPassportBtn) openPassportBtn.textContent = L.open;
   if (backCoverBtn) backCoverBtn.setAttribute("aria-label", L.back);
-  TABS.forEach((tab) => {
-    tab.label = L.tabs[tab.id] || tab.label;
-  });
 }
 
-applyLocale(location.hostname.startsWith("ps-") ? "en" : "ru");
-
-let contentData = null;
-let activeTab = "bodies";
-let effectiveUid = "";
-
-const params = new URLSearchParams(window.location.search);
-const dataParam = params.get("data");
-const uidParam = params.get("uid");
-const tgUserId = tg?.initDataUnsafe?.user?.id ? String(tg.initDataUnsafe.user.id) : "";
-
-function showScreen(name) {
-  Object.entries(SCREENS).forEach(([key, el]) => {
-    if (!el) return;
-    el.classList.toggle("hidden", key !== name);
-  });
+function splitProfileName(fio) {
+  const parts = String(fio || "").trim().split(/\s+/).filter(Boolean);
+  if (parts.length < 2 || parts[0] === "—") return { last: "", first: "", middle: "" };
+  const middle = parts.slice(2).join(" ");
+  return { last: parts[0], first: parts[1], middle: middle === "-" ? "" : middle };
 }
 
-function showError(text) {
-  if (errorText) errorText.textContent = text || L.genericError;
-  showScreen("error");
+function splitProfileDate(value) {
+  const match = String(value || "").match(/^(\d{2})\.(\d{2})\.(\d{4})$/);
+  if (!match) return "";
+  return `${match[1]}.${match[2]}.${match[3]}`;
 }
 
-function escapeHtml(str) {
-  return String(str || "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
+function block(label, text) {
+  const value = String(text || "").trim();
+  if (!value) return "";
+  return `<p class="pair-k">${escapeHtml(label)}</p><p>${escapeHtml(value)}</p>`;
 }
 
-function cleanSectionText(raw) {
-  let text = String(raw || "").trim();
-  if (!text) return "";
-  text = text.replace(/^(Планета|Planet):\s*[^\n]+\n+/gim, "");
-  text = text.replace(/✨ Мастер-вибрация усиливает влияние\./g, "");
-  text = text.replace(/✨ Мастер-цикл — судьбоносный период\./g, "");
-  text = text.replace(/✨ A master vibration amplifies the influence\./g, "");
-  text = text.replace(/✨ A master cycle is a destiny-level period\./g, "");
-  text = text.replace(/\n{3,}/g, "\n\n");
-  return text.trim();
+function lockedCard(title, teaser) {
+  return `<article class="story-card is-locked">
+    <div class="lock-mark" aria-hidden="true">🔒</div>
+    <h3>${escapeHtml(title || "")}</h3>
+    <p class="teaser">${escapeHtml(teaser || "")}</p>
+    <button type="button" class="btn-primary open-full">${escapeHtml(L.openFull)}</button>
+  </article>`;
 }
 
-function extractMarker(text, marker) {
-  const idx = text.indexOf(marker);
-  if (idx === -1) return "";
-  const start = idx + marker.length;
-  const markers = MARKERS.map((m) => m.marker).sort((a, b) => b.length - a.length);
-  let end = text.length;
-  for (const m of markers) {
-    if (m === marker) continue;
-    const pos = text.indexOf(m, start);
-    if (pos !== -1 && pos < end) end = pos;
+function openCard(card) {
+  return `<article class="story-card">
+    <h3>${escapeHtml(card.title || "")}</h3>
+    ${block(L.how, card.manifestation)}
+    ${block(L.risks, card.risks)}
+    ${block(L.advice, card.recommendations)}
+    ${block(L.work, card.professions)}
+  </article>`;
+}
+
+function renderToday() {
+  const today = reading?.tabs?.today || {};
+  const cards = (today.cards || []).map((row) => `<article class="story-card">
+      <p class="pair-k">${escapeHtml(row.horizon || "")}</p>
+      <h3>${escapeHtml(row.period || "")}</h3>
+      <p>${escapeHtml(row.focus || "")}</p>
+    </article>`).join("");
+  return `<p class="today-date">${escapeHtml(today.date || "")}</p>
+    <h2 class="pair-title">${escapeHtml(today.headline || "")}</h2>${cards}`;
+}
+
+function renderSection(section) {
+  if (section.locked) return lockedCard(section.title, section.teaser);
+  const cards = (section.cards || []).map((card) => (card.locked ? lockedCard(card.title, card.teaser) : openCard(card))).join("");
+  const lines = (section.lines || []).map((line) => `<article class="story-card">
+      <h3>${escapeHtml(line.title || "")}</h3>
+      <p class="pair-k">${escapeHtml(line.level || "")}</p>
+      <p>${escapeHtml(line.description || "")}</p>
+    </article>`).join("");
+  const timeline = (section.timeline || []).map((row) => `<article class="story-card">
+      <p class="pair-k">${escapeHtml(row.horizon || "")}</p>
+      <h3>${escapeHtml(row.period || "")}</h3>
+      <p>${escapeHtml(row.focus || "")}</p>
+    </article>`).join("");
+  const epochs = (section.epochs || []).map((row) => `<article class="story-card">
+      <p class="pair-k">${escapeHtml(row.title || "")}</p>
+      <h3>${escapeHtml(row.period || "")}</h3>
+      <p>${escapeHtml(row.focus || "")}</p>
+    </article>`).join("");
+  return `<section class="passport-section"><h2 class="pair-title">${escapeHtml(section.title || "")}</h2>${cards}${lines}${timeline}${epochs}</section>`;
+}
+
+function renderPassport() {
+  const tab = reading?.tabs?.passport || {};
+  const sections = (tab.sections || []).map(renderSection).join("");
+  const synthesis = tab.synthesis || {};
+  const closing = synthesis.locked
+    ? lockedCard(synthesis.title, synthesis.teaser)
+    : openCard(synthesis);
+  return `${sections}${closing}`;
+}
+
+function renderPdf() {
+  const pdf = reading?.tabs?.pdf || {};
+  const pay = reading?.pay || {};
+  if (pdf.ready) {
+    return `<article class="story-card">
+      <h2 class="pair-title">${escapeHtml(pdf.cta_title || L.pdfDownload)}</h2>
+      <p>${escapeHtml(L.pdfReady)}</p>
+      <p>${escapeHtml(pdf.cta_subtitle || "")}</p>
+      <button type="button" class="btn-primary" id="passport-pdf">${escapeHtml(L.pdfDownload)}</button>
+      <p id="pdf-status" class="muted"></p>
+    </article>`;
   }
-  return text.slice(start, end).trim();
+  const card = pay.method === "card"
+    ? `<p class="pair-k">${escapeHtml(L.payCard)}</p><p class="pay-value">${escapeHtml(pay.card || "")}</p>
+       <p class="pair-k">${escapeHtml(L.payRecipient)}</p><p>${escapeHtml(pay.recipient || "")}</p>
+       <button type="button" class="btn-primary" id="copy-card">${escapeHtml(L.payCopy)}</button>`
+    : `<p>${escapeHtml(L.payStars)}</p>`;
+  return `<article class="story-card">
+    <h2 class="pair-title">${escapeHtml(pdf.cta_title || L.openFull)}</h2>
+    <p class="pay-price">${escapeHtml(pay.price || "")}</p>
+    <p>${escapeHtml(pdf.cta_subtitle || L.pdfLocked)}</p>
+    ${card}
+    <button type="button" class="btn-primary" id="return-bot">${escapeHtml(L.payReturn)}</button>
+    <p id="pdf-status" class="muted"></p>
+  </article>`;
 }
 
-function parseSectionPills(rawText) {
-  const text = cleanSectionText(rawText);
-  const pills = {};
-  for (const { marker, key } of MARKERS) {
-    const chunk = extractMarker(text, marker);
-    if (chunk) pills[key] = chunk;
-  }
-  if (!Object.keys(pills).length && text) {
-    pills.manifest = text;
-  }
-  return pills;
-}
-
-function firstSentence(text, fallback = "") {
-  const clean = String(text || "").replace(/\s+/g, " ").trim();
-  if (!clean) return fallback;
-  const dot = clean.indexOf(".");
-  return dot === -1 ? clean : clean.slice(0, dot + 1);
-}
-
-function sphereSubtitle(sectionKey, pills) {
-  if (pills.manifest) return firstSentence(pills.manifest);
-  return (L.hints && L.hints[sectionKey]) || "";
-}
-
-function formatPlanet(planetRaw) {
-  const raw = String(planetRaw || "—");
-  if (raw.includes(L.masterMark) || raw.includes("(мастер)") || raw.includes("(master)")) {
-    const base = raw.replace(" (мастер)", "").replace(" (master)", "").replace(` ${L.masterMark}`, "");
-    return `${L.masterWord} ${base}`;
-  }
-  return raw;
-}
-
-function getSection(key) {
-  if (key === "cycle") return contentData?.cycle;
-  return contentData?.[key];
-}
-
-function buildMatrixRows() {
-  if (Array.isArray(contentData?.matrix) && contentData.matrix.length) {
-    return contentData.matrix;
-  }
+function renderBrandTab() {
   const profile = contentData?.profile || {};
-  const keys = [
-    ["physical", SPHERE_LABELS.physical],
-    ["astral", SPHERE_LABELS.astral],
-    ["mental", SPHERE_LABELS.mental],
-    ["life", SPHERE_LABELS.life],
-    ["egregor", SPHERE_LABELS.egregor],
-    ["higher", SPHERE_LABELS.higher],
-    ["program", SPHERE_LABELS.program],
-    ["social", SPHERE_LABELS.social],
-    ["combo", SPHERE_LABELS.combo],
-    ["cycle", SPHERE_LABELS.cycle],
-  ];
-  return keys.map(([key, label]) => {
-    const section = getSection(key);
-    const raw = section?.text || "";
-    const vibMatch = raw.match(/вибраци[яи]\s*(\d+)/i);
-    const planetMatch = raw.match(/^(?:Планета|Planet):\s*([^\n]+)/im);
-    let vibration = vibMatch ? vibMatch[1] : "—";
-    let planet = planetMatch ? planetMatch[1].trim() : "—";
-    if (key === "cycle") {
-      vibration = profile.cycle_energy ?? "—";
-      planet = profile.cycle_planet ?? "—";
-    }
-    if (key === "higher") {
-      vibration = profile.higher_self ?? vibration;
-      planet = profile.higher_planet ?? planet;
-    }
-    return { key, label, vibration, planet };
-  });
+  const name = splitProfileName(profile.fio);
+  const date = splitProfileDate(profile.birth_date);
+  return `<form id="brand-form" class="pair-form">
+      <h2 class="pair-title">${escapeHtml(L.brandTitle)}</h2>
+      <label class="pair-field">${escapeHtml(L.brandName)}
+        <input id="brand-name" type="text" placeholder="Паспорт души" autocomplete="off" spellcheck="false">
+      </label>
+      <label class="pair-field">${escapeHtml(L.brandLaunch)}
+        <input id="brand-launch" type="text" placeholder="01.12.2026" autocomplete="off" spellcheck="false">
+      </label>
+      <fieldset>
+        <legend>${escapeHtml(L.brandFounder)}</legend>
+        <label class="pair-field">${escapeHtml(L.pairLast)}
+          <input id="brand-last" type="text" value="${escapeHtml(name.last)}" autocomplete="off" spellcheck="false">
+        </label>
+        <label class="pair-field">${escapeHtml(L.pairFirst)}
+          <input id="brand-first" type="text" value="${escapeHtml(name.first)}" autocomplete="off" spellcheck="false">
+        </label>
+        <label class="pair-field">${escapeHtml(L.pairMiddle)}
+          <input id="brand-middle" type="text" value="${escapeHtml(name.middle)}" autocomplete="off" spellcheck="false">
+        </label>
+        <label class="pair-field">${escapeHtml(L.pairDate)}
+          <input id="brand-date" type="text" value="${escapeHtml(date)}" placeholder="16.07.2000" autocomplete="off" spellcheck="false">
+        </label>
+      </fieldset>
+      <button type="submit" class="btn-primary">${escapeHtml(L.brandSubmit)}</button>
+      <p id="brand-status" class="muted"></p>
+      <div id="brand-cards"></div>
+    </form>`;
 }
 
-function renderSphereCard(sectionKey, openByDefault = false) {
-  const section = getSection(sectionKey);
-  if (!section) return "";
-  const pills = parseSectionPills(section.text || "");
-  const pillKeys = MARKERS.map((m) => m.key).filter((k) => pills[k]);
-  if (!pillKeys.length) return "";
-
-  const title = SPHERE_LABELS[sectionKey] || section.title || sectionKey;
-  const subtitle = sphereSubtitle(sectionKey, pills);
-  const firstPill = pillKeys[0];
-  const pillButtons = pillKeys
-    .map((key) => {
-      const meta = MARKERS.find((m) => m.key === key);
-      return `<button type="button" class="pill-tab${key === firstPill ? " active" : ""}" data-pill="${key}">${meta?.pill || key}</button>`;
-    })
-    .join("");
-
-  const pillPanels = pillKeys
-    .map((key) => {
-      const hidden = key !== firstPill ? ' style="display:none"' : "";
-      return `<div class="pill-content" data-pill-panel="${key}"${hidden}>${escapeHtml(pills[key])}</div>`;
-    })
-    .join("");
-
-  return `
-    <article class="sphere-card${openByDefault ? " open" : ""}" data-sphere="${sectionKey}">
-      <button type="button" class="sphere-head" aria-expanded="${openByDefault}">
-        <div>
-          <div class="sphere-title">${escapeHtml(title)}</div>
-          <p class="sphere-subtitle">${escapeHtml(subtitle)}</p>
-        </div>
-        <span class="sphere-chevron">▼</span>
-      </button>
-      <div class="sphere-body">
-        <div class="pill-tabs">${pillButtons}</div>
-        ${pillPanels}
-      </div>
-    </article>
-  `;
+function renderBrandCards(report) {
+  const root = document.getElementById("brand-cards");
+  if (!root) return;
+  const launch = report.launch
+    ? `<article class="pair-card"><h3>${escapeHtml(L.brandEnergy)}</h3><p>${escapeHtml(report.launch.date || "")}</p><p>${escapeHtml(report.launch.focus || "")}</p></article>`
+    : "";
+  const synergy = report.founder_synergy
+    ? `<article class="pair-card"><h3>${escapeHtml(L.brandSynergy)}</h3><p>${escapeHtml(report.founder_synergy.summary || "")}</p></article>`
+    : "";
+  root.innerHTML = `
+    <article class="pair-card"><h3>${escapeHtml(L.brandPositioning)}</h3><p>${escapeHtml(report.positioning || "")}</p></article>
+    <article class="pair-card"><h3>${escapeHtml(L.brandMoney)}</h3><p>${escapeHtml(report.monetization || "")}</p></article>
+    <article class="pair-card"><h3>${escapeHtml(L.brandRisks)}</h3><p>${escapeHtml(report.risks || "")}</p></article>
+    ${launch}
+    ${synergy}`;
 }
 
-function renderCycleTab() {
-  const profile = contentData?.profile || {};
-  const cycleNum = Number(profile.cycle_number) || 1;
-  const startAge = profile.cycle_start_age ?? (cycleNum - 1) * 7;
-  const endAge = profile.cycle_end_age ?? cycleNum * 7 - 1;
-  const section = contentData?.cycle;
-  const pills = parseSectionPills(section?.text || "");
-  const focus = pills.focus || pills.manifest || "";
-  const maxCycles = Math.max(cycleNum + 2, 12);
-
-  const timeline = Array.from({ length: maxCycles }, (_, i) => {
-    const n = i + 1;
-    const from = (n - 1) * 7;
-    const to = n * 7 - 1;
-    const current = n === cycleNum;
-    return `
-      <div class="timeline-item${current ? " current" : ""}">
-        <div class="timeline-dot"></div>
-        <div>
-          <div class="timeline-label">${L.cycleNth(n)}${current ? ` · ${L.cycleNow}` : ""}</div>
-          <div class="timeline-age">${from}–${to} ${L.years}</div>
-        </div>
-      </div>
-    `;
-  }).join("");
-
-  const cycleCard = section
-    ? renderSphereCard("cycle", false)
-    : `<p class="empty-tab">${L.cycleEmpty}</p>`;
-
-  return `
-    <div class="cycle-hero">
-      <h3>${L.cycleTitle}</h3>
-      <p class="cycle-meta">${L.ageLine(profile.age, startAge, endAge)}</p>
-      ${focus ? `<p class="cycle-meta">${escapeHtml(firstSentence(focus))}</p>` : ""}
-      <div class="timeline">${timeline}</div>
-    </div>
-    ${cycleCard}
-  `;
-}
-
-function renderMatrixTab() {
-  const rows = buildMatrixRows();
-  const cycleKey = "cycle";
-  const body = rows
-    .map((row) => {
-      const highlight = row.key === cycleKey ? " highlight" : "";
-      const label = SPHERE_LABELS[row.key] || row.label;
-      return `<tr class="${highlight.trim()}">
-        <td>${escapeHtml(label)}</td>
-        <td>${escapeHtml(String(row.vibration))}</td>
-        <td>${escapeHtml(formatPlanet(row.planet))}</td>
-      </tr>`;
-    })
-    .join("");
-
-  return `
-    <div class="matrix-wrap">
-      <p class="matrix-note">${L.matrixNote}</p>
-      <table class="matrix-table">
-        <thead>
-          <tr><th>${L.colSphere}</th><th>${L.colVibration}</th><th>${L.colPlanet}</th></tr>
-        </thead>
-        <tbody>${body}</tbody>
-      </table>
-    </div>
-  `;
-}
-
-function renderTabContent(tabId) {
-  const tab = TABS.find((t) => t.id === tabId) || TABS[0];
-  if (tab.special === "cycle") return renderCycleTab();
-  if (tab.special === "matrix") return renderMatrixTab();
-
-  const cards = (tab.spheres || [])
-    .map((key) => renderSphereCard(key, false))
-    .filter(Boolean)
-    .join("");
-  return cards || `<p class="empty-tab">${L.emptyTab}</p>`;
-}
-
-function bindTabPanelEvents() {
-  tabPanel.querySelectorAll(".sphere-head").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const card = btn.closest(".sphere-card");
-      if (!card) return;
-      const open = card.classList.toggle("open");
-      btn.setAttribute("aria-expanded", open ? "true" : "false");
-    });
-  });
-
-  tabPanel.querySelectorAll(".sphere-card").forEach((card) => {
-    card.querySelectorAll(".pill-tab").forEach((pillBtn) => {
-      pillBtn.addEventListener("click", (e) => {
-        e.stopPropagation();
-        const key = pillBtn.dataset.pill;
-        const cardEl = pillBtn.closest(".sphere-card");
-        if (!cardEl || !key) return;
-        cardEl.querySelectorAll(".pill-tab").forEach((b) => b.classList.toggle("active", b === pillBtn));
-        cardEl.querySelectorAll("[data-pill-panel]").forEach((panel) => {
-          panel.style.display = panel.dataset.pillPanel === key ? "block" : "none";
-        });
+function bindBrandForm() {
+  const form = document.getElementById("brand-form");
+  if (!form) return;
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const status = document.getElementById("brand-status");
+    if (status) status.textContent = L.brandWait;
+    const read = (id) => document.getElementById(id)?.value.trim() || "";
+    const founder = {
+      last: read("brand-last"),
+      first: read("brand-first"),
+      middle: read("brand-middle"),
+      date: read("brand-date"),
+    };
+    const body = { brand_name: read("brand-name"), launch_date: read("brand-launch") };
+    if (founder.last && founder.first && founder.date) body.founder = founder;
+    try {
+      const response = await fetch("/api/brand", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
       });
-    });
+      const data = await response.json();
+      if (!response.ok || !data.positioning) {
+        if (status) status.textContent = data.error || L.brandError;
+        return;
+      }
+      if (status) status.textContent = "";
+      renderBrandCards(data);
+    } catch (err) {
+      console.error(err);
+      if (status) status.textContent = L.brandError;
+    }
   });
 }
 
-function renderTabs() {
-  tabBar.innerHTML = TABS.map(
-    (t) => `<button type="button" class="tab-btn${t.id === activeTab ? " active" : ""}" data-tab="${t.id}" role="tab">${t.label}</button>`
-  ).join("");
+function renderPairTab() {
+  const profile = contentData?.profile || {};
+  const name = splitProfileName(profile.fio);
+  const date = splitProfileDate(profile.birth_date);
+  const field = (id, label, value, placeholder) => `
+    <label class="pair-field">${escapeHtml(label)}
+      <input id="${id}" type="text" value="${escapeHtml(value)}" placeholder="${escapeHtml(placeholder)}" autocomplete="off" spellcheck="false">
+    </label>`;
+  return `<form id="pair-form" class="pair-form">
+      <h2 class="pair-title">${escapeHtml(L.pairTitle)}</h2>
+      <div class="pair-people">
+        <fieldset>
+          <legend>${escapeHtml(L.pairYou)}</legend>
+          ${field("p1-last", L.pairLast, name.last, "")}
+          ${field("p1-first", L.pairFirst, name.first, "")}
+          ${field("p1-middle", L.pairMiddle, name.middle, "")}
+          ${field("p1-date", L.pairDate, date, "16.07.2000")}
+        </fieldset>
+        <fieldset>
+          <legend>${escapeHtml(L.pairThem)}</legend>
+          ${field("p2-last", L.pairLast, "", "")}
+          ${field("p2-first", L.pairFirst, "", "")}
+          ${field("p2-middle", L.pairMiddle, "", "")}
+          ${field("p2-date", L.pairDate, "", "03.11.1995")}
+        </fieldset>
+      </div>
+      <button type="submit" class="btn-primary">${escapeHtml(L.pairSubmit)}</button>
+      <p id="pair-status" class="muted"></p>
+      <div id="pair-cards"></div>
+    </form>`;
+}
 
-  tabBar.querySelectorAll(".tab-btn").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      activeTab = btn.dataset.tab || "bodies";
-      renderTabs();
+function renderPairCards(report) {
+  const root = document.getElementById("pair-cards");
+  if (!root) return;
+  const cards = (report.axes || []).map((axis) => `<article class="pair-card">
+      <h3>${escapeHtml(L.pairAxes[axis.id] || axis.title || "")}</h3>
+      ${block(L.how, axis.manifestation)}
+      ${block(L.risks, axis.risks)}
+      ${block(L.advice, axis.recommendations)}
+    </article>`).join("");
+  root.innerHTML = `${cards}
+    <button type="button" id="pair-pdf" class="btn-primary">${escapeHtml(L.pairPdf)}</button>
+    <button type="button" id="pair-share" class="btn-primary">${escapeHtml(L.pairShare)}</button>`;
+  document.getElementById("pair-pdf")?.addEventListener("click", downloadPairPdf);
+  document.getElementById("pair-share")?.addEventListener("click", () => sharePairReport(report));
+}
+
+function personFrom(prefix) {
+  const read = (id) => document.getElementById(id)?.value.trim() || "";
+  return {
+    last: read(`${prefix}-last`),
+    first: read(`${prefix}-first`),
+    middle: read(`${prefix}-middle`),
+    date: read(`${prefix}-date`),
+  };
+}
+
+async function downloadBlob(response, filename) {
+  const blob = await response.blob();
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+async function downloadPairPdf() {
+  const status = document.getElementById("pair-status");
+  try {
+    const response = await fetch("/api/compatibility/pdf", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        person_1: personFrom("p1"),
+        person_2: personFrom("p2"),
+        user_id: Number(effectiveUid) || 0,
+      }),
     });
-  });
+    if (!response.ok) {
+      if (status) status.textContent = L.pairPdfLocked;
+      return;
+    }
+    await downloadBlob(response, "Совместимость_пары.pdf");
+  } catch (err) {
+    console.error(err);
+    if (status) status.textContent = L.pairError;
+  }
+}
 
-  tabPanel.innerHTML = renderTabContent(activeTab);
-  bindTabPanelEvents();
+async function sharePairReport(report) {
+  const text = report.share_text || report.share_summary || "";
+  const link = report.bot_url || reading?.pay?.bot_url || "";
+  if (tg?.openTelegramLink && link) {
+    tg.openTelegramLink(`https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(report.share_summary || text)}`);
+    return;
+  }
+  try {
+    await navigator.clipboard.writeText(text);
+    const status = document.getElementById("pair-status");
+    if (status) status.textContent = L.pairCopied;
+  } catch (err) {
+    console.error(err);
+  }
+}
+
+function bindPairForm() {
+  const form = document.getElementById("pair-form");
+  if (!form) return;
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const status = document.getElementById("pair-status");
+    if (status) status.textContent = L.pairWait;
+    try {
+      const response = await fetch("/api/compatibility", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ person_1: personFrom("p1"), person_2: personFrom("p2") }),
+      });
+      const data = await response.json();
+      if (!response.ok || !Array.isArray(data.axes) || data.axes.length < 3) {
+        if (status) status.textContent = data.error || L.pairError;
+        return;
+      }
+      if (status) status.textContent = "";
+      renderPairCards(data);
+    } catch (err) {
+      console.error(err);
+      if (status) status.textContent = L.pairError;
+    }
+  });
+}
+
+async function downloadPassport() {
+  const status = document.getElementById("pdf-status");
+  const profile = contentData?.profile || {};
+  try {
+    const response = await fetch("/api/miniapp/pdf", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        fio: profile.fio,
+        date: profile.birth_date,
+        user_id: Number(effectiveUid) || 0,
+      }),
+    });
+    if (!response.ok) {
+      if (status) status.textContent = L.pdfFail;
+      return;
+    }
+    await downloadBlob(response, "Паспорт_души.pdf");
+  } catch (err) {
+    console.error(err);
+    if (status) status.textContent = L.pdfFail;
+  }
+}
+
+function bindPdfActions() {
+  document.getElementById("passport-pdf")?.addEventListener("click", downloadPassport);
+  document.getElementById("copy-card")?.addEventListener("click", async () => {
+    const status = document.getElementById("pdf-status");
+    try {
+      await navigator.clipboard.writeText(String(reading?.pay?.card || "").replace(/\s/g, ""));
+      if (status) status.textContent = L.payCopied;
+    } catch (err) {
+      console.error(err);
+    }
+  });
+  document.getElementById("return-bot")?.addEventListener("click", () => {
+    const link = reading?.pay?.bot_url;
+    if (link && tg?.openTelegramLink) tg.openTelegramLink(link);
+    else if (link) window.open(link, "_blank", "noopener");
+  });
+}
+
+function renderTab(id) {
+  if (id === "today") return renderToday();
+  if (id === "passport") return renderPassport();
+  if (id === "pair") return renderPairTab();
+  if (id === "brand") return renderBrandTab();
+  return renderPdf();
+}
+
+function showTab(id) {
+  activeTab = TAB_IDS.includes(id) ? id : "today";
+  tabBar.innerHTML = TAB_IDS.map((tabId) => `<button type="button" class="tab-btn${tabId === activeTab ? " active" : ""}" data-tab="${tabId}" role="tab">${escapeHtml(L.tabs[tabId])}</button>`).join("");
+  tabBar.querySelectorAll(".tab-btn").forEach((btn) => {
+    btn.addEventListener("click", () => showTab(btn.dataset.tab));
+  });
+  tabPanel.innerHTML = renderTab(activeTab);
+  if (activeTab === "pair") bindPairForm();
+  if (activeTab === "brand") bindBrandForm();
+  if (activeTab === "pdf") bindPdfActions();
+  tabPanel.scrollTop = 0;
 }
 
 function renderCover() {
   const profile = contentData?.profile || {};
-  const fio = profile.fio && profile.fio !== "—" ? profile.fio : tg?.initDataUnsafe?.user?.first_name || L.fallbackName;
-  coverName.textContent = fio;
-  coverDate.textContent = profile.birth_date && profile.birth_date !== "—" ? profile.birth_date : "";
-  coverSummary.textContent = COVER_SUMMARY;
+  const meta = reading?.meta || {};
+  coverName.textContent = meta.full_fio || (profile.fio && profile.fio !== "—" ? profile.fio : L.fallbackName);
+  coverDate.textContent = meta.dob || splitProfileDate(profile.birth_date);
+  coverSummary.textContent = L.coverLine;
 }
 
-function renderApp() {
-  renderTabs();
-  showScreen("app");
-}
-
-async function loadPayloadByUid() {
+async function loadIdentity() {
   effectiveUid = uidParam || tgUserId;
+  if (dataParam) {
+    contentData = JSON.parse(decodeURIComponent(dataParam));
+    return true;
+  }
   if (!effectiveUid) {
     showError(L.openFromChat);
     return false;
   }
-  try {
-    const response = await fetch(`data/${effectiveUid}`, { method: "GET" });
-    if (!response.ok) {
-      showError(L.noData);
-      return false;
-    }
-    contentData = await response.json();
-    return true;
-  } catch (err) {
-    console.error(err);
-    showError(L.loadError);
+  const response = await fetch(`data/${effectiveUid}`, { method: "GET" });
+  if (!response.ok) {
+    showError(L.noData);
     return false;
   }
+  contentData = await response.json();
+  return true;
+}
+
+async function loadReading() {
+  const profile = contentData?.profile || {};
+  const response = await fetch("/api/miniapp/passport", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      fio: profile.fio,
+      date: profile.birth_date,
+      user_id: Number(effectiveUid) || 0,
+      is_paid: false,
+    }),
+  });
+  const data = await response.json();
+  if (!response.ok || !data.tabs) {
+    showError(data.error || L.genericError);
+    return false;
+  }
+  reading = data;
+  return true;
 }
 
 async function init() {
-  if (dataParam) {
-    try {
-      contentData = JSON.parse(decodeURIComponent(dataParam));
-    } catch {
-      showError(L.badLink);
-      return;
-    }
-  } else {
-    const ok = await loadPayloadByUid();
-    if (!ok) return;
+  applyLocale(location.hostname.startsWith("ps-") ? "en" : "ru");
+  try {
+    const ready = await loadIdentity();
+    if (!ready) return;
+  } catch (err) {
+    console.error(err);
+    showError(L.loadError);
+    return;
   }
-
   applyLocale(contentData?.locale || (location.hostname.startsWith("ps-") ? "en" : "ru"));
+  try {
+    const ready = await loadReading();
+    if (!ready) return;
+  } catch (err) {
+    console.error(err);
+    showError(L.genericError);
+    return;
+  }
   renderCover();
   showScreen("cover");
-
-  openPassportBtn?.addEventListener("click", renderApp);
+  openPassportBtn?.addEventListener("click", () => {
+    showScreen("app");
+    showTab("today");
+  });
   backCoverBtn?.addEventListener("click", () => showScreen("cover"));
+  tabPanel.addEventListener("click", (event) => {
+    if (event.target.closest(".open-full")) showTab("pdf");
+  });
 }
 
-if (document.readyState === "loading") {
-  document.addEventListener("DOMContentLoaded", init);
-} else {
-  init();
-}
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
+else init();
