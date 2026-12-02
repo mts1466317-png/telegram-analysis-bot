@@ -115,30 +115,32 @@ ROD = {
     "родовыми": "семейными",
 }
 
-CHIPS = {
-    "Очень сильная": "color:#5B4B9E;background:#EFECF8;border:0.6pt solid #C7BEE6",
-    "Мощная": "color:#5B4B9E;background:#EFECF8;border:0.6pt solid #C7BEE6",
-    "Уверенная": "color:#A5741F;background:#F8F0DA;border:0.6pt solid #E2CB94",
-    "Устойчивая": "color:#A5741F;background:#F8F0DA;border:0.6pt solid #E2CB94",
-    "Крепкая база": "color:#2E7482;background:#E8F3F5;border:0.6pt solid #B9D8DD",
-    "Фундаментальная": "color:#2E7482;background:#E8F3F5;border:0.6pt solid #B9D8DD",
-    "Свободный выбор": "color:#96485E;background:#F7EDEF;border:0.6pt solid #E0C3CB",
-    "Гибкая": "color:#4F7A3E;background:#EFF5EA;border:0.6pt solid #C8DCBB",
-    "Творческая": "color:#4F7A3E;background:#EFF5EA;border:0.6pt solid #C8DCBB",
-    "Гармоничная": "color:#7D5BA6;background:#F2EDF8;border:0.6pt solid #D4C6E6",
-    "Глубокая опора": "color:#7D5BA6;background:#F2EDF8;border:0.6pt solid #D4C6E6",
-    "Сбалансированная": "color:#345E8C;background:#EBF1F8;border:0.6pt solid #BCCFE4",
-    "Консервативная": "color:#345E8C;background:#EBF1F8;border:0.6pt solid #BCCFE4",
-    "Чуткая": "color:#96485E;background:#F7EDEF;border:0.6pt solid #E0C3CB",
-}
 EPOCH_STYLE = "color:#345E8C;background:#EBF1F8;border:0.6pt solid #BCCFE4"
+RESOURCE_LEVEL = {
+    "очень сильная": "очень сильная",
+    "мощная": "очень сильная",
+    "фундаментальная": "очень сильная",
+    "уверенная": "сильная",
+    "устойчивая": "сильная",
+    "глубокая опора": "сильная",
+    "крепкая база": "средняя",
+    "гармоничная": "средняя",
+    "сбалансированная": "средняя",
+    "консервативная": "средняя",
+    "гибкая": "развивается",
+    "творческая": "развивается",
+    "чуткая": "развивается",
+    "свободный выбор": "зона роста",
+}
+_SPHERE_NOM = {1: "одна", 2: "две", 3: "три", 4: "четыре", 5: "пять", 6: "шесть", 7: "семь", 8: "восемь", 9: "девять"}
+_SPHERE_PREP = {
+    1: "одной сфере", 2: "двум сферам", 3: "трём сферам", 4: "четырём сферам",
+    5: "пяти сферам", 6: "шести сферам", 7: "семи сферам", 8: "восьми сферам", 9: "девяти сферам",
+}
 
 SECTIONS = (
     ("s1", "01", "Ядро личности", "характер, решения и жизненная задача", "характер, решения и жизненная задача", []),
-    ("s2", "02", "Карта ресурсов", "сильные стороны и их уровень", "сильные стороны и их уровень по пяти сферам", [
-        "Пять ключевых сфер твоей природы и уровень, на котором развита каждая из них.",
-        "Читай карту как перечень опор: сферы с высоким уровнем работают как фундамент в любых задачах — в деле, деньгах и отношениях. Уровень — не приговор, а стартовая мощность: её можно наращивать осознанно.",
-    ]),
+    ("s2", "02", "Карта ресурсов", "сильные стороны и их уровень", "", []),
     ("s3", "03", "Как ты проявляешься в мире", "таланты, желания и образ", "таланты, желания, первое впечатление и опора на семью", []),
     ("s4", "04", "Тело, чувства и ум", "как устроены твои ресурсы на трёх уровнях", "физический ресурс, эмоции, мышление, зрелость и семейный сценарий", []),
     ("s5", "05", "Зоны роста", "что делает тебя сильнее", "уроки перемен, навыки и главный вызов", []),
@@ -250,6 +252,20 @@ def _card_block(card: dict, with_professions: bool = False) -> dict:
     return {"kind": "sub", "title": _plain(card.get("title", "")), "items": items}
 
 
+def _resource_chip(level: str) -> str:
+    return RESOURCE_LEVEL.get(level.strip().lower(), "средняя")
+
+
+def _sphere_lead(count: int) -> str:
+    if count == 1:
+        opening = "Одна сфера, на которой держится твой способ действовать в мире."
+    elif count < 5:
+        opening = f"{_SPHERE_NOM[count].capitalize()} сферы, на которых держится твой способ действовать в мире."
+    else:
+        opening = f"{_SPHERE_NOM[count].capitalize()} сфер, на которых держится твой способ действовать в мире."
+    return opening + " Уровень — стартовая мощность, а не приговор."
+
+
 def _section(index: int, blocks: list) -> dict:
     sid, num, title, sub, toc, leads = SECTIONS[index]
     return {
@@ -274,19 +290,29 @@ def passport_document(passport: dict) -> dict:
     ]))
 
     rows = []
+    seen = set()
     for line in (layers.get("layer_2") or {}).get("lines") or []:
-        level = _plain(line.get("level", ""))
+        title = _plain(line.get("title", ""))
+        if not title or title in seen:
+            continue
+        seen.add(title)
+        chip = _resource_chip(line.get("level", ""))
         rows.append([
-            {"text": _plain(line.get("title", "")), "bold": True},
-            {"text": level, "chip_style": CHIPS.get(level, EPOCH_STYLE)},
+            {"text": title, "bold": True},
+            {"text": chip[:1].upper() + chip[1:], "chip": chip},
             {"text": _plain(line.get("description", ""))},
         ])
-    sections.append(_section(1, [{
+    resource = _section(1, [{
         "kind": "table",
         "headers": ["Сфера", "Уровень", "Как это выглядит в жизни"],
         "rows": rows,
-        "col_widths": ["42mm", "38mm", "90mm"],
-    }]))
+        "col_widths": ["38mm", "33mm"],
+    }])
+    count = len(rows)
+    if count in _SPHERE_PREP:
+        resource["toc_desc"] = f"сильные стороны и их уровень по {_SPHERE_PREP[count]}"
+        resource["leads"] = [_sphere_lead(count)]
+    sections.append(resource)
 
     sections.append(_section(2, [
         _card_block(card) for card in (layers.get("layer_3") or {}).get("cards") or []
@@ -344,6 +370,7 @@ def passport_document(passport: dict) -> dict:
     report_date = str(meta.get("today") or "")
     return {
         "forbidden": [],
+        "levels_policy": "strict",
         "cover": {
             "kicker": "Персональный разбор",
             "title": "Паспорт души",
@@ -377,6 +404,13 @@ def render_html(passport: dict) -> str:
         trim_blocks=True,
         lstrip_blocks=True,
     )
+    spec_build = importlib.util.spec_from_file_location("passport_design_build", DESIGN / "build.py")
+    builder = importlib.util.module_from_spec(spec_build)
+    spec_build.loader.exec_module(builder)
+    ok, warnings = builder.check_spheres(data)
+    if not ok:
+        raise ValueError("Карта ресурсов не совпадает с контрактом: " + "; ".join(warnings))
+    builder.expand_chips(data)
     html = env.get_template("template.html").render(**data)
     spec = importlib.util.spec_from_file_location("passport_validate", DESIGN / "validate.py")
     module = importlib.util.module_from_spec(spec)
