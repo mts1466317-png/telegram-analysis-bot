@@ -2,7 +2,24 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<title>Паспорт души — персональный разбор</title>
+{% set ui = ui|default({
+  "doc_title": "Паспорт души — персональный разбор",
+  "labels": {"how": "Как проявляется", "risk": "Риски", "rec": "Рекомендации"},
+  "note": "Важно",
+  "owner": "Владелец",
+  "birth": "Дата рождения",
+  "issued": "Дата составления",
+  "age": "Возраст",
+  "kicker": "Паспорт души",
+  "contents": "Содержание",
+  "legend_title": "Как устроен документ",
+  "legend_how": "суть качества: что встроено в твою природу.",
+  "legend_risk": "на что смотреть внимательно и что может мешать.",
+  "legend_rec": "что помогает и какие шаги работают.",
+  "page": "Стр. ",
+  "page_of": " из "
+}, true) %}
+<title>{{ ui.doc_title }}</title>
 <style>
 /* ---------- ШРИФТЫ ---------- */
 @font-face { font-family:'Manrope'; font-weight:400; src:url(fonts/manrope-400.ttf) format('truetype'); }
@@ -34,7 +51,7 @@
     vertical-align:top; padding-top:3.5mm; letter-spacing:0.04em;
   }
   @bottom-right {
-    content: "Стр. " counter(page) " из " counter(pages);
+    content: "{{ ui.page }}" counter(page) "{{ ui.page_of }}" counter(pages);
     font-family:'Manrope','DejaVu Sans',sans-serif; font-size:7.5pt; color:#A49DBB;
     vertical-align:top; padding-top:3.5mm;
   }
@@ -266,7 +283,7 @@ td.vec { font-weight:700; color:#241E3D; }
 {% set PALETTE = [('#5B4B9E','#EFECF8'), ('#B07E28','#F8F1DF'), ('#2E8090','#EAF4F6'),
                   ('#7D5BA6','#F2EDF8'), ('#96485E','#F7EDEF'), ('#4F7A3E','#EFF5EA'),
                   ('#345E8C','#EBF1F8')] %}
-{% set LABELS = {'how': 'Как проявляется', 'risk': 'Риски', 'rec': 'Рекомендации'} %}
+{% set LABELS = ui.labels %}
 
 {% macro callout(kind, text) -%}
 <div class="callout co-{{ kind }}">
@@ -311,7 +328,7 @@ td.vec { font-weight:700; color:#241E3D; }
   </div>
   {%- endfor %}
   {%- if p.note %}
-  <div class="prof-note"><b>Важно:</b> {{ p.note }}</div>
+  <div class="prof-note"><b>{{ ui.note }}:</b> {{ p.note }}</div>
   {%- endif %}
 </div>
 {%- endmacro %}
@@ -371,21 +388,21 @@ td.vec { font-weight:700; color:#241E3D; }
     <div class="owner-card">
       <div class="oc-row">
         <div class="oc-cell">
-          <div class="oc-label">Владелец</div>
+          <div class="oc-label">{{ ui.owner }}</div>
           <div class="oc-value">{{ owner.name }}</div>
         </div>
         <div class="oc-cell">
-          <div class="oc-label">Дата рождения</div>
+          <div class="oc-label">{{ ui.birth }}</div>
           <div class="oc-value">{{ owner.birth_date }}</div>
         </div>
       </div>
       <div class="oc-row">
         <div class="oc-cell">
-          <div class="oc-label">Дата составления</div>
+          <div class="oc-label">{{ ui.issued }}</div>
           <div class="oc-value">{{ owner.report_date }}</div>
         </div>
         <div class="oc-cell">
-          <div class="oc-label">Возраст</div>
+          <div class="oc-label">{{ ui.age }}</div>
           <div class="oc-value">{{ owner.age }}</div>
         </div>
       </div>
@@ -399,8 +416,8 @@ td.vec { font-weight:700; color:#241E3D; }
 
 <!-- ================= СОДЕРЖАНИЕ ================= -->
 <nav class="toc">
-  <div class="toc-kicker">Паспорт души</div>
-  <h1>Содержание</h1>
+  <div class="toc-kicker">{{ ui.kicker }}</div>
+  <h1>{{ ui.contents }}</h1>
   <div class="toc-rule"></div>
   {% for s in sections %}
   <a class="toc-line" href="#{{ s.id }}" style="--c: {{ PALETTE[loop.index0 % 7][0] }}">
@@ -409,10 +426,10 @@ td.vec { font-weight:700; color:#241E3D; }
   </a>
 {% endfor %}
   <div class="legend">
-    <div class="legend-title">Как устроен документ</div>
-    <div class="legend-row"><span class="lg-chip lg-how"></span><b>Как проявляется</b> — суть качества: что встроено в твою природу.</div>
-    <div class="legend-row"><span class="lg-chip lg-risk"></span><b>Риски</b> — на что смотреть внимательно и что может мешать.</div>
-    <div class="legend-row"><span class="lg-chip lg-rec"></span><b>Рекомендации</b> — что помогает и какие шаги работают.</div>
+    <div class="legend-title">{{ ui.legend_title }}</div>
+    <div class="legend-row"><span class="lg-chip lg-how"></span><b>{{ ui.labels.how }}</b> — {{ ui.legend_how }}</div>
+    <div class="legend-row"><span class="lg-chip lg-risk"></span><b>{{ ui.labels.risk }}</b> — {{ ui.legend_risk }}</div>
+    <div class="legend-row"><span class="lg-chip lg-rec"></span><b>{{ ui.labels.rec }}</b> — {{ ui.legend_rec }}</div>
   </div>
 </nav>
 

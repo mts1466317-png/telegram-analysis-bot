@@ -161,6 +161,15 @@ def site_pass_status(code: str):
     return {"paid": bool(item.get("paid")), "profile": _profile_from_item(item)}
 
 
+def redeem_site_promo(code: str) -> bool:
+    status = site_pass_status(code)
+    if not status:
+        return False
+    mark_site_pass_paid(code, None)
+    _mark_handoff_paid(code, None)
+    return True
+
+
 def _mark_handoff_paid(code: str, telegram_user_id: int | None = None) -> None:
     item = _SITE_HANDOFFS.get(code)
     if not item:

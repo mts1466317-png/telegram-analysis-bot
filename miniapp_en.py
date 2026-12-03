@@ -366,6 +366,40 @@ def _period(value: str) -> str:
     return text
 
 
+def english_narrative(passport: dict) -> dict:
+    """Translate the calculated passport before it is printed. The Russian original stays untouched."""
+    import copy
+
+    data = copy.deepcopy(passport)
+    for layer in data.get("layers") or []:
+        for card in layer.get("cards") or []:
+            if card.get("title"):
+                card["title"] = CARD_TITLE_EN.get(card["title"], card["title"])
+            for field in ("manifestation", "risks", "recommendations", "professions"):
+                if card.get(field):
+                    card[field] = english_passage(card[field])
+        for line in layer.get("lines") or []:
+            if line.get("title"):
+                line["title"] = LINE_TITLE_EN.get(line["title"], line["title"])
+            if line.get("description"):
+                line["description"] = TEXT_EN.get(line["description"], english_passage(line["description"]))
+        for row in layer.get("timeline") or []:
+            row["horizon"] = HORIZON_EN.get(row.get("horizon") or "", row.get("horizon") or "")
+            row["focus"] = TEXT_EN.get(row.get("focus") or "", row.get("focus") or "")
+            row["period"] = _period(row.get("period") or "")
+        for row in layer.get("epochs") or []:
+            row["title"] = EPOCH_EN.get(row.get("title") or "", row.get("title") or "")
+            row["focus"] = TEXT_EN.get(row.get("focus") or "", row.get("focus") or "")
+            row["period"] = _period(row.get("period") or "")
+    synthesis = data.get("synthesis") or {}
+    if synthesis:
+        synthesis["title"] = "Summary"
+        for field in ("manifestation", "risks", "recommendations"):
+            if synthesis.get(field):
+                synthesis[field] = english_passage(synthesis[field])
+    return data
+
+
 def apply_english(payload: dict) -> dict:
     """Turn the shared reading into the English app's plain language."""
     passport = (payload.get("tabs") or {}).get("passport") or {}

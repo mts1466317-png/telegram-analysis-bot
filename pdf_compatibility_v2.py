@@ -67,12 +67,12 @@ def _styles():
     }
 
 
-def _axis_card(axis: dict, st: dict):
+def _axis_card(axis: dict, st: dict, english: bool = False):
     rows = [
         [Paragraph(f"<b>{axis['title']}</b>", st["h2"])],
-        [Paragraph(f"<b>Как проявляется в паре:</b> {axis['manifestation']}", st["body"])],
-        [Paragraph(f"<b>Точки напряжения:</b> {axis['risks']}", st["body"])],
-        [Paragraph(f"<b>Рекомендации для гармонии:</b> {axis['recommendations']}", st["body"])],
+        [Paragraph(f"<b>{'How it shows up:' if english else 'Как проявляется в паре:'}</b> {axis['manifestation']}", st["body"])],
+        [Paragraph(f"<b>{'Tension:' if english else 'Точки напряжения:'}</b> {axis['risks']}", st["body"])],
+        [Paragraph(f"<b>{'What helps:' if english else 'Рекомендации для гармонии:'}</b> {axis['recommendations']}", st["body"])],
     ]
     t = Table(rows, colWidths=[170 * mm])
     t.setStyle(TableStyle([
@@ -88,11 +88,16 @@ def _axis_card(axis: dict, st: dict):
 
 
 def _draw_footer(canvas, doc):
+    from app_locale import is_en
     canvas.saveState()
     canvas.setFont("Body", 7.8)
     canvas.setFillColor(TEXT_MUTED)
-    canvas.drawString(20 * mm, 10 * mm, "Паспорт души • Совместимость пары")
-    canvas.drawRightString(A4[0] - 20 * mm, 10 * mm, f"Стр. {doc.page}")
+    if is_en():
+        canvas.drawString(20 * mm, 10 * mm, "Soul Passport · Pair compatibility")
+        canvas.drawRightString(A4[0] - 20 * mm, 10 * mm, f"Page {doc.page}")
+    else:
+        canvas.drawString(20 * mm, 10 * mm, "Паспорт души • Совместимость пары")
+        canvas.drawRightString(A4[0] - 20 * mm, 10 * mm, f"Стр. {doc.page}")
     canvas.restoreState()
 
 
@@ -103,15 +108,27 @@ def build_compatibility_pdf_bytes(report: dict, fonts_dir: str = "fonts") -> byt
     p1 = report["pair"]["person_1"]
     p2 = report["pair"]["person_2"]
 
+    from app_locale import is_en
+    english = is_en()
+    titles = {
+        "path": "Path",
+        "emotional": "Emotional resonance",
+        "daily": "Home and support",
+    }
     story = [
-        Paragraph("СОВМЕСТИМОСТЬ ПАРЫ", st["title"]),
-        Paragraph("Персональный разбор союза по трём ключевым осям • Паспорт души", st["subtitle"]),
+        Paragraph("PAIR COMPATIBILITY" if english else "СОВМЕСТИМОСТЬ ПАРЫ", st["title"]),
+        Paragraph(
+            "A personal reading of the union across three lines · Soul Passport"
+            if english else
+            "Персональный разбор союза по трём ключевым осям • Паспорт души",
+            st["subtitle"],
+        ),
         HRFlowable(width="100%", thickness=1, color=ACCENT_GOLD, spaceAfter=10),
     ]
 
     pair_tbl = Table([
-        [Paragraph("<b>Партнёр 1:</b>", st["td_bold"]), Paragraph(f"{p1['full_fio']} ({p1['dob']})", st["td"])],
-        [Paragraph("<b>Партнёр 2:</b>", st["td_bold"]), Paragraph(f"{p2['full_fio']} ({p2['dob']})", st["td"])],
+        [Paragraph(f"<b>{'Person 1:' if english else 'Партнёр 1:'}</b>", st["td_bold"]), Paragraph(f"{p1['full_fio']} ({p1['dob']})", st["td"])],
+        [Paragraph(f"<b>{'Person 2:' if english else 'Партнёр 2:'}</b>", st["td_bold"]), Paragraph(f"{p2['full_fio']} ({p2['dob']})", st["td"])],
     ], colWidths=[30 * mm, 140 * mm])
     pair_tbl.setStyle(TableStyle([
         ("BACKGROUND", (0, 0), (-1, -1), CARD_BG),
@@ -124,6 +141,8 @@ def build_compatibility_pdf_bytes(report: dict, fonts_dir: str = "fonts") -> byt
     story.append(Spacer(1, 10))
 
     story.append(Paragraph(
+        "This reading shows how the two of you move together, how you feel each other, and how daily life and support take shape."
+        if english else
         "Этот разбор раскрывает живую динамику вашего союза: куда вы идёте вместе, как чувствуете "
         "друг друга на уровне эмоций и как складывается ваша повседневная жизнь, быт и материальная опора.",
         st["body"],
@@ -131,14 +150,16 @@ def build_compatibility_pdf_bytes(report: dict, fonts_dir: str = "fonts") -> byt
     story.append(Spacer(1, 6))
 
     for axis in report.get("axes", []):
-        story.append(_axis_card(axis, st))
+        if english and axis.get("id") in titles:
+            axis = {**axis, "title": titles[axis["id"]]}
+        story.append(_axis_card(axis, st, english))
 
     buf = io.BytesIO()
     doc = SimpleDocTemplate(
         buf,
         pagesize=A4,
         leftMargin=20 * mm, rightMargin=20 * mm, topMargin=16 * mm, bottomMargin=18 * mm,
-        title=f"Совместимость — {p1['full_fio']} и {p2['full_fio']}",
+        title=(f"Pair compatibility — {p1['full_fio']} and {p2['full_fio']}" if english else f"Совместимость — {p1['full_fio']} и {p2['full_fio']}"),
     )
     doc.build(story, onFirstPage=_draw_footer, onLaterPages=_draw_footer)
     return buf.getvalue()

@@ -857,3 +857,8 @@ footer{border-top:1px solid var(--line-soft);position:relative;z-index:3;backgro
 @media (prefers-reduced-motion: reduce){
   .book-open{display:none !important}
 }
+.promo-form{display:grid;gap:8px;margin-top:16px}
+.promo-form[hidden]{display:none}
+.promo-form label{font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:var(--slate)}
+.promo-form input{width:100%;background:transparent;border:1px solid var(--line);color:inherit;padding:12px 14px;font:inherit}
+.promo-form p{min-height:1.2em;margin:0;color:var(--slate)}

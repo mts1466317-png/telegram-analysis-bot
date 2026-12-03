@@ -769,7 +769,7 @@ async function downloadPairPdf() {
     p2_date: second.date,
   });
   try {
-    await saveServerPdf(url, "Совместимость_пары.pdf", status, L.pairPdfLocked);
+    await saveServerPdf(url, L.lang === "en" ? "Pair_compatibility.pdf" : "Совместимость_пары.pdf", status, L.pairPdfLocked);
   } catch (err) {
     console.error(err);
     if (status) status.textContent = L.pairError;
@@ -828,7 +828,7 @@ async function downloadPassport() {
     user_id: Number(effectiveUid) || 0,
   });
   try {
-    await saveServerPdf(url, "Паспорт_души.pdf", status, L.pdfFail);
+    await saveServerPdf(url, L.lang === "en" ? "Soul_Passport.pdf" : "Паспорт_души.pdf", status, L.pdfFail);
   } catch (err) {
     console.error(err);
     if (status) status.textContent = L.pdfFail;

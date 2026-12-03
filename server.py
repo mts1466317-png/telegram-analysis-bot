@@ -82,6 +82,7 @@ from bot import (
     build_user_narrative,
     visible_narrative,
     create_site_handoff,
+    redeem_site_promo,
     site_pass_status,
 )
 
@@ -392,7 +393,8 @@ def api_compatibility_pdf():
     except (TypeError, ValueError, KeyError, OSError):
         message = "Check both names and dates" if is_en() else "Проверьте оба имени и обе даты"
         return jsonify({"error": message}), 400
-    return _pdf_response(pdf_bytes, "Совместимость_пары.pdf", "pair.pdf")
+    pair_name = "Pair_compatibility.pdf" if is_en() else "Совместимость_пары.pdf"
+    return _pdf_response(pdf_bytes, pair_name, "Pair_compatibility.pdf" if is_en() else "pair.pdf")
 
 
 def _miniapp_paid(payload: dict) -> bool:
@@ -465,7 +467,8 @@ def api_miniapp_pdf():
     except (TypeError, ValueError, KeyError, OSError):
         message = "Check the name and the date" if is_en() else "Проверьте имя и дату"
         return jsonify({"error": message}), 400
-    return _pdf_response(pdf_bytes, "Паспорт_души.pdf")
+    filename = "Soul_Passport.pdf" if is_en() else "Паспорт_души.pdf"
+    return _pdf_response(pdf_bytes, filename, "Soul_Passport.pdf" if is_en() else "passport.pdf")
 
 
 @app.route("/webapp", methods=["GET"])
@@ -743,7 +746,22 @@ def office_pdf(code: str):
     except (TypeError, ValueError, KeyError, OSError):
         message = "Check the name and the date" if is_en() else "Проверьте имя и дату"
         return _no_store(jsonify({"error": message})), 400
-    return _pdf_response(pdf_bytes, "Паспорт_души.pdf")
+    filename = "Soul_Passport.pdf" if is_en() else "Паспорт_души.pdf"
+    return _pdf_response(pdf_bytes, filename, "Soul_Passport.pdf" if is_en() else "passport.pdf")
+
+
+@app.route("/mysoulpassport/promo", methods=["POST"])
+def office_promo():
+    if not is_en():
+        return jsonify({"error": "unavailable"}), 404
+    payload = request.get_json(silent=True) or {}
+    promo = str(payload.get("promo") or "").strip().lower()
+    code = str(payload.get("code") or "").strip()
+    if promo != "egor":
+        return _no_store(jsonify({"error": "That code does not open the passport."})), 400
+    if not redeem_site_promo(code):
+        return _no_store(jsonify({"error": "File a petition first."})), 400
+    return _no_store(jsonify({"paid": True}))
 
 
 @app.route("/mysoulpassport/full/<code>", methods=["GET"])

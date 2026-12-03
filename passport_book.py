@@ -147,6 +147,22 @@ SECTIONS = (
     ("s6", "06", "Реализация", "дело, деньги и отношения", "дело, деньги и отношения: роль в обществе и профессии", []),
     ("s7", "07", "Ритмы и периоды", "когда что работает лучше всего", "циклы жизни · четыре периода · итог", []),
 )
+SECTIONS_EN = (
+    ("s1", "01", "Character", "how you decide, and the task of your life", "character, decisions, and the life task", []),
+    ("s2", "02", "Strengths", "where you are strong, and the level of each", "", []),
+    ("s3", "03", "Talents and wishes", "how you show up to other people", "talents, wishes, first impression, and family support", []),
+    ("s4", "04", "Body, feelings, and thoughts", "how your resources are built", "body, feelings, thinking, steadiness, and the family pattern", []),
+    ("s5", "05", "Where it is harder", "and where you can grow", "the lesson, the skills, and the main challenge", []),
+    ("s6", "06", "Work, money, and relationships", "how you put your life into practice", "your role, money, and a close relationship", []),
+    ("s7", "07", "Life periods", "when each kind of effort works best", "today's rhythms, four periods, and the summary", []),
+)
+_LEVEL_EN = {
+    "очень сильная": "Very strong",
+    "сильная": "Strong",
+    "средняя": "Moderate",
+    "развивается": "Developing",
+    "зона роста": "Room to grow",
+}
 
 
 def _plain(text: str) -> str:
@@ -175,8 +191,10 @@ def _plain(text: str) -> str:
     return value.strip()
 
 
-def _years(age) -> str:
+def _years(age, english: bool = False) -> str:
     number = int(age)
+    if english:
+        return "1 year" if number == 1 else f"{number} years"
     tail = number % 100
     if 11 <= tail <= 14:
         word = "лет"
@@ -205,7 +223,7 @@ def _callouts(card: dict) -> list:
     return items
 
 
-def _professions(text: str) -> dict | None:
+def _professions(text: str, english: bool = False) -> dict | None:
     raw = _plain(text)
     if not raw:
         return None
@@ -225,20 +243,20 @@ def _professions(text: str) -> dict | None:
             cat, listed = line.split(" — ", 1)
             rows.append({"cat": cat.strip(), "list": listed.strip()})
     if not rows:
-        rows = [{"cat": "Сферы", "list": " ".join(raw.split())}]
+        rows = [{"cat": "Fields" if english else "Сферы", "list": " ".join(raw.split())}]
     return {
         "kind": "prof",
-        "title": "Подходящие профессии и сферы реализации",
+        "title": "Fitting work and fields" if english else "Подходящие профессии и сферы реализации",
         "rows": rows,
         "note": note,
     }
 
 
-def _card_block(card: dict, with_professions: bool = False) -> dict:
+def _card_block(card: dict, with_professions: bool = False, english: bool = False) -> dict:
     items = []
     callouts = _callouts(card)
     if with_professions:
-        prof = _professions(card.get("professions", ""))
+        prof = _professions(card.get("professions", ""), english)
         if prof and callouts:
             items.append(callouts[0])
             items.append(prof)
@@ -289,8 +307,8 @@ def _sphere_lead(count: int) -> str:
     return opening + " Уровень — стартовая мощность, а не приговор."
 
 
-def _section(index: int, blocks: list) -> dict:
-    sid, num, title, sub, toc, leads = SECTIONS[index]
+def _section(index: int, blocks: list, english: bool = False) -> dict:
+    sid, num, title, sub, toc, leads = (SECTIONS_EN if english else SECTIONS)[index]
     return {
         "id": sid,
         "num": num,
@@ -302,15 +320,18 @@ def _section(index: int, blocks: list) -> dict:
     }
 
 
-def passport_document(passport: dict) -> dict:
+def passport_document(passport: dict, english: bool = False) -> dict:
     """Переводит повествовательный паспорт в данные печатного шаблона."""
+    if english:
+        from miniapp_en import _lead, english_narrative
+        passport = english_narrative(passport)
     layers = {layer.get("id"): layer for layer in passport.get("layers") or []}
     meta = passport.get("meta") or {}
     sections = []
 
     sections.append(_section(0, [
-        _card_block(card) for card in (layers.get("layer_1") or {}).get("cards") or []
-    ]))
+        _card_block(card, english=english) for card in (layers.get("layer_1") or {}).get("cards") or []
+    ], english))
 
     rows = []
     resource_view = present_resource((layers.get("layer_2") or {}).get("lines") or [])
@@ -320,32 +341,40 @@ def passport_document(passport: dict) -> dict:
             {"text": line["level"], "chip": line["chip"]},
             {"text": line["description"]},
         ])
+    if english:
+        for row in rows:
+            shown = _LEVEL_EN.get(row[1]["chip"], row[1]["text"])
+            row[1]["text"] = shown
     resource = _section(1, [{
         "kind": "table",
-        "headers": ["Сфера", "Уровень", "Как это выглядит в жизни"],
+        "headers": ["Area", "Level", "How it shows up"] if english else ["Сфера", "Уровень", "Как это выглядит в жизни"],
         "rows": rows,
         "col_widths": ["38mm", "33mm"],
-    }])
+    }], english)
     count = len(rows)
     if count in _SPHERE_PREP:
-        resource["toc_desc"] = f"сильные стороны и их уровень по {_SPHERE_PREP[count]}"
-        resource["leads"] = [resource_view["lead"]]
+        if english:
+            resource["toc_desc"] = "strengths and their level"
+            resource["leads"] = [_lead(count)]
+        else:
+            resource["toc_desc"] = f"сильные стороны и их уровень по {_SPHERE_PREP[count]}"
+            resource["leads"] = [resource_view["lead"]]
     sections.append(resource)
 
     sections.append(_section(2, [
-        _card_block(card) for card in (layers.get("layer_3") or {}).get("cards") or []
-    ]))
+        _card_block(card, english=english) for card in (layers.get("layer_3") or {}).get("cards") or []
+    ], english))
     sections.append(_section(3, [
-        _card_block(card) for card in (layers.get("layer_4") or {}).get("cards") or []
-    ]))
+        _card_block(card, english=english) for card in (layers.get("layer_4") or {}).get("cards") or []
+    ], english))
     sections.append(_section(4, [
-        _card_block(card) for card in (layers.get("layer_5") or {}).get("cards") or []
-    ]))
+        _card_block(card, english=english) for card in (layers.get("layer_5") or {}).get("cards") or []
+    ], english))
 
     role_blocks = []
     for index, card in enumerate((layers.get("layer_6") or {}).get("cards") or []):
-        role_blocks.append(_card_block(card, with_professions=index == 0))
-    sections.append(_section(5, role_blocks))
+        role_blocks.append(_card_block(card, with_professions=index == 0, english=english))
+    sections.append(_section(5, role_blocks, english))
 
     timeline = (layers.get("layer_7") or {}).get("timeline") or []
     cycle_rows = []
@@ -358,7 +387,7 @@ def passport_document(passport: dict) -> dict:
     epochs = []
     for row in (layers.get("layer_7") or {}).get("epochs") or []:
         age = _plain(row.get("period", ""))
-        if age and not age.endswith("лет"):
+        if age and not english and not age.endswith("лет"):
             age = f"{age} лет"
         epochs.append({
             "age": age,
@@ -369,20 +398,20 @@ def passport_document(passport: dict) -> dict:
     sections.append(_section(6, [
         {
             "kind": "sub",
-            "title": "Твои циклы: этап, год, месяц, день",
+            "title": "Your cycles: stage, year, month, and day" if english else "Твои циклы: этап, год, месяц, день",
             "items": [{
                 "kind": "table",
-                "headers": ["Цикл", "Период", "На чём сделать фокус"],
+                "headers": ["Cycle", "Period", "Where to put your attention"] if english else ["Цикл", "Период", "На чём сделать фокус"],
                 "rows": cycle_rows,
                 "col_widths": ["38mm", "32mm", "100mm"],
             }],
         },
         {
             "kind": "sub",
-            "title": "Четыре периода твоей жизни",
+            "title": "Four periods of your life" if english else "Четыре периода твоей жизни",
             "items": [{"kind": "epochs", "items": epochs}],
         },
-    ]))
+    ], english))
 
     synthesis = passport.get("synthesis") or {}
     report_date = str(meta.get("today") or "")
@@ -390,10 +419,14 @@ def passport_document(passport: dict) -> dict:
         "forbidden": [],
         "levels_policy": "strict",
         "cover": {
-            "kicker": "Персональный разбор",
-            "title": "Паспорт души",
-            "subtitle": "Личная карта: характер, сильные стороны, таланты и ритмы жизни",
+            "kicker": "A personal reading" if english else "Персональный разбор",
+            "title": "Soul Passport" if english else "Паспорт души",
+            "subtitle": "A personal map: character, strengths, talents, and the rhythms of life" if english else "Личная карта: характер, сильные стороны, таланты и ритмы жизни",
             "intro": (
+                "This document is a whole portrait of how you are built. "
+                "It holds seven themes: from character and strengths to feelings and thinking, "
+                "what you want, where you can grow, work and relationships, and the rhythms of life."
+            ) if english else (
                 "Этот документ — целостный портрет того, как ты устроен. "
                 "В нём собраны семь тем: от характера и сильных сторон до эмоций и мышления, "
                 "скрытых желаний, зон роста, реализации и ритмов жизни."
@@ -403,19 +436,59 @@ def passport_document(passport: dict) -> dict:
             "name": _name(meta.get("full_fio", "")),
             "birth_date": str(meta.get("dob") or ""),
             "report_date": report_date,
-            "age": _years(meta.get("age") or 0),
+            "age": _years(meta.get("age") or 0, english),
         },
         "sections": sections,
         "final": {
-            "title": "Итог — твоя формула баланса",
+            "title": "Summary" if english else "Итог — твоя формула баланса",
             "items": _callouts(synthesis),
-            "closing": f"Паспорт души · составлен {report_date}",
+            "closing": f"Soul Passport · assembled {report_date}" if english else f"Паспорт души · составлен {report_date}",
         },
     }
 
 
+def _chrome(english: bool) -> dict:
+    if english:
+        return {
+            "doc_title": "Soul Passport — a personal reading",
+            "labels": {"how": "How it shows up", "risk": "Risks", "rec": "Recommendations"},
+            "note": "Note",
+            "owner": "Holder",
+            "birth": "Date of birth",
+            "issued": "Date of issue",
+            "age": "Age",
+            "kicker": "Soul Passport",
+            "contents": "Contents",
+            "legend_title": "How the document is built",
+            "legend_how": "the quality itself: what is built into your nature.",
+            "legend_risk": "what to watch, and what can get in the way.",
+            "legend_rec": "what helps, and which steps work.",
+            "page": "Page ",
+            "page_of": " of ",
+        }
+    return {
+        "doc_title": "Паспорт души — персональный разбор",
+        "labels": {"how": "Как проявляется", "risk": "Риски", "rec": "Рекомендации"},
+        "note": "Важно",
+        "owner": "Владелец",
+        "birth": "Дата рождения",
+        "issued": "Дата составления",
+        "age": "Возраст",
+        "kicker": "Паспорт души",
+        "contents": "Содержание",
+        "legend_title": "Как устроен документ",
+        "legend_how": "суть качества: что встроено в твою природу.",
+        "legend_risk": "на что смотреть внимательно и что может мешать.",
+        "legend_rec": "что помогает и какие шаги работают.",
+        "page": "Стр. ",
+        "page_of": " из ",
+    }
+
+
 def render_html(passport: dict) -> str:
-    data = passport_document(passport)
+    from app_locale import is_en
+    english = is_en()
+    data = passport_document(passport, english=english)
     env = Environment(
         loader=FileSystemLoader(str(DESIGN)),
         autoescape=True,
@@ -429,7 +502,7 @@ def render_html(passport: dict) -> str:
     if not ok:
         raise ValueError("Карта ресурсов не совпадает с контрактом: " + "; ".join(warnings))
     builder.expand_chips(data)
-    html = env.get_template("template.html").render(**data)
+    html = env.get_template("template.html").render(**data, ui=_chrome(english))
     spec = importlib.util.spec_from_file_location("passport_validate", DESIGN / "validate.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)

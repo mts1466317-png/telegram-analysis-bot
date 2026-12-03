@@ -221,7 +221,9 @@ function updateStatus() {
     cta.textContent = tr("Мой паспорт", "My passport");
   }
   const pdf = $("#pdfBtn");
-  if (pdf && !EN) pdf.textContent = state.paid ? "Скачать PDF" : "PDF в боте";
+  if (pdf) pdf.textContent = EN
+    ? (state.paid ? "Download PDF" : "PDF")
+    : (state.paid ? "Скачать PDF" : "PDF в боте");
 }
 
 function lens(kind, label, text) {
@@ -677,18 +679,11 @@ function renderBrandReading() {
 function renderPdfReading() {
   const pdf = reading?.tabs?.pdf || {};
   const pay = reading?.pay || {};
-  if (pdf.ready && !EN && state.accessCode) {
+  if (pdf.ready && state.accessCode) {
     return `<article class="pair-card reading-card">
       <h2 class="reading-h">${esc(pdf.cta_title || tr("Скачать PDF", "Download the PDF"))}</h2>
       <p>${esc(pdf.cta_subtitle || "")}</p>
       <button class="btn solid" id="docPdfDownload" type="button">${tr("Скачать Паспорт души", "Download the Soul Passport")}</button>
-    </article>`;
-  }
-  if (pdf.ready && EN) {
-    return `<article class="pair-card reading-card">
-      <h2 class="reading-h">${esc(pdf.cta_title || "PDF")}</h2>
-      <p>${esc(pdf.cta_subtitle || "")}</p>
-      <button class="btn solid" id="docPdfBot" type="button">${tr("Открыть PDF в боте", "Open the PDF in the bot")}</button>
     </article>`;
   }
   const card = pay.method === "card"
@@ -703,6 +698,7 @@ function renderPdfReading() {
       <p>${esc(pdf.cta_subtitle || "")}</p>
       ${card}
       <div class="form-actions"><button class="btn solid" id="docPdfBot" type="button">${tr("Я оплатил в боте", "I paid in the bot")}</button></div>
+      ${EN ? `<form id="pdfPromo" class="promo-form"><label for="pdfPromoCode">Promo code</label><input id="pdfPromoCode" type="text" autocomplete="off" spellcheck="false"><button class="btn sm" type="submit">Open the passport</button><p></p></form>` : ""}
     </article>`;
 }
 
@@ -752,10 +748,9 @@ function bindReading(id) {
             ${readingBlock(tr("Рекомендации", "Recommendations"), axis.recommendations)}
           </article>`).join("") + `<div class="form-actions"><button class="btn solid" id="docPairPdf" type="button">${tr("Скачать PDF-разбор пары", "Download the pair PDF")}</button></div>`;
         $("#docPairPdf")?.addEventListener("click", () => {
-          if (EN || !state.paid || !state.accessCode) {
+          if (!state.paid || !state.accessCode) {
             toast(tr("PDF-разбор пары открывается вместе с полным Паспортом Души.", "The pair PDF opens together with the full Soul Passport."), "err");
-            if (EN) openBotPayment();
-            else setTab("pdf");
+            setTab("pdf");
             return;
           }
           const first = docPerson("p1");
@@ -823,6 +818,7 @@ function bindReading(id) {
       copyText(String(reading?.pay?.card || "").replace(/\s/g, ""), tr("Номер карты скопирован", "Card number copied"));
     });
     $("#docPdfBot")?.addEventListener("click", openBotPayment);
+    $("#pdfPromo")?.addEventListener("submit", redeemPromo);
   }
 }
 
@@ -991,6 +987,64 @@ function checkoutHTML() {
   </div>`;
 }
 
+async function ensureAccessCode() {
+  if (state.accessCode) return state.accessCode;
+  if (!state.profile) return "";
+  const res = await fetch("/mysoulpassport/handoff", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      last: state.profile.last,
+      first: state.profile.first,
+      middle: state.profile.middle || "",
+      d: state.profile.d,
+      m: state.profile.m,
+      y: state.profile.y,
+    }),
+  });
+  const data = await res.json();
+  if (!res.ok || !data.code) throw new Error("handoff");
+  state.accessCode = data.code;
+  state.paid = false;
+  save();
+  watchAccess();
+  return data.code;
+}
+
+async function redeemPromo(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const input = form.querySelector("input");
+  const status = form.querySelector("p");
+  if (!state.profile) {
+    toast("File a petition first", "err");
+    return;
+  }
+  try {
+    await ensureAccessCode();
+  } catch (err) {
+    if (status) status.textContent = "File a petition first.";
+    return;
+  }
+  try {
+    const res = await fetch("/mysoulpassport/promo", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code: state.accessCode, promo: input?.value || "" }),
+    });
+    const data = await res.json();
+    if (!res.ok || !data.paid) {
+      if (status) status.textContent = data.error || "That code does not open the passport.";
+      return;
+    }
+  } catch (err) {
+    if (status) status.textContent = "The code could not be checked.";
+    return;
+  }
+  state.paid = false;
+  await loadPaidPassport("The full passport is open.");
+}
+
 async function openBotPayment() {
   if (!state.profile) {
     toast(tr("Сначала подайте прошение", "File a petition first"), "err");
@@ -1036,7 +1090,7 @@ async function refreshAccess() {
   return accessCheck;
 }
 
-async function loadPaidPassport() {
+async function loadPaidPassport(note) {
   if (!state.accessCode || state.paid) return;
   let data;
   try {
@@ -1053,7 +1107,7 @@ async function loadPaidPassport() {
   renderPassport();
   updateStatus();
   closeModal("checkout");
-  toast(tr("Оплата подтверждена. Полный паспорт открыт.", "Payment confirmed. The full passport is open."), "ok");
+  toast(note || tr("Оплата подтверждена. Полный паспорт открыт.", "Payment confirmed. The full passport is open."), "ok");
   if (location.hash !== "#passport") location.hash = "#passport";
   if (accessTimer) {
     clearInterval(accessTimer);
@@ -1735,13 +1789,15 @@ function bind() {
     }
   });
   $("#pdfBtn").addEventListener("click", () => {
-    if (!EN && state.paid && state.accessCode) {
+    if (state.paid && state.accessCode) {
       window.open("/mysoulpassport/pdf/" + state.accessCode, "_blank", "noopener");
       return;
     }
     toast(tr("Полный PDF открывается в браузере после оплаты", "The full PDF opens in the browser after payment"), "info");
-    openBotPayment();
+    if (EN) setTab("pdf");
+    else openBotPayment();
   });
+  $("#promoForm")?.addEventListener("submit", redeemPromo);
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") { closeModal("checkout"); closeModal("confirm"); }
   });
@@ -1781,7 +1837,7 @@ function applyEnglishPage() {
   document.documentElement.lang = "en";
   document.title = "Soul Passport · Heavenly Chancellery";
   const meta = document.querySelector('meta[name="description"]');
-  if (meta) meta.setAttribute("content", "The Heavenly Chancellery issues a Soul Passport by its own formulas: nine spheres, seven-year cycles, and the calculation.");
+  if (meta) meta.setAttribute("content", "The Heavenly Chancellery issues a Soul Passport: today's rhythm, seven chapters, and a PDF.");
   setText(".brand-txt b", "Soul Passport");
   setText(".brand-txt span", "Heavenly Chancellery");
   $("#navlinks").setAttribute("aria-label", "Sections");
@@ -1805,7 +1861,7 @@ function applyEnglishPage() {
   const sealA = document.querySelector('textPath[href="#sealPathA"]');
   if (sealA) sealA.textContent = "ISSUED FOR LIFE · HEAVENLY CHANCELLERY · ISSUED FOR LIFE · HEAVENLY CHANCELLERY · ";
   const sealB = document.querySelector('textPath[href="#sealPathB"]');
-  if (sealB) sealB.textContent = "NAME · DATE · NINE SPHERES · CYCLES · RESONANCE · NAME · DATE · ";
+  if (sealB) sealB.textContent = "NAME · DATE · SEVEN CHAPTERS · RHYTHMS · RESONANCE · NAME · DATE · ";
   const sealC = document.querySelector('textPath[href="#sealPathC"]');
   if (sealC) sealC.textContent = "EDITION OF 300 · NAME ENGRAVED · SOLSTICE · ";
   $$(".float-doc").forEach((el, i) => {
@@ -1880,7 +1936,9 @@ function applyEnglishPage() {
   $$("#passport .tab").forEach((tab) => {
     if (tabNames[tab.dataset.tab]) tab.textContent = tabNames[tab.dataset.tab];
   });
-  setText("#pdfBtn", "PDF in the bot");
+  setText("#pdfBtn", "PDF");
+  const promo = $("#promoForm");
+  if (promo) promo.hidden = false;
   setText("#shareBtn", "Link");
   setText("#newBtn", "New petition");
   setText("#access .eyebrow", "Chancellery till");
@@ -1946,7 +2004,7 @@ function applyEnglishPage() {
   });
   const specs = [
     ["Cover", "embossing, the personal numbers of the passport"],
-    ["Block", "spreads for the nine spheres"],
+    ["Block", "spreads for the seven chapters"],
     ["Insert", "a map of the seven-year cycles"],
     ["Number", "001–300 in the owners' register"],
   ];
