@@ -1227,15 +1227,38 @@ function openIssuedDocument() {
   playSiteBook();
 }
 
+const PLACES = ["chancellery", "protocol", "registry", "passport", "access", "physical", "pair"];
+
+function placeFromHash() {
+  const id = location.hash.replace(/^#/, "");
+  if (PLACES.includes(id)) return id;
+  return state.profile ? "passport" : "chancellery";
+}
+
+function showPlace(id, mode) {
+  let next = PLACES.includes(id) ? id : "chancellery";
+  if (next === "protocol" && window.matchMedia("(max-width: 720px)").matches) next = "chancellery";
+  $$("main > section").forEach((section) => section.classList.toggle("is-on", section.id === next));
+  $$("#navlinks a").forEach((link) => link.classList.toggle("on", link.getAttribute("href") === "#" + next));
+  const url = "#" + next;
+  if (location.hash !== url) {
+    if (mode === "quiet" || mode === "replace") history.replaceState(null, "", url);
+    else location.hash = url;
+  }
+  window.scrollTo(0, 0);
+}
+
 function bindNav() {
-  const links = $$("#navlinks a");
-  const obs = new IntersectionObserver((entries) => {
-    entries.forEach((en) => {
-      if (!en.isIntersecting) return;
-      links.forEach((a) => a.classList.toggle("on", a.getAttribute("href") === "#" + en.target.id));
-    });
-  }, { rootMargin: "-40% 0px -50% 0px" });
-  $$("main section").forEach((s) => obs.observe(s));
+  document.body.addEventListener("click", (event) => {
+    const link = event.target.closest("a[href^='#']");
+    if (!link) return;
+    const id = link.getAttribute("href").slice(1);
+    if (!PLACES.includes(id)) return;
+    event.preventDefault();
+    showPlace(id);
+  });
+  window.addEventListener("hashchange", () => showPlace(placeFromHash(), "quiet"));
+  showPlace(placeFromHash(), "replace");
 }
 
 function sky() {
@@ -1712,11 +1735,7 @@ function bind() {
     const tab = e.target.closest(".tab");
     if (tab) {
       setTab(tab.dataset.tab);
-      const section = $("#passport");
-      if (section && window.matchMedia("(max-width: 720px)").matches) {
-        const rect = section.getBoundingClientRect();
-        if (rect.top > 80 || rect.bottom < 140) section.scrollIntoView({ behavior: "smooth", block: "start" });
-      }
+      showPlace("passport");
     }
     const qa = e.target.closest(".qa > button");
     if (qa) qa.parentElement.classList.toggle("open");

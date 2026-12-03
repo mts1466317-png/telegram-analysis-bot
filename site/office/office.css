@@ -868,6 +868,14 @@ footer{border-top:1px solid var(--line-soft);position:relative;z-index:3;backgro
 .promo-form .btn{width:100%;min-height:48px;justify-content:center}
 .promo-form p{min-height:1.2em;margin:0;color:var(--slate)}
 
+main > section:not(.is-on){display:none !important}
+main > section.is-on{display:block;min-height:100svh}
+#chancellery.is-on{display:flex;align-items:center}
+.scroll-cue{display:none}
+@media (max-width:1099px){
+  main > section.is-on{padding-top:calc(var(--nav-h) + 8px)}
+}
+
 /* ============================================================
    ИНТЕРФЕЙС ЖИВОГО ПАСПОРТА
    Ночная оболочка, бумажная форма, нижнее меню.
