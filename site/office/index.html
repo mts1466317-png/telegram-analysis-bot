@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;0,700;1,300;1,400&family=Manrope:wght@200;300;400;500;600;700&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="office.css?v=33">
+<link rel="stylesheet" href="office.css?v=34">
 </head>
 <body>
 <canvas id="sky" aria-hidden="true"></canvas>
@@ -393,6 +393,35 @@
 <button class="status" id="statusChip" type="button"><i class="dot" id="statusDot"></i><span id="statusTxt">Прошение не подано</span></button>
 <div class="toasts" id="toasts" aria-live="polite"></div>
 
+<div id="issued" class="issued" hidden>
+  <div class="issued-stage">
+    <div class="pass-cover" id="passCover">
+      <div class="pass-cover-in">
+        <p class="pass-cover-kicker" id="passKicker"></p>
+        <div class="pass-cover-core">
+          <div class="pass-mandala" id="passMandala"></div>
+          <h3 class="pass-cover-title"><span id="passWord"></span><em id="passWord2"></em></h3>
+        </div>
+        <div class="pass-cover-foot">
+          <svg class="pass-bio" viewBox="0 0 40 28" fill="none" stroke="#E3C98F" stroke-opacity=".7" stroke-width="1.6" aria-hidden="true">
+            <rect x="1" y="1" width="38" height="26" rx="3"/>
+            <circle cx="20" cy="14" r="6"/>
+            <path d="M1 14h13M26 14h13"/>
+          </svg>
+          <p class="pass-cover-no" id="passNo"></p>
+        </div>
+      </div>
+    </div>
+    <div class="issued-stamp" id="issuedStamp"></div>
+  </div>
+  <div class="issued-copy">
+    <p class="issued-kicker" id="issuedKicker"></p>
+    <h2 id="issuedHello"></h2>
+    <p id="issuedNote"></p>
+    <button class="btn solid" id="issuedOpen" type="button"></button>
+  </div>
+</div>
+
 <div id="book-open" class="book-open" hidden>
   <div class="book-stage">
     <div class="book-page" aria-hidden="true"></div>
@@ -445,6 +474,6 @@
 
 <script src="boot.js"></script>
 <script src="energies.js?v=3"></script>
-<script src="app.js?v=39"></script>
+<script src="app.js?v=40"></script>
 </body>
 </html>

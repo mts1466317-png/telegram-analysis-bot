@@ -1129,9 +1129,81 @@ function copyText(value, okMsg) {
   toast(value, "info");
 }
 
+function unit(seed, salt) {
+  const n = Math.sin(seed * 0.017 + salt * 12.9898) * 43758.5453;
+  return n - Math.floor(n);
+}
+
+function mandalaMarkup(seed, nums) {
+  const life = nums ? nums.life : 6;
+  const sym = 6 + (life % 3) * 2;
+  const step = 360 / sym;
+  const turn = unit(seed, 2) * 360;
+  const petals = [];
+  for (let i = 0; i < sym; i++) petals.push((turn + i * step).toFixed(2));
+  const wave = (R, amp, n, phase) => {
+    let d = "";
+    for (let i = 0; i <= 180; i++) {
+      const t = (i / 180) * Math.PI * 2;
+      const r = R + amp * Math.sin(n * t + phase);
+      d += (i ? "L" : "M") + (Math.cos(t) * r).toFixed(1) + " " + (Math.sin(t) * r).toFixed(1);
+    }
+    return d;
+  };
+  const petal = petals.map((rot) => `<path d="M0,-20 C9,-30 9,-46 0,-56 C-9,-46 -9,-30 0,-20 Z" transform="rotate(${rot})" fill="url(#petal)" stroke="#D9B56C" stroke-opacity=".7" stroke-width=".5"/>`).join("");
+  const values = nums ? [nums.physical, nums.astral, nums.mental, nums.life, nums.egregor, nums.higher, nums.program, nums.social] : [];
+  const nodes = values.map((value, i) => {
+    const a = (-90 + i * 45) * Math.PI / 180;
+    const r = 72 + (Number(value) / 9) * 28;
+    return `<circle cx="${(Math.cos(a) * r).toFixed(1)}" cy="${(Math.sin(a) * r).toFixed(1)}" r="1.7" fill="#E3C98F"/>`;
+  }).join("");
+  return `<svg viewBox="-130 -130 260 260" aria-hidden="true">
+    <defs>
+      <radialGradient id="aura"><stop offset="0" stop-color="#E3C98F" stop-opacity=".3"/><stop offset="1" stop-color="#E3C98F" stop-opacity="0"/></radialGradient>
+      <linearGradient id="petal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#D9B56C" stop-opacity=".75"/><stop offset="1" stop-color="#D9B56C" stop-opacity="0"/></linearGradient>
+    </defs>
+    <circle r="128" fill="url(#aura)"/>
+    <g fill="none" stroke="#E3C98F" stroke-width=".45" stroke-opacity=".42">${[0, 1, 2].map((k) => `<path d="${wave(63, 4.2, sym, k * 2.1 + unit(seed, 4) * 6.28)}" stroke="${k === 1 ? "#5FB3A8" : "#E3C98F"}"/>`).join("")}</g>
+    <g>${petal}</g>
+    <circle r="46" fill="none" stroke="#E3C98F" stroke-opacity=".28" stroke-width=".4" stroke-dasharray=".8 2.4"/>
+    <circle r="17" fill="#141830" stroke="#E3C98F" stroke-width=".9"/>
+    <g>${nodes}</g>
+  </svg>`;
+}
+
+function stampMarkup(date) {
+  const word = tr("ВЫДАН", "ISSUED");
+  return `<svg viewBox="0 0 200 200" width="112" height="112" aria-hidden="true">
+    <g fill="none" stroke="#8C2F39"><circle cx="100" cy="100" r="90" stroke-width="4"/><circle cx="100" cy="100" r="82" stroke-width="1.2"/></g>
+    <text x="100" y="96" text-anchor="middle" fill="#8C2F39" font-family="Cormorant Garamond, serif" font-size="28" font-weight="600" letter-spacing="3">${esc(word)}</text>
+    <text x="100" y="122" text-anchor="middle" fill="#8C2F39" font-family="JetBrains Mono, monospace" font-size="14" letter-spacing="1.5">${esc(date)}</text>
+  </svg>`;
+}
+
+function showIssued() {
+  const person = state.profile;
+  if (!person) return;
+  const layer = $("#issued");
+  if (!layer) return;
+  const calc = compute(person);
+  const seed = hash([person.last, person.first, person.middle, person.d, person.m, person.y].join("|"));
+  const serial = "PD" + String(seed % 1000000000).padStart(9, "0");
+  $("#passKicker").textContent = tr("Внутренний Космос", "Inner Cosmos");
+  $("#passWord").textContent = tr("Паспорт", "Passport");
+  $("#passWord2").textContent = tr("души", "of the soul");
+  $("#passNo").textContent = serial;
+  $("#passMandala").innerHTML = mandalaMarkup(seed, calc && !calc.error ? calc.nums : null);
+  $("#issuedStamp").innerHTML = stampMarkup(profileDate());
+  $("#issuedKicker").textContent = tr("Паспорт выдан", "Passport issued");
+  $("#issuedHello").innerHTML = tr("С возвращением домой, ", "Welcome home, ") + "<em>" + esc(person.first) + "</em>";
+  $("#issuedNote").textContent = tr("Он собран из вашего имени и даты. Можно открыть его и читать по разделам.", "It is assembled from your name and date. Open it and read it section by section.");
+  $("#issuedOpen").textContent = tr("Открыть паспорт", "Open the passport");
+  layer.hidden = false;
+  layer.classList.add("on");
+}
+
 function issue() {
-  showPlace("passport");
-  openIssuedDocument();
+  showIssued();
   loadReading()
     .catch(() => {
       readingError = tr("Документ сейчас не собрался. Подайте прошение ещё раз.", "The document could not be assembled. File the petition again.");
@@ -1684,6 +1756,13 @@ function bind() {
     state.accessCode = null;
     save();
     issue();
+  });
+  $("#issuedOpen").addEventListener("click", () => {
+    const layer = $("#issued");
+    layer.classList.remove("on");
+    layer.hidden = true;
+    showPlace("passport");
+    setTab("passport", { chapter: null });
   });
   ["iLast", "iFirst", "iMiddle", "iDay", "iMonth", "iYear"].forEach((id) => {
     $("#" + id).addEventListener("input", liveReadout);
