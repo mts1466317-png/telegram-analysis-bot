@@ -1247,8 +1247,20 @@ function sky() {
   let stars = [];
   let shoot = null;
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const SPEED = 0.085;
+  function birth(far) {
+    const angle = Math.random() * TAU;
+    const reach = Math.pow(Math.random(), 0.62);
+    return {
+      x: Math.cos(angle) * reach,
+      y: Math.sin(angle) * reach * 0.72,
+      z: far ? 0.18 + Math.random() * 0.82 : 1,
+      size: 0.35 + Math.random() * 1.15,
+      tone: Math.random() < 0.07 ? "255,214,170" : Math.random() < 0.2 ? "186,206,255" : "244,246,255",
+    };
+  }
   function resize() {
-    const dpr = Math.min(1.5, window.devicePixelRatio || 1);
+    const dpr = Math.min(window.innerWidth < 720 ? 1.25 : 1.5, window.devicePixelRatio || 1);
     w = window.innerWidth;
     h = window.innerHeight;
     c.width = Math.floor(w * dpr);
@@ -1256,90 +1268,57 @@ function sky() {
     c.style.width = w + "px";
     c.style.height = h + "px";
     x.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const n = Math.round(Math.min(340, Math.max(110, (w * h) / 7000)));
-    stars = Array.from({ length: n }, (_, i) => {
-      const layer = i % 3;
-      return {
-        x: Math.random() * w,
-        y: Math.random() * h,
-        r: (layer === 0 ? 0.5 : layer === 1 ? 0.9 : 1.5) * (0.6 + Math.random() * 0.8),
-        s: (layer + 1) * 0.006,
-        p: Math.random() * TAU,
-        tw: 0.4 + Math.random() * 1.4,
-        c: layer === 2 ? "#f0b429" : layer === 1 ? "#cfe0ff" : "#8fa3d8",
-      };
-    });
+    const n = Math.round(Math.min(480, Math.max(160, (w * h) / 5200)));
+    stars = Array.from({ length: n }, () => birth(true));
+    if (reduced) paint(performance.now());
   }
-  resize();
-  window.addEventListener("resize", resize, { passive: true });
-  const pointer = { x: w * 0.72, y: h * 0.42, tx: w * 0.72, ty: h * 0.42, on: false };
+  const pointer = { x: 0, y: 0, tx: 0, ty: 0 };
   window.addEventListener("pointermove", (e) => {
     pointer.tx = e.clientX;
     pointer.ty = e.clientY;
-    pointer.on = true;
   }, { passive: true });
   const seal = document.querySelector(".hero-seal");
   const slips = $$(".float-doc");
   let last = performance.now();
-  function drawnY(s, sy) {
-    let yy = (s.y - sy * s.s * 0.35) % h;
-    if (yy < 0) yy += h;
-    return yy;
-  }
-  function frame(t) {
-    const dt = Math.min(0.05, (t - last) / 1000 || 0);
+  let running = false;
+  function paint(t) {
+    const dt = Math.min(0.034, (t - last) / 1000 || 0.016);
     last = t;
-    if (!pointer.on) {
-      pointer.tx = w * (0.62 + Math.sin(t / 2800) * 0.22);
-      pointer.ty = h * (0.38 + Math.cos(t / 3600) * 0.16);
-    }
-    pointer.x += (pointer.tx - pointer.x) * 0.14;
-    pointer.y += (pointer.ty - pointer.y) * 0.14;
+    pointer.x += ((pointer.tx || w * 0.5) - pointer.x) * 0.04;
+    pointer.y += ((pointer.ty || h * 0.46) - pointer.y) * 0.04;
+    const drift = reduced ? 0 : Math.sin(t / 9000) * w * 0.03;
+    const cx = w * 0.5 + (pointer.x - w * 0.5) * 0.06 + drift;
+    const cy = h * 0.46 + (pointer.y - h * 0.46) * 0.05;
     x.clearRect(0, 0, w, h);
-    const sy = window.scrollY || 0;
-    const placed = [];
     stars.forEach((s) => {
-      s.p += dt * s.tw;
-      const yy = drawnY(s, sy);
-      const dx = pointer.x - s.x;
-      const dy = pointer.y - yy;
-      const dist = Math.hypot(dx, dy);
-      const reach = dist < 280 && !reduced;
-      const pull = reach ? (1 - dist / 280) * 22 : 0;
-      const px = s.x + (dist ? dx / dist : 0) * pull;
-      const py = yy + (dist ? dy / dist : 0) * pull;
-      const a = 0.28 + Math.abs(Math.sin(s.p)) * 0.62;
-      x.globalAlpha = reach ? Math.min(1, a + 0.35) : a;
-      x.fillStyle = reach ? "#f0b429" : s.c;
-      x.beginPath();
-      x.arc(px, py, reach ? s.r * 1.8 : s.r, 0, TAU);
-      x.fill();
-      if (reach) placed.push({ x: px, y: py, d: dist });
-    });
-    if (!reduced && placed.length > 1) {
-      placed.sort((a, b) => a.d - b.d);
-      const knot = placed.slice(0, 18);
-      x.lineWidth = 1.15;
-      x.strokeStyle = "rgba(240,180,41,.55)";
-      x.globalAlpha = 1;
-      for (let i = 0; i < knot.length; i++) {
-        for (let j = i + 1; j < knot.length; j++) {
-          if (Math.hypot(knot[i].x - knot[j].x, knot[i].y - knot[j].y) > 150) continue;
-          x.beginPath();
-          x.moveTo(knot[i].x, knot[i].y);
-          x.lineTo(knot[j].x, knot[j].y);
-          x.stroke();
-        }
+      if (!reduced) s.z -= dt * SPEED * (0.65 + s.size * 0.2);
+      if (s.z < 0.045) Object.assign(s, birth(false));
+      const scale = 0.18 / s.z;
+      const px = cx + s.x * w * scale;
+      const py = cy + s.y * h * scale;
+      if (px < -80 || py < -80 || px > w + 80 || py > h + 80) {
+        Object.assign(s, birth(false));
+        return;
       }
-      x.strokeStyle = "rgba(240,180,41,.8)";
+      const near = 1 - s.z;
+      const radius = s.size * (0.45 + near * 2.4);
+      const alpha = Math.min(0.92, 0.12 + near * 0.9);
+      if (!reduced && s.z < 0.42) {
+        const back = Math.min(0.98, s.z + dt * SPEED * 1.4);
+        const backScale = 0.18 / back;
+        x.strokeStyle = "rgba(" + s.tone + "," + (alpha * 0.55).toFixed(3) + ")";
+        x.lineWidth = Math.max(0.6, radius * 0.7);
+        x.lineCap = "round";
+        x.beginPath();
+        x.moveTo(cx + s.x * w * backScale, cy + s.y * h * backScale);
+        x.lineTo(px, py);
+        x.stroke();
+      }
+      x.fillStyle = "rgba(" + s.tone + "," + alpha.toFixed(3) + ")";
       x.beginPath();
-      x.arc(pointer.x, pointer.y, 16 + Math.sin(t / 280) * 3, 0, TAU);
-      x.stroke();
-      x.globalAlpha = 0.28;
-      x.beginPath();
-      x.arc(pointer.x, pointer.y, 52, 0, TAU);
-      x.stroke();
-    }
+      x.arc(px, py, Math.max(0.35, radius), 0, TAU);
+      x.fill();
+    });
     if (seal && !reduced) {
       const rx = (0.42 - pointer.y / h) * 16;
       const ry = (pointer.x / w - 0.62) * 20;
@@ -1374,9 +1353,19 @@ function sky() {
         }
       }
     }
-    requestAnimationFrame(frame);
+    if (!reduced && !document.hidden) requestAnimationFrame(paint);
+    else running = false;
   }
-  requestAnimationFrame(frame);
+  function start() {
+    if (reduced || running || document.hidden) return;
+    running = true;
+    last = performance.now();
+    requestAnimationFrame(paint);
+  }
+  resize();
+  window.addEventListener("resize", resize, { passive: true });
+  start();
+  document.addEventListener("visibilitychange", start);
 }
 
 function guilloche() {
