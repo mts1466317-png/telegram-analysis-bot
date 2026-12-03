@@ -1036,4 +1036,32 @@ main > section.is-on{display:block;min-height:100svh}
   .tab.on{background:transparent;color:var(--gold-light)}
   body{padding-bottom:calc(62px + env(safe-area-inset-bottom))}
   .pass-bar{margin-bottom:8px}
+  :root{--nav-h:calc(58px + env(safe-area-inset-top))}
+  .nav-links,footer,.brand-txt span,.nav-act .btn{display:none}
+  .nav-in{flex-wrap:nowrap;height:58px;align-items:center;padding-top:0;padding-bottom:0}
+  .brand-txt b{font-family:var(--serif);font-size:22px;font-weight:500;letter-spacing:0;color:var(--gold-light)}
+  .brand-mark{width:30px;height:30px}
+  #passport > .wrap > .eyebrow,#passport > .wrap > h2{display:none}
+  .tabs{display:none}
+  .app-nav{display:grid}
+  .toasts{bottom:calc(74px + env(safe-area-inset-bottom))}
+}
+.app-nav{
+  display:none;
+  position:fixed;left:0;right:0;bottom:0;z-index:46;
+  grid-template-columns:repeat(5,minmax(0,1fr));
+  border-top:1px solid rgba(255,255,255,.08);
+  background:rgba(11,13,28,.92);
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  padding:6px 2px calc(6px + env(safe-area-inset-bottom))
+}
+.app-tab{
+  display:flex;flex-direction:column;align-items:center;gap:4px;
+  border:0;background:transparent;color:rgba(255,255,255,.5);
+  font:600 10px/1 var(--sans);padding:6px 0;cursor:pointer
+}
+.app-tab svg{width:22px;height:22px}
+.app-tab.on{color:var(--gold-light)}
+@media (max-width:720px){
+  .app-nav{display:grid}
 }

@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;0,700;1,300;1,400&family=Manrope:wght@200;300;400;500;600;700&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="office.css?v=34">
+<link rel="stylesheet" href="office.css?v=35">
 </head>
 <body>
 <canvas id="sky" aria-hidden="true"></canvas>
@@ -390,6 +390,28 @@
   <div class="foot-b"><span>Имя хранится в браузере</span><span>Реестр душ · отдел VII</span></div>
 </footer>
 
+<nav class="app-nav" id="appNav" aria-label="Разделы">
+  <button class="app-tab on" type="button" data-tab="today">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 3v2.2M12 18.8V21M3 12h2.2M18.8 12H21M5.8 5.8l1.6 1.6M16.6 16.6l1.6 1.6M18.2 5.8l-1.6 1.6M7.4 16.6l-1.6 1.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+    <span>Сегодня</span>
+  </button>
+  <button class="app-tab" type="button" data-tab="passport">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4.5h9.2A2.8 2.8 0 0 1 18 7.3V19.5H8.2A2.2 2.2 0 0 0 6 21.7V4.5z" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M6 4.5h9.2A2.8 2.8 0 0 1 18 7.3H8.2A2.2 2.2 0 0 0 6 5.1V4.5z" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>
+    <span>Паспорт</span>
+  </button>
+  <button class="app-tab" type="button" data-tab="pair">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="9" r="2.3" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="16" cy="9" r="2.3" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M4.6 18c.5-2.3 2-3.5 3.4-3.5s2.9 1.2 3.4 3.5M12.6 18c.5-2.3 2-3.5 3.4-3.5s2.9 1.2 3.4 3.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+    <span>Пара</span>
+  </button>
+  <button class="app-tab" type="button" data-tab="brand">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l1.6 4.6H18.5l-3.8 2.9 1.5 4.6L12 13.6 7.8 15.6l1.5-4.6L5.5 8.1h4.9L12 3.5z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
+    <span>Бренд</span>
+  </button>
+  <button class="app-tab" type="button" data-tab="pdf">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h7.2L19 8.2V20.5H7V3.5z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M14 3.8V8.4h4.4" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>
+    <span>PDF</span>
+  </button>
+</nav>
 <button class="status" id="statusChip" type="button"><i class="dot" id="statusDot"></i><span id="statusTxt">Прошение не подано</span></button>
 <div class="toasts" id="toasts" aria-live="polite"></div>
 
@@ -474,6 +496,6 @@
 
 <script src="boot.js"></script>
 <script src="energies.js?v=3"></script>
-<script src="app.js?v=40"></script>
+<script src="app.js?v=41"></script>
 </body>
 </html>

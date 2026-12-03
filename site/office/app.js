@@ -871,7 +871,7 @@ function setTab(id, options = {}) {
   const next = READING_TABS.includes(id) ? id : "today";
   passportChapter = next === "passport" && options.chapter != null ? Number(options.chapter) : null;
   readingTab = next;
-  $$("#passport .tab").forEach((t) => {
+  $$("#passport .tab, .app-tab").forEach((t) => {
     const on = t.dataset.tab === readingTab;
     t.classList.toggle("on", on);
     t.setAttribute("aria-selected", on ? "true" : "false");
@@ -1284,7 +1284,8 @@ const PLACES = ["chancellery", "protocol", "registry", "passport", "access", "ph
 function placeFromHash() {
   const id = location.hash.replace(/^#/, "");
   if (PLACES.includes(id)) return id;
-  return state.profile ? "passport" : "chancellery";
+  if (state.profile) return "passport";
+  return window.matchMedia("(max-width: 720px)").matches ? "registry" : "chancellery";
 }
 
 function showPlace(id, mode) {
@@ -1791,8 +1792,12 @@ function bind() {
   document.body.addEventListener("click", (e) => {
     const copyBtn = e.target.closest("[data-copy]");
     if (copyBtn) copyText(copyBtn.dataset.copy, copyBtn.dataset.copyMsg);
-    const tab = e.target.closest(".tab");
+    const tab = e.target.closest(".tab, .app-tab");
     if (tab) {
+      if (!state.profile) {
+        showPlace("registry");
+        return;
+      }
       setTab(tab.dataset.tab);
       showPlace("passport");
     }
@@ -2009,6 +2014,10 @@ function applyEnglishPage() {
   const tabNames = { today: "Today", passport: "Passport", pair: "Pair", brand: "Brand", pdf: "PDF" };
   $$("#passport .tab").forEach((tab) => {
     if (tabNames[tab.dataset.tab]) tab.textContent = tabNames[tab.dataset.tab];
+  });
+  $$(".app-tab").forEach((tab) => {
+    const label = tab.querySelector("span");
+    if (label && tabNames[tab.dataset.tab]) label.textContent = tabNames[tab.dataset.tab];
   });
   setText("#pdfBtn", "PDF");
   const promo = $("#promoForm");
