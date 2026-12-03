@@ -65,6 +65,12 @@ const UI = {
     payCopied: "Скопировано.",
     payReturn: "Вернуться в бот и подтвердить оплату",
     payStars: "Оплата проходит в чате бота.",
+    promo: "Промокод",
+    promoHint: "егор",
+    promoOpen: "Открыть паспорт",
+    promoNeed: "Откройте приложение из чата с ботом.",
+    promoBad: "Этот код не открывает паспорт.",
+    promoFail: "Код сейчас не проверился.",
   },
   en: {
     lang: "en",
@@ -126,6 +132,12 @@ const UI = {
     payCopied: "Copied.",
     payReturn: "Return to the bot and confirm payment",
     payStars: "Payment happens in the bot chat.",
+    promo: "Promo code",
+    promoHint: "egor",
+    promoOpen: "Open the passport",
+    promoNeed: "Open the app from the bot chat.",
+    promoBad: "That code does not open the passport.",
+    promoFail: "The code could not be checked.",
   },
 };
 
@@ -558,6 +570,12 @@ function renderPdf() {
     <p>${escapeHtml(pdf.cta_subtitle || L.pdfLocked)}</p>
     ${card}
     <button type="button" class="btn-primary" id="return-bot">${escapeHtml(L.payReturn)}</button>
+    <form id="promo-form" class="pair-form">
+      <label class="pair-field">${escapeHtml(L.promo)}
+        <input id="promo-code" type="text" autocomplete="off" spellcheck="false" enterkeyhint="done" placeholder="${escapeHtml(L.promoHint)}">
+      </label>
+      <button type="submit" class="btn-primary">${escapeHtml(L.promoOpen)}</button>
+    </form>
     <p id="pdf-status" class="muted"></p>
   </article>`;
 }
@@ -819,6 +837,39 @@ function bindPairForm() {
   });
 }
 
+async function redeemAppPromo(event) {
+  event.preventDefault();
+  const status = document.getElementById("pdf-status");
+  const input = document.getElementById("promo-code");
+  if (!Number(effectiveUid)) {
+    if (status) status.textContent = L.promoNeed;
+    return;
+  }
+  const profile = contentData?.profile || {};
+  try {
+    const response = await fetch("/api/miniapp/promo", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        promo: input?.value || "",
+        user_id: Number(effectiveUid),
+        fio: profile.fio,
+        date: profile.birth_date,
+      }),
+    });
+    const data = await response.json();
+    if (!response.ok || !data.tabs) {
+      if (status) status.textContent = data.error || L.promoBad;
+      return;
+    }
+    reading = data;
+    showTab("pdf", { remember: false });
+  } catch (err) {
+    console.error(err);
+    if (status) status.textContent = L.promoFail;
+  }
+}
+
 async function downloadPassport() {
   const status = document.getElementById("pdf-status");
   const profile = contentData?.profile || {};
@@ -846,6 +897,7 @@ function bindPdfActions() {
       console.error(err);
     }
   });
+  document.getElementById("promo-form")?.addEventListener("submit", redeemAppPromo);
   document.getElementById("return-bot")?.addEventListener("click", () => {
     const link = reading?.pay?.bot_url;
     if (link && tg?.openTelegramLink) tg.openTelegramLink(link);

@@ -69,6 +69,7 @@ from bot import (
     portal_callback_router,
     get_cached_webapp_payload,
     has_practitioner_access,
+    grant_passport_promo,
     owns_full_passport,
     appss_verify_cmd,
     practitioner_grant_cmd,
@@ -440,6 +441,28 @@ def _miniapp_passport(payload: dict) -> dict:
         person["last"], person["first"], person["middle"], person["day"], person["month"], person["year"]
     )
     return _reading_payload(passport, _miniapp_paid(payload))
+
+
+@app.route("/api/miniapp/promo", methods=["POST"])
+def api_miniapp_promo():
+    payload = request.get_json(silent=True) or {}
+    promo = str(payload.get("promo") or "").strip().lower()
+    expected = "egor" if is_en() else "егор"
+    if promo != expected:
+        message = "That code does not open the passport." if is_en() else "Этот код не открывает паспорт."
+        return jsonify({"error": message}), 400
+    try:
+        user_id = int(payload.get("user_id") or 0)
+    except (TypeError, ValueError):
+        user_id = 0
+    if not grant_passport_promo(user_id):
+        message = "Open the app from the bot chat first." if is_en() else "Откройте приложение из чата с ботом."
+        return jsonify({"error": message}), 400
+    try:
+        return jsonify(_miniapp_passport(payload))
+    except (TypeError, ValueError, KeyError):
+        message = "Check the name and the date" if is_en() else "Проверьте имя и дату"
+        return jsonify({"error": message}), 400
 
 
 @app.route("/api/miniapp/passport", methods=["POST"])

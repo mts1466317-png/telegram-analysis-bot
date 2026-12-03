@@ -1711,6 +1711,23 @@ def visible_narrative(passport: dict, paid: bool) -> dict:
     }
 
 
+def grant_passport_promo(user_id: int) -> bool:
+    """Открывает полный паспорт в приложении по промокоду, без оплаты."""
+    try:
+        user_id = int(user_id)
+    except (TypeError, ValueError):
+        return False
+    if user_id <= 0:
+        return False
+    payload = get_cached_webapp_payload(user_id)
+    if not isinstance(payload, dict):
+        payload = {}
+    payload["passport_access"] = "full"
+    WEBAPP_PAYLOAD_CACHE[user_id] = payload
+    save_last_snapshot(user_id, payload)
+    return True
+
+
 def publish_full_narrative(user_id: int) -> None:
     stored = user_storage.get(user_id) or {}
     narrative = (stored.get("calc_snapshot") or {}).get("narrative")

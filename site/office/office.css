@@ -857,8 +857,9 @@ footer{border-top:1px solid var(--line-soft);position:relative;z-index:3;backgro
 @media (prefers-reduced-motion: reduce){
   .book-open{display:none !important}
 }
-.promo-form{display:grid;gap:8px;margin-top:16px}
+.promo-form{display:grid;gap:10px;margin-top:16px;width:100%}
 .promo-form[hidden]{display:none}
 .promo-form label{font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:var(--slate)}
-.promo-form input{width:100%;background:transparent;border:1px solid var(--line);color:inherit;padding:12px 14px;font:inherit}
+.promo-form input{width:100%;background:transparent;border:1px solid var(--line);color:inherit;padding:14px;font:inherit;font-size:16px;min-height:48px;border-radius:2px}
+.promo-form .btn{width:100%;min-height:48px;justify-content:center}
 .promo-form p{min-height:1.2em;margin:0;color:var(--slate)}
