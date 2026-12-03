@@ -752,15 +752,16 @@ def office_pdf(code: str):
 
 @app.route("/mysoulpassport/promo", methods=["POST"])
 def office_promo():
-    if not is_en():
-        return jsonify({"error": "unavailable"}), 404
     payload = request.get_json(silent=True) or {}
     promo = str(payload.get("promo") or "").strip().lower()
     code = str(payload.get("code") or "").strip()
-    if promo != "egor":
-        return _no_store(jsonify({"error": "That code does not open the passport."})), 400
+    expected = "egor" if is_en() else "егор"
+    if promo != expected:
+        message = "That code does not open the passport." if is_en() else "Этот код не открывает паспорт."
+        return _no_store(jsonify({"error": message})), 400
     if not redeem_site_promo(code):
-        return _no_store(jsonify({"error": "File a petition first."})), 400
+        message = "File a petition first." if is_en() else "Сначала подайте прошение."
+        return _no_store(jsonify({"error": message})), 400
     return _no_store(jsonify({"paid": True}))
 
 

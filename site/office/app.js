@@ -698,7 +698,7 @@ function renderPdfReading() {
       <p>${esc(pdf.cta_subtitle || "")}</p>
       ${card}
       <div class="form-actions"><button class="btn solid" id="docPdfBot" type="button">${tr("Я оплатил в боте", "I paid in the bot")}</button></div>
-      ${EN ? `<form id="pdfPromo" class="promo-form"><label for="pdfPromoCode">Promo code</label><input id="pdfPromoCode" type="text" autocomplete="off" spellcheck="false"><button class="btn sm" type="submit">Open the passport</button><p></p></form>` : ""}
+      <form id="pdfPromo" class="promo-form"><label for="pdfPromoCode">${tr("Промокод", "Promo code")}</label><input id="pdfPromoCode" type="text" autocomplete="off" spellcheck="false" placeholder="${tr("егор", "egor")}"><button class="btn sm" type="submit">${tr("Открыть паспорт", "Open the passport")}</button><p></p></form>
     </article>`;
 }
 
@@ -1017,13 +1017,13 @@ async function redeemPromo(event) {
   const input = form.querySelector("input");
   const status = form.querySelector("p");
   if (!state.profile) {
-    toast("File a petition first", "err");
+    toast(tr("Сначала подайте прошение", "File a petition first"), "err");
     return;
   }
   try {
     await ensureAccessCode();
   } catch (err) {
-    if (status) status.textContent = "File a petition first.";
+    if (status) status.textContent = tr("Сначала подайте прошение.", "File a petition first.");
     return;
   }
   try {
@@ -1034,15 +1034,15 @@ async function redeemPromo(event) {
     });
     const data = await res.json();
     if (!res.ok || !data.paid) {
-      if (status) status.textContent = data.error || "That code does not open the passport.";
+      if (status) status.textContent = data.error || tr("Этот код не открывает паспорт.", "That code does not open the passport.");
       return;
     }
   } catch (err) {
-    if (status) status.textContent = "The code could not be checked.";
+    if (status) status.textContent = tr("Код сейчас не проверился.", "The code could not be checked.");
     return;
   }
   state.paid = false;
-  await loadPaidPassport("The full passport is open.");
+  await loadPaidPassport(tr("Полный паспорт открыт.", "The full passport is open."));
 }
 
 async function openBotPayment() {
@@ -1938,7 +1938,15 @@ function applyEnglishPage() {
   });
   setText("#pdfBtn", "PDF");
   const promo = $("#promoForm");
-  if (promo) promo.hidden = false;
+  if (promo) {
+    promo.hidden = false;
+    const label = $("label", promo);
+    const input = $("input", promo);
+    const button = $("button", promo);
+    if (label) label.textContent = "Promo code";
+    if (input) input.placeholder = "egor";
+    if (button) button.textContent = "Open the passport";
+  }
   setText("#shareBtn", "Link");
   setText("#newBtn", "New petition");
   setText("#access .eyebrow", "Chancellery till");
