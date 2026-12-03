@@ -1710,7 +1710,14 @@ function bind() {
     const copyBtn = e.target.closest("[data-copy]");
     if (copyBtn) copyText(copyBtn.dataset.copy, copyBtn.dataset.copyMsg);
     const tab = e.target.closest(".tab");
-    if (tab) setTab(tab.dataset.tab);
+    if (tab) {
+      setTab(tab.dataset.tab);
+      const section = $("#passport");
+      if (section && window.matchMedia("(max-width: 720px)").matches) {
+        const rect = section.getBoundingClientRect();
+        if (rect.top > 80 || rect.bottom < 140) section.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    }
     const qa = e.target.closest(".qa > button");
     if (qa) qa.parentElement.classList.toggle("open");
     const act = e.target.closest("[data-act]");
