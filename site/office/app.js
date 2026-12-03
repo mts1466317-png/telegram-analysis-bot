@@ -1130,37 +1130,17 @@ function copyText(value, okMsg) {
 }
 
 function issue() {
-  const overlay = $("#issuing");
-  overlay.classList.add("on");
-  const bar = $("#issBar");
-  let step = 0;
-  const steps = $$("#issSteps .iss-step");
-  const pending = loadReading();
-  let finished = false;
-  const finish = async () => {
-    if (finished) return;
-    finished = true;
-    clearInterval(timer);
-    try {
-      await pending;
-    } catch (e) {
+  showPlace("passport");
+  openIssuedDocument();
+  loadReading()
+    .catch(() => {
       readingError = tr("Документ сейчас не собрался. Подайте прошение ещё раз.", "The document could not be assembled. File the petition again.");
       toast(readingError, "err");
-    }
-    overlay.classList.remove("on");
-    updateStatus();
-    openIssuedDocument();
-  };
-  const timer = setInterval(() => {
-    steps.forEach((el, i) => {
-      el.classList.toggle("done", i < step);
-      el.classList.toggle("act", i === step);
+    })
+    .finally(() => {
+      renderPassport();
+      updateStatus();
     });
-    step += 1;
-    if (bar) bar.style.width = Math.min(100, step * 25) + "%";
-    if (step > steps.length) finish();
-  }, 450);
-  $("#issSkip").onclick = () => finish();
 }
 
 function turnCover(cover, duration) {
@@ -1218,7 +1198,7 @@ function playSiteBook() {
     finish();
     return;
   }
-  turnCover(cover, 1050).then(() => fadeBook(layer, 420)).then(finish);
+  turnCover(cover, 1400).then(() => fadeBook(layer, 520)).then(finish);
 }
 
 function openIssuedDocument() {

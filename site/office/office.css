@@ -830,7 +830,7 @@ footer{border-top:1px solid var(--line-soft);position:relative;z-index:3;backgro
   perspective:1800px
 }
 .book-open[hidden]{display:none !important}
-.book-stage{position:relative;width:min(74vw,300px);height:min(104vw,430px);transform-style:preserve-3d}
+.book-stage{position:relative;width:min(82vw,420px);height:min(114vw,580px);transform-style:preserve-3d}
 .book-page{
   position:absolute;inset:0;border-radius:4px 18px 18px 4px;
   background:
