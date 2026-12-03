@@ -278,6 +278,67 @@ def english_passage(text: str) -> str:
     return fixed.get(key, text)
 
 
+def _cut(text: str, max_chars: int = 95) -> str:
+    text = (text or "").strip()
+    if len(text) <= max_chars:
+        return text
+    cut = text[:max_chars].rsplit(" ", 1)[0]
+    return f"{cut}…"
+
+
+def _phrase_fits(full: str, partial: str) -> bool:
+    words = partial.strip(" …").split()
+    while words:
+        chunk = " ".join(words)
+        if full.startswith(chunk) or chunk.startswith(full):
+            return True
+        words.pop()
+    return False
+
+
+def _english_teaser(text: str) -> str:
+    raw = (text or "").strip()
+    if not raw:
+        return raw
+    clipped = raw.endswith("…")
+    prefix = raw[:-1].strip() if clipped else raw
+    direct = english_passage(prefix)
+    if direct != prefix:
+        return _cut(direct) if clipped else direct
+    from miniapp_en_cards import CARD_BODIES
+    found = []
+    for source, translated in list(TEXT_EN.items()) + list(CARD_BODIES.items()):
+        if source.startswith(prefix):
+            found.append(translated)
+    if len(found) == 1:
+        return _cut(found[0]) if clipped else found[0]
+    if found:
+        return _cut(found[0]) if clipped else found[0]
+    mark = "В твоём портрете соединились "
+    if prefix.startswith(mark):
+        rest = prefix[len(mark):]
+        core = ""
+        for phrase in sorted(CORE_EN, key=len, reverse=True):
+            if rest.startswith(phrase):
+                core = phrase
+                rest = rest[len(phrase):].lstrip()
+                if rest.startswith("и "):
+                    rest = rest[2:]
+                break
+        talent = ""
+        for phrase in sorted(TALENT_EN, key=len, reverse=True):
+            if _phrase_fits(phrase, rest):
+                talent = phrase
+                break
+        if core:
+            sentence = f"Your portrait brings together {CORE_EN.get(core, core)}"
+            if talent:
+                sentence += f" with {TALENT_EN.get(talent, talent)}"
+            sentence += "."
+            return _cut(sentence) if clipped else sentence
+    return raw
+
+
 def _lead(count: int) -> str:
     names = {
         1: "One area",
@@ -316,12 +377,16 @@ def apply_english(payload: dict) -> dict:
             line["title"] = LINE_TITLE_EN.get(line.get("title") or "", line.get("title") or "")
             line["level"] = LEVEL_EN.get(line.get("level") or "", line.get("level") or "")
             line["description"] = TEXT_EN.get(line.get("description") or "", line.get("description") or "")
+        if section.get("teaser"):
+            section["teaser"] = _english_teaser(section["teaser"])
         for card in section.get("cards") or []:
             if card.get("title"):
                 card["title"] = CARD_TITLE_EN.get(card["title"], card["title"])
             for field in ("manifestation", "risks", "recommendations", "professions"):
                 if card.get(field):
                     card[field] = english_passage(card[field])
+            if card.get("teaser"):
+                card["teaser"] = _english_teaser(card["teaser"])
         for row in section.get("epochs") or []:
             row["title"] = EPOCH_EN.get(row.get("title") or "", row.get("title") or "")
             row["focus"] = TEXT_EN.get(row.get("focus") or "", row.get("focus") or "")
@@ -332,6 +397,8 @@ def apply_english(payload: dict) -> dict:
     for field in ("manifestation", "risks", "recommendations"):
         if synthesis.get(field):
             synthesis[field] = english_passage(synthesis[field])
+    if synthesis.get("teaser"):
+        synthesis["teaser"] = _english_teaser(synthesis["teaser"])
     today = (payload.get("tabs") or {}).get("today") or {}
     if today:
         today["headline"] = "Your rhythm for today"
