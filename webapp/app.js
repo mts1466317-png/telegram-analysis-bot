@@ -335,6 +335,7 @@ function openCard(card) {
 }
 
 const MOON_PHASES = ["Новолуние", "Растущий серп", "Первая четверть", "Растущая Луна", "Полнолуние", "Убывающая Луна", "Последняя четверть", "Старый серп"];
+const MOON_PHASES_EN = ["New moon", "Waxing crescent", "First quarter", "Waxing moon", "Full moon", "Waning moon", "Last quarter", "Old crescent"];
 const ENTRY_TYPES = [
   { key: "thought", label: "Мысль", stamp: "МЫСЛЬ" },
   { key: "vow", label: "Обет", stamp: "ОБЕТ" },
@@ -355,8 +356,20 @@ function moonCycle(date = new Date()) {
   return ((days % synodic) + synodic) % synodic / synodic;
 }
 
+function entryTypes() {
+  if (L.lang !== "en") return ENTRY_TYPES;
+  const labels = {
+    thought: ["Thought", "THOUGHT"],
+    vow: ["Vow", "VOW"],
+    gratitude: ["Gratitude", "GRATITUDE"],
+    revelation: ["Insight", "INSIGHT"],
+  };
+  return ENTRY_TYPES.map((item) => ({ ...item, label: labels[item.key][0], stamp: labels[item.key][1] }));
+}
+
 function moonPhaseName(cycle) {
-  return MOON_PHASES[Math.floor(cycle * 8 + 0.5) % 8];
+  const names = L.lang === "en" ? MOON_PHASES_EN : MOON_PHASES;
+  return names[Math.floor(cycle * 8 + 0.5) % 8];
 }
 
 function moonSvg(cycle, size = 56) {
@@ -379,7 +392,8 @@ function documentSeries(name) {
   let value = 0;
   const source = String(name || "");
   for (let index = 0; index < source.length; index += 1) value = (value * 33 + source.charCodeAt(index)) % 1000000;
-  return `НК ${String(value).padStart(6, "0")}`;
+  const prefix = L.lang === "en" ? "HC" : "НК";
+  return `${prefix} ${String(value).padStart(6, "0")}`;
 }
 
 function identityCard() {
@@ -432,8 +446,8 @@ function sealState(desk) {
     ["seven-entries", "Семь записей", "Семи записей", desk.entries.length >= 7],
     ["first-petition", "Прошение", "Прошения", desk.petitions.length > 0],
     ["gratitude", "Благодарность", "Благодарности", gratitude >= 3],
-    ["fullmoon", "Полнолуние", "Полнолуния", desk.entries.some((entry) => entry.moon === "Полнолуние")],
-    ["newmoon", "Новолуние", "Новолуния", desk.entries.some((entry) => entry.moon === "Новолуние")],
+    ["fullmoon", "Полнолуние", "Полнолуния", desk.entries.some((entry) => entry.moon === "Полнолуние" || entry.moon === "Full moon")],
+    ["newmoon", "Новолуние", "Новолуния", desk.entries.some((entry) => entry.moon === "Новолуние" || entry.moon === "New moon")],
     ["sky", "Небо", "Неба", desk.stars.length > 0],
   ].map(([id, title, genitive, open]) => ({ id, title, genitive, open, phase }));
 }
@@ -864,15 +878,16 @@ function renderChancellery() {
 
 function renderChronicle() {
   const desk = loadDesk();
-  const filters = [{ key: "all", label: L.lang === "en" ? "All" : "Все" }, ...ENTRY_TYPES]
+  const types = entryTypes();
+  const filters = [{ key: "all", label: L.lang === "en" ? "All" : "Все" }, ...types]
     .map((item, index) => `<button type="button" class="filter-chip${index === 0 ? " on" : ""}" data-filter="${item.key}">${escapeHtml(item.label)}</button>`).join("");
   const entries = desk.entries.map((entry) => {
-    const kind = ENTRY_TYPES.find((item) => item.key === entry.type) || ENTRY_TYPES[0];
+    const kind = types.find((item) => item.key === entry.type) || types[0];
     return `<article class="paper" data-type="${escapeHtml(entry.type)}"><p class="paper-k">${escapeHtml(kind.stamp)} · ${escapeHtml(entry.moon || "")}</p><p>${escapeHtml(entry.text)}</p></article>`;
   }).join("");
   return `<h2 class="pair-title">${escapeHtml(L.tabs.chronicle)}</h2>
     <form id="chronicle-form" class="pair-form">
-      <div class="filter-row" id="entry-types">${ENTRY_TYPES.map((item, index) => `<button type="button" class="filter-chip${index === 0 ? " on" : ""}" data-type="${item.key}">${escapeHtml(item.label)}</button>`).join("")}</div>
+      <div class="filter-row" id="entry-types">${types.map((item, index) => `<button type="button" class="filter-chip${index === 0 ? " on" : ""}" data-type="${item.key}">${escapeHtml(item.label)}</button>`).join("")}</div>
       <label class="pair-field">${L.lang === "en" ? "Entry" : "Запись"}
         <textarea id="entry-text" maxlength="600" placeholder="${L.lang === "en" ? "A thought, a vow, or gratitude" : "Мысль, обет или благодарность"}"></textarea>
       </label>

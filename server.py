@@ -425,6 +425,9 @@ def _public_pay() -> dict:
 
 def _reading_payload(passport: dict, paid: bool) -> dict:
     result = miniapp_api_v2.build_miniapp_payload(passport, is_paid=paid)
+    if is_en():
+        from miniapp_en import apply_english
+        result = apply_english(result)
     result["pay"] = _public_pay()
     return result
 
