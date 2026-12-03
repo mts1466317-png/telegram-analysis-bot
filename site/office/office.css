@@ -730,6 +730,7 @@ footer{border-top:1px solid var(--line-soft);position:relative;z-index:3;backgro
 @media (max-width:720px){
   .brand-mark,.hero-seal .rot,.hero-seal .rot-r,.stamp .rot,.phys-seal .rot{animation:none}
   .hero-r{display:none}
+  .nav-links a[href="#protocol"],.foot a[href="#protocol"],#protocol{display:none}
   :root{--nav-h:calc(200px + env(safe-area-inset-top))}
   html{overflow-x:clip}
   body{padding-bottom:env(safe-area-inset-bottom)}
