@@ -3,9 +3,9 @@ if (tg) {
   tg.ready();
   tg.expand();
   try {
-    tg.setBackgroundColor("#05081A");
-    tg.setHeaderColor("#05081A");
-    if (tg.setBottomBarColor) tg.setBottomBarColor("#05081A");
+    tg.setBackgroundColor("#080C26");
+    tg.setHeaderColor("#080C26");
+    if (tg.setBottomBarColor) tg.setBottomBarColor("#080C26");
   } catch (err) { /* older Telegram clients */ }
 }
 

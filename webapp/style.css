@@ -20,10 +20,10 @@
 html, body {
   height: 100%;
   overflow: hidden;
+  background: #080C26;
 }
-
 body {
-  background: var(--bg);
+  background: transparent;
   color: var(--text);
   font-family: var(--sans);
   font-weight: 400;
@@ -236,7 +236,9 @@ button:focus-visible, input:focus-visible, a:focus-visible {
   top: 0;
   z-index: 5;
   padding-bottom: 8px;
-  background: linear-gradient(180deg, rgba(5, 8, 26, 0.92) 68%, transparent);
+  background: transparent;
+  border: 0;
+  box-shadow: none;
 }
 
 .app-header-copy { min-width: 0; }
@@ -255,8 +257,8 @@ button:focus-visible, input:focus-visible, a:focus-visible {
   flex: 0 0 40px;
   display: grid;
   place-items: center;
-  border: 1px solid var(--line);
-  background: var(--card);
+  border: 0;
+  background: transparent;
   color: var(--white);
   border-radius: 20px;
   font-size: 18px;
