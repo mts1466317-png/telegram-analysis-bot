@@ -27,7 +27,7 @@ import pdf_v2
 import pdf_compatibility_v2
 import retention_v2
 from locales import t
-from snapshot_store import list_last_snapshots, list_recent_snapshots, load_last_snapshot, save_last_snapshot
+from snapshot_store import list_last_snapshots, load_last_snapshot, save_last_snapshot
 from site_pass import (
     bind_site_pass_user,
     load_site_pass,
@@ -2616,9 +2616,6 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         t("start_welcome"),
         reply_markup=build_start_keyboard(user_id),
     )
-    payload = get_cached_webapp_payload(user_id) or {}
-    if payload.get("passport_access") == "full" and not payload.get("passport_delivered"):
-        await fulfill_passport_request(context.bot, update.effective_chat.id, user_id, notify_missing=False)
 
 
 def build_portal_menu() -> InlineKeyboardMarkup:
@@ -2990,23 +2987,6 @@ async def fulfill_passport_request(bot, chat_id: int, user_id: int, extra: dict 
         return True
     finally:
         _passport_opening.discard(user_id)
-
-
-async def catch_up_paid_passports(bot) -> None:
-    """Тем, кому доступ уже открыт, а паспорт так и не дошёл, бот отправляет его сам."""
-    await asyncio.sleep(4)
-    for user_id, payload in list_recent_snapshots(36):
-        if user_id == ADMIN_ID or not isinstance(payload, dict):
-            continue
-        if payload.get("passport_access") != "full" or payload.get("passport_delivered"):
-            continue
-        print(f"catch-up passport {user_id}")
-        try:
-            await fulfill_passport_request(bot, user_id, user_id, notify_missing=False)
-        except Exception as exc:
-            print("ERROR catch-up passport:", exc)
-            traceback.print_exc()
-        await asyncio.sleep(1)
 
 
 async def deliver_paid_passport(bot, chat_id: int, user_id: int, data: dict) -> None:
@@ -5412,10 +5392,7 @@ def main():
 
     init_practitioner_store()
 
-    async def _post_init(application):
-        asyncio.create_task(catch_up_paid_passports(application.bot))
-
-    app = ApplicationBuilder().token(TOKEN).post_init(_post_init).build()
+    app = ApplicationBuilder().token(TOKEN).build()
     register_retention_jobs(app)
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("appss_verify", appss_verify_cmd))
