@@ -139,6 +139,10 @@ UI = {
         "calc_not_found": "❌ Данные расчёта не найдены. Пожалуйста, сделай расчёт заново.",
         "pdf_create_failed": "❌ Не удалось создать PDF. Обратитесь в поддержку.",
         "pdf_error": "❌ Ошибка при генерации PDF. Обратитесь в поддержку.",
+        "pdf_opened_in_app": (
+            "Паспорт уже открыт в приложении — кнопка в сообщении выше. "
+            "PDF-файл сейчас не прикрепился. Напишите в поддержку, и мы отправим его отдельно."
+        ),
         "after_pdf": (
             "Запомни этот момент и воспользуйся полученной информацией со всей любовью и мудростью. "
             "Сейчас ты прикоснулся к более глубокому пониманию себя. "
@@ -313,6 +317,10 @@ UI = {
         "calc_not_found": "❌ The calculation was not found. Please enter your details again.",
         "pdf_create_failed": "❌ Could not create the PDF. Please contact support.",
         "pdf_error": "❌ PDF generation failed. Please contact support.",
+        "pdf_opened_in_app": (
+            "Your passport is already open in the app — the button is in the message above. "
+            "The PDF did not attach this time. Message support and we will send the file."
+        ),
         "after_pdf": (
             "Keep this moment and use what you received with care and clarity. "
             "You just touched a deeper reading of yourself. "

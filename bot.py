@@ -4,6 +4,7 @@ import re
 import random
 import asyncio
 import os
+import traceback
 import secrets
 import sys
 import time
@@ -2915,6 +2916,64 @@ async def send_mini_app_offer(
         await bot.send_message(chat_id=chat_id, text=text, reply_markup=markup)
 
 
+def _passport_pdf_filename() -> str:
+    return "Soul_Passport.pdf" if is_en() else "Паспорт_души.pdf"
+
+
+async def deliver_paid_passport(bot, chat_id: int, user_id: int, data: dict) -> None:
+    """Сначала приложение, затем PDF. Сбой файла не забирает уже открытый паспорт."""
+    app_sent = False
+    try:
+        await send_mini_app_offer(user_id, bot=bot, chat_id=chat_id)
+        app_sent = True
+    except Exception as exc:
+        print("ERROR mini app offer:", exc)
+        traceback.print_exc()
+
+    pdf_path = None
+    try:
+        fio = str((data or {}).get("fio") or "").strip()
+        birth_date = str((data or {}).get("birth_date") or "").strip()
+        sections = (data or {}).get("sections") or []
+        if not fio or not birth_date:
+            raise RuntimeError("для PDF нет имени или даты")
+        pdf_path = await asyncio.to_thread(
+            build_pdf_report,
+            fio,
+            birth_date,
+            sections,
+            (data or {}).get("calc_snapshot"),
+        )
+        if not pdf_path or not os.path.exists(pdf_path) or os.path.getsize(pdf_path) == 0:
+            raise RuntimeError("PDF не создан")
+        with open(pdf_path, "rb") as pdf_file:
+            payload = pdf_file.read()
+        await bot.send_document(
+            chat_id=chat_id,
+            document=InputFile(payload, filename=_passport_pdf_filename()),
+            caption=t("pdf_caption"),
+            read_timeout=60,
+            write_timeout=120,
+            connect_timeout=30,
+        )
+    except Exception as exc:
+        print("ERROR paid pdf delivery:", exc)
+        traceback.print_exc()
+        try:
+            await bot.send_message(
+                chat_id=chat_id,
+                text=t("pdf_opened_in_app") if app_sent else t("pdf_error"),
+            )
+        except Exception as notify_exc:
+            print("ERROR pdf failure notice:", notify_exc)
+    finally:
+        if pdf_path and os.path.exists(pdf_path):
+            try:
+                os.remove(pdf_path)
+            except Exception:
+                pass
+
+
 FREE_PASSPORT_USERNAMES = {"octaviachi"}
 
 
@@ -2995,43 +3054,20 @@ async def stars_successful_payment(update: Update, context: ContextTypes.DEFAULT
     if site_code:
         await message.reply_text(site_unlock_text(site_code))
     publish_full_narrative(user.id)
-    try:
-        pdf_path = await asyncio.to_thread(
-            build_pdf_report,
-            data["fio"],
-            data["birth_date"],
-            data["sections"],
-            data.get("calc_snapshot"),
-        )
-        if not pdf_path or not os.path.exists(pdf_path):
-            await message.reply_text(t("pdf_create_failed"))
-            return
-        raw_fio = str(data.get("fio", "")).strip()
-        safe_fio = re.sub(r"[\\/:*?\"<>|]+", "", raw_fio)
-        safe_fio = re.sub(r"\s+", " ", safe_fio).strip() or t("pdf_title")
-        pdf_filename = "Паспорт_души.pdf"
-        with open(pdf_path, "rb") as pdf_file:
-            await message.reply_document(document=InputFile(pdf_file.read(), filename=pdf_filename), caption=t("pdf_caption"))
-        try:
-            os.remove(pdf_path)
-        except Exception:
-            pass
-        await send_mini_app_offer(user.id, update=update)
-        await message.reply_text(
-            t("after_pdf_follow"),
-            reply_markup=InlineKeyboardMarkup([
-                [InlineKeyboardButton(t("btn_new_reading"), callback_data="get_stats")],
-                [InlineKeyboardButton(t("btn_consult_contact"), url=t("consult_url"))],
-            ]),
-        )
-        track_event(
-            "stars_payment_completed",
-            user.id,
-            props={"stars": message.successful_payment.total_amount, "charge_id": charge_id},
-        )
-    except Exception as exc:
-        print("ERROR stars payment delivery:", exc)
-        await message.reply_text(t("pdf_error"))
+    grant_passport_promo(user.id)
+    await deliver_paid_passport(context.bot, message.chat_id, user.id, data)
+    await message.reply_text(
+        t("after_pdf_follow"),
+        reply_markup=InlineKeyboardMarkup([
+            [InlineKeyboardButton(t("btn_new_reading"), callback_data="get_stats")],
+            [InlineKeyboardButton(t("btn_consult_contact"), url=t("consult_url"))],
+        ]),
+    )
+    track_event(
+        "stars_payment_completed",
+        user.id,
+        props={"stars": message.successful_payment.total_amount, "charge_id": charge_id},
+    )
 
 
 def build_webapp_compact_payload(
@@ -4188,6 +4224,61 @@ async def main_menu_callback(update: Update, context: ContextTypes.DEFAULT_TYPE)
         )
 
 
+async def passport_resend_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Повторно открывает приложение и PDF тому, чья оплата уже подтверждена."""
+    actor = update.effective_user
+    if not actor or actor.id != ADMIN_ID or not update.message:
+        return
+    if not context.args:
+        await update.message.reply_text("Формат: /passport_resend 123456789")
+        return
+    try:
+        target = int(context.args[0])
+    except ValueError:
+        await update.message.reply_text("Нужен числовой id из сообщения о платеже.")
+        return
+    stored = user_storage.get(target) or {}
+    payload = get_cached_webapp_payload(target) or {}
+    profile = payload.get("profile") if isinstance(payload, dict) else {}
+    profile = profile if isinstance(profile, dict) else {}
+    fio = stored.get("fio") or profile.get("fio")
+    birth = stored.get("birth_date") or profile.get("birth_date")
+    identity = _identity_from_fio(fio, birth)
+    if not identity:
+        await update.message.reply_text(
+            "Сохранённых имени и даты этого человека нет. Пусть снова введёт их в боте — оплату подтверждать повторно не нужно."
+        )
+        return
+    calc_snapshot = stored.get("calc_snapshot") if isinstance(stored.get("calc_snapshot"), dict) else {}
+    calc_snapshot = dict(calc_snapshot)
+    try:
+        _, narrative = build_user_narrative(
+            identity["last"], identity["first"], identity["middle"],
+            identity["day"], identity["month"], identity["year"],
+        )
+        calc_snapshot["narrative"] = narrative
+    except Exception as exc:
+        print("ERROR resend narrative:", exc)
+        traceback.print_exc()
+    user_storage[target] = {
+        **stored,
+        "fio": identity["fio"],
+        "birth_date": identity["date"],
+        "sections": stored.get("sections") or [],
+        "calc_snapshot": calc_snapshot,
+    }
+    publish_full_narrative(target)
+    grant_passport_promo(target)
+    await update.message.reply_text(f"Отправляю паспорт {target}.")
+    await deliver_paid_passport(
+        context.bot,
+        target,
+        target,
+        user_storage[target],
+    )
+    await update.message.reply_text("Готово: кнопка приложения и PDF ушли в чат этому человеку.")
+
+
 async def admin_payment_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     if not query:
@@ -4259,55 +4350,23 @@ async def admin_payment_callback(update: Update, context: ContextTypes.DEFAULT_T
         if site_code:
             await context.bot.send_message(chat_id=user_id, text=site_unlock_text(site_code))
         publish_full_narrative(user_id)
+        grant_passport_promo(user_id)
         print(f"📄 SEND FORMAT TO: {user_id} (pdf)")
+        await deliver_paid_passport(context.bot, user_id, user_id, data)
+        warm_keyboard = InlineKeyboardMarkup([
+            [InlineKeyboardButton(t("btn_new_calc"), callback_data="get_stats")],
+            [InlineKeyboardButton(t("btn_share"), callback_data="share_bot")],
+            [InlineKeyboardButton(t("btn_feedback"), callback_data="feedback_open")],
+            [InlineKeyboardButton(t("btn_consult"), callback_data="consult_higher_self")],
+        ])
         try:
-            pdf_path = await asyncio.to_thread(
-                build_pdf_report,
-                data["fio"],
-                data["birth_date"],
-                data["sections"],
-                data.get("calc_snapshot"),
-            )
-            if pdf_path and os.path.exists(pdf_path):
-                raw_fio = str(data.get("fio", "")).strip()
-                safe_fio = re.sub(r"[\\/:*?\"<>|]+", "", raw_fio)
-                safe_fio = re.sub(r"\s+", " ", safe_fio).strip()
-                if not safe_fio:
-                    safe_fio = t("pdf_title")
-                pdf_filename = "Паспорт_души.pdf"
-                with open(pdf_path, "rb") as f:
-                    await context.bot.send_document(
-                        chat_id=user_id,
-                        document=f,
-                        filename=pdf_filename,
-                    )
-                try:
-                    os.remove(pdf_path)
-                except Exception:
-                    pass
-                await send_mini_app_offer(user_id, bot=context.bot, chat_id=user_id)
-            else:
-                await context.bot.send_message(
-                    chat_id=user_id,
-                    text=t("pdf_create_failed"),
-                )
-            warm_keyboard = InlineKeyboardMarkup([
-                [InlineKeyboardButton(t("btn_new_calc"), callback_data="get_stats")],
-                [InlineKeyboardButton(t("btn_share"), callback_data="share_bot")],
-                [InlineKeyboardButton(t("btn_feedback"), callback_data="feedback_open")],
-                [InlineKeyboardButton(t("btn_consult"), callback_data="consult_higher_self")],
-            ])
             await context.bot.send_message(
                 chat_id=user_id,
                 text=t("after_pdf"),
                 reply_markup=warm_keyboard,
             )
-        except Exception as e:
-            print("ERROR in admin_payment_callback (approve):", e)
-            await context.bot.send_message(
-                chat_id=user_id,
-                text=t("pdf_error"),
-            )
+        except Exception as exc:
+            print("ERROR after_pdf message:", exc)
 
         _payment_pending.pop(user_id_str, None)
         try:
@@ -5283,6 +5342,7 @@ def main():
     app.add_handler(CommandHandler("practitioner_revoke", practitioner_revoke_cmd))
     app.add_handler(CommandHandler("practitioner_status", practitioner_status_cmd))
     app.add_handler(CommandHandler("practitioner_list", practitioner_list_cmd))
+    app.add_handler(CommandHandler("passport_resend", passport_resend_cmd))
     app.add_handler(CallbackQueryHandler(admin_payment_callback, pattern=r"^(approve|reject)_\d+$"))
     app.add_handler(CallbackQueryHandler(portal_callback_router, pattern=r"^(portal_|map_|library_|path_|community_|circle_|practice_|support_|daily_|guide_|channel_|continue_)"))
     app.add_handler(CallbackQueryHandler(main_menu_callback))

@@ -219,15 +219,18 @@ def build_pdf_bytes(passport: dict, fonts_dir: str = "fonts") -> bytes:
     try:
         from passport_book import render_passport_pdf
         return render_passport_pdf(passport)
-    except (ImportError, OSError) as exc:
+    except Exception as exc:
+        import traceback
         print(f"⚠️ печатный шаблон недоступен, остаётся прежний PDF: {exc}")
+        traceback.print_exc()
     _register_fonts(fonts_dir)
     buf = io.BytesIO()
+    owner = str((passport.get("meta") or {}).get("full_fio") or "").strip()
     doc = SimpleDocTemplate(
         buf,
         pagesize=A4,
         leftMargin=20 * mm, rightMargin=20 * mm, topMargin=16 * mm, bottomMargin=18 * mm,
-        title=f"Паспорт души — {passport['meta']['full_fio']}",
+        title=f"Паспорт души — {owner}" if owner else "Паспорт души",
     )
     doc.build(_build_story(passport, _styles()), onFirstPage=_draw_footer, onLaterPages=_draw_footer)
     return buf.getvalue()
