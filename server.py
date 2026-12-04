@@ -11,6 +11,7 @@ from urllib.parse import quote
 import brand_v2
 import compatibility_v2
 import numerology_v2
+import psychosomatics_atlas
 import miniapp_api_v2
 import pdf_compatibility_v2
 import pdf_v2
@@ -286,6 +287,66 @@ def api_brand():
         message = "Check the name and the launch date" if is_en() else "Проверьте название и дату запуска"
         return jsonify({"error": message}), 400
     return jsonify(report)
+
+
+def _atlas_calc(payload: dict):
+    if not isinstance(payload, dict):
+        return None
+    has_name = any(str(payload.get(key) or "").strip() for key in ("fio", "last", "first"))
+    has_date = any(str(payload.get(key) or "").strip() for key in ("date", "birth_date")) or all(
+        payload.get(key) for key in ("d", "m", "y")
+    )
+    if not has_name and not has_date:
+        return None
+    person = _compatibility_person(payload)
+    return numerology_v2.calculate_passport(
+        person["last"], person["first"], person["middle"],
+        person["day"], person["month"], person["year"],
+    )
+
+
+@app.route("/api/atlas/categories", methods=["GET"])
+def api_atlas_categories():
+    return jsonify(psychosomatics_atlas.list_categories())
+
+
+@app.route("/api/atlas/search", methods=["GET"])
+def api_atlas_search():
+    return jsonify(psychosomatics_atlas.search_atlas(
+        request.args.get("q", ""),
+        request.args.get("category", ""),
+    ))
+
+
+@app.route("/api/atlas/personal-focus", methods=["POST"])
+def api_atlas_focus():
+    payload = request.get_json(silent=True) or {}
+    try:
+        calc = _atlas_calc(payload)
+    except (TypeError, ValueError, KeyError):
+        message = "Check the name and the date" if is_en() else "Проверьте имя и дату"
+        return jsonify({"error": message}), 400
+    if calc is None:
+        message = "Enter the name and the date" if is_en() else "Нужны имя и дата"
+        return jsonify({"error": message}), 400
+    return jsonify(psychosomatics_atlas.get_personal_focus(calc))
+
+
+@app.route("/api/atlas/symptom/<symptom_id>", methods=["POST"])
+def api_atlas_symptom(symptom_id):
+    payload = request.get_json(silent=True) or {}
+    calc = None
+    if payload:
+        try:
+            calc = _atlas_calc(payload)
+        except (TypeError, ValueError, KeyError):
+            message = "Check the name and the date" if is_en() else "Проверьте имя и дату"
+            return jsonify({"error": message}), 400
+    detail = psychosomatics_atlas.get_symptom_detail(symptom_id, user_calc=calc)
+    if not detail:
+        message = "This card was not found" if is_en() else "Такой карточки нет"
+        return jsonify({"error": message}), 404
+    return jsonify(detail)
 
 
 @app.route("/api/compatibility", methods=["POST"])

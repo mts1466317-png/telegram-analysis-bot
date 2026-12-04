@@ -775,6 +775,13 @@ button:focus-visible, input:focus-visible, a:focus-visible {
 .filter-row { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px; }
 .filter-chip { flex: 0 0 auto; border-radius: 999px; padding: 8px 12px; color: var(--muted); font-weight: 600; }
 .filter-chip.on { background: var(--accent); color: var(--ink); border-color: var(--accent); }
+.atlas-sub { font-size: 22px; margin-top: 18px; }
+.atlas-hit { width: 100%; text-align: left; cursor: pointer; color: inherit; font: inherit; }
+.atlas-link { background: var(--accent-soft); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; margin: 8px 0 14px; }
+.atlas-link h3 { font-family: var(--serif); font-size: 22px; color: var(--accent); font-weight: 500; margin-bottom: 6px; }
+.atlas-questions { margin: 8px 0 0 18px; display: grid; gap: 8px; }
+.atlas-note { font-size: 13px; margin-top: 16px; }
+.atlas-back { margin-bottom: 8px; }
 .pair-field textarea {
   width: 100%;
   min-height: 96px;

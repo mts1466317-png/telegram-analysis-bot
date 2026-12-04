@@ -162,7 +162,11 @@ let readingError = "";
 let readingTab = "today";
 let passportChapter = null;
 let bookOpening = false;
-const READING_TABS = ["today", "passport", "pair", "brand", "pdf"];
+const READING_TABS = EN
+  ? ["today", "passport", "pair", "brand", "pdf"]
+  : ["today", "passport", "atlas", "pair", "brand", "pdf"];
+const atlas = { q: "", category: "", detailId: "" };
+let atlasTimer = 0;
 
 function load() {
   try {
@@ -703,9 +707,115 @@ function renderPdfReading() {
     </article>`;
 }
 
+function atlasPerson() {
+  const p = state.profile || {};
+  return { last: p.last, first: p.first, middle: p.middle || "", date: profileDate() };
+}
+
+function atlasTeaser(text) {
+  const value = String(text || "").trim();
+  if (value.length <= 140) return value;
+  return value.slice(0, 137).trim() + "…";
+}
+
+function atlasList(items) {
+  if (!items.length) return `<p class="fine">Ничего не нашлось. Попробуйте другое слово: поясница, сон, тревога.</p>`;
+  return items.map((item) => `<button type="button" class="pair-card reading-card atlas-hit" data-symptom="${esc(item.id)}">
+      <p class="reading-k">${esc(item.category || "")}</p>
+      <h3>${esc(item.title || "")}</h3>
+      <p>${esc(atlasTeaser(item.emotional_root))}</p>
+    </button>`).join("");
+}
+
+function atlasCard(detail) {
+  const questions = (detail.reflection_questions || []).map((q) => `<li>${esc(q)}</li>`).join("");
+  const link = detail.personal_link
+    ? `<article class="atlas-link"><h3>${esc(detail.personal_link.headline || "")}</h3><p>${esc(detail.personal_link.text || "")}</p></article>`
+    : "";
+  return `<button type="button" class="btn ghost sm" id="atlas-back">← К атласу</button>
+    <p class="reading-k">${esc(detail.category || "")}</p>
+    <h2 class="reading-h">${esc(detail.title || "")}</h2>
+    ${link}
+    <article class="pair-card reading-card"><h3>Эмоциональный корень</h3><p>${esc(detail.emotional_root || "")}</p></article>
+    <article class="pair-card reading-card"><h3>Внутренний конфликт</h3><p>${esc(detail.inner_conflict || "")}</p></article>
+    <article class="pair-card reading-card"><h3>Защитный смысл</h3><p>${esc(detail.protective_meaning || "")}</p></article>
+    <article class="pair-card reading-card"><h3>3 вопроса для саморефлексии</h3><ol class="atlas-questions">${questions}</ol></article>
+    <article class="pair-card reading-card"><h3>Бережный телесный шаг</h3><p>${esc(detail.body_step || "")}</p></article>
+    <p class="fine">${esc(detail.disclaimer || "")}</p>`;
+}
+
+function renderAtlas() {
+  if (atlas.detailId) return `<div id="atlas-detail"><p class="fine">Открываем карточку…</p></div>`;
+  return `<h2 class="reading-h">Атлас психосоматики</h2>
+    <label class="field">Симптом или состояние
+      <input id="atlas-q" type="search" enterkeyhint="search" placeholder="Поясница, бессонница, прокрастинация…" value="${esc(atlas.q)}">
+    </label>
+    <div class="tabs atlas-cats" id="atlas-cats"></div>
+    <h3 class="reading-h atlas-sub">Твои зоны внимания</h3>
+    <div id="atlas-focus"><p class="fine">Собираем личную подборку…</p></div>
+    <div id="atlas-list"></div>`;
+}
+
+async function paintAtlas() {
+  const cats = $("#atlas-cats");
+  const focus = $("#atlas-focus");
+  const list = $("#atlas-list");
+  if (!cats || !list) return;
+  const query = new URLSearchParams();
+  if (atlas.q) query.set("q", atlas.q);
+  if (atlas.category) query.set("category", atlas.category);
+  try {
+    const [catRes, searchRes, focusRes] = await Promise.all([
+      fetch("/api/atlas/categories"),
+      fetch("/api/atlas/search?" + query.toString()),
+      fetch("/api/atlas/personal-focus", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(atlasPerson()),
+      }),
+    ]);
+    const categories = catRes.ok ? await catRes.json() : [];
+    const items = searchRes.ok ? await searchRes.json() : [];
+    const mine = focusRes.ok ? await focusRes.json() : [];
+    const chips = [{ category: "" }, ...(Array.isArray(categories) ? categories : [])];
+    cats.innerHTML = chips.map((item) => {
+      const on = (item.category || "") === atlas.category;
+      const label = item.category ? item.category : "Все";
+      return `<button type="button" class="atlas-chip${on ? " on" : ""}" data-category="${esc(item.category || "")}">${esc(label)}</button>`;
+    }).join("");
+    focus.innerHTML = Array.isArray(mine) && mine.length
+      ? atlasList(mine)
+      : `<p class="fine">Для этого паспорта отдельные зоны не выделились. Можно искать по симптому.</p>`;
+    list.innerHTML = atlasList(Array.isArray(items) ? items : []);
+  } catch (err) {
+    list.innerHTML = `<p class="fine">Атлас сейчас не открылся. Попробуйте ещё раз.</p>`;
+  }
+}
+
+async function openAtlasCard(id) {
+  const root = $("#atlas-detail");
+  if (!root) return;
+  try {
+    const response = await fetch("/api/atlas/symptom/" + encodeURIComponent(id), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(atlasPerson()),
+    });
+    const detail = await response.json();
+    if (!response.ok || !detail.title) {
+      root.innerHTML = `<button type="button" class="btn ghost sm" id="atlas-back">← К атласу</button><p class="fine">${esc(detail.error || "Карточка не открылась.")}</p>`;
+      return;
+    }
+    root.innerHTML = atlasCard(detail);
+  } catch (err) {
+    root.innerHTML = `<button type="button" class="btn ghost sm" id="atlas-back">← К атласу</button><p class="fine">Карточка не открылась.</p>`;
+  }
+}
+
 function renderReading(id) {
   if (id === "today") return renderTodayReading();
   if (id === "passport") return renderPassportReading();
+  if (id === "atlas") return renderAtlas();
   if (id === "pair") return renderPairReading();
   if (id === "brand") return renderBrandReading();
   return renderPdfReading();
@@ -717,6 +827,36 @@ function docPerson(prefix) {
 }
 
 function bindReading(id) {
+  if (id === "atlas") {
+    const root = $("#p-reading");
+    if (atlas.detailId) {
+      openAtlasCard(atlas.detailId);
+      root?.addEventListener("click", (event) => {
+        if (!event.target.closest("#atlas-back")) return;
+        atlas.detailId = "";
+        setTab("atlas");
+      });
+      return;
+    }
+    paintAtlas();
+    $("#atlas-q")?.addEventListener("input", (event) => {
+      atlas.q = event.target.value;
+      window.clearTimeout(atlasTimer);
+      atlasTimer = window.setTimeout(() => paintAtlas(), 180);
+    });
+    root?.addEventListener("click", (event) => {
+      const chip = event.target.closest("[data-category]");
+      if (chip && chip.closest("#atlas-cats")) {
+        atlas.category = chip.dataset.category || "";
+        paintAtlas();
+        return;
+      }
+      const hit = event.target.closest("[data-symptom]");
+      if (!hit) return;
+      atlas.detailId = hit.dataset.symptom || "";
+      setTab("atlas");
+    });
+  }
   if (id === "passport") {
     $("#toc-back")?.addEventListener("click", () => setTab("passport", { chapter: null }));
     $$("#p-reading [data-chapter]").forEach((button) => {
@@ -1914,6 +2054,7 @@ function setText(sel, value) {
 
 function applyEnglishPage() {
   if (!EN) return;
+  $$("[data-tab='atlas']").forEach((el) => { el.hidden = true; });
   document.documentElement.lang = "en";
   document.title = "Soul Passport · Heavenly Chancellery";
   const meta = document.querySelector('meta[name="description"]');

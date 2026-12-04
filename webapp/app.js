@@ -18,7 +18,7 @@ const UI = {
     loadError: "Ошибка загрузки данных.",
     genericError: "Разбор сейчас не собрался.",
     fallbackName: "Ваш паспорт",
-    tabs: { today: "Сегодня", passport: "Паспорт", pair: "Пара", brand: "Бренд", pdf: "PDF", chancellery: "Канцелярия", chronicle: "Летопись", sky: "Небо" },
+    tabs: { today: "Сегодня", passport: "Паспорт", atlas: "Атлас", pair: "Пара", brand: "Бренд", pdf: "PDF", chancellery: "Канцелярия", chronicle: "Летопись", sky: "Небо" },
     how: "Как проявляется",
     risks: "Риски",
     advice: "Рекомендации",
@@ -85,7 +85,7 @@ const UI = {
     loadError: "Could not load the data.",
     genericError: "The reading could not be assembled.",
     fallbackName: "Your passport",
-    tabs: { today: "Today", passport: "Passport", pair: "Pair", brand: "Brand", pdf: "PDF", chancellery: "Office", chronicle: "Chronicle", sky: "Sky" },
+    tabs: { today: "Today", passport: "Passport", atlas: "Atlas", pair: "Pair", brand: "Brand", pdf: "PDF", chancellery: "Office", chronicle: "Chronicle", sky: "Sky" },
     how: "How it shows up",
     risks: "Risks",
     advice: "Recommendations",
@@ -155,10 +155,11 @@ const tabPanel = document.getElementById("tab-panel");
 const openPassportBtn = document.getElementById("open-passport-btn");
 const backCoverBtn = document.getElementById("back-cover-btn");
 
-const TAB_IDS = ["today", "passport", "pair", "brand", "pdf", "chronicle"];
+const TAB_IDS = ["today", "passport", "atlas", "pair", "brand", "pdf", "chronicle"];
 const TAB_ICON = {
   today: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
   passport: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3.5" width="16" height="17" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8 8h8M8 12h8M8 16h5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
+  atlas: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 4.5c2.2 2.4 3.3 4.8 3.3 7.5s-1.1 5.1-3.3 7.5c-2.2-2.4-3.3-4.8-3.3-7.5s1.1-5.1 3.3-7.5zM4.5 12h15" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>',
   pair: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="9" r="2.4" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="16" cy="9" r="2.4" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M4.5 18c.6-2.4 2.2-3.6 3.5-3.6s2.9 1.2 3.5 3.6M12.5 18c.6-2.4 2.2-3.6 3.5-3.6s2.9 1.2 3.5 3.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
   brand: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 14.2 9l5.8.4-4.5 3.7 1.4 5.6L12 15.8 7.1 18.7 8.5 13 4 9.4 9.8 9z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>',
   pdf: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h7l5 5V20a1.5 1.5 0 0 1-1.5 1.5h-10.5A1.5 1.5 0 0 1 5.5 20V5A1.5 1.5 0 0 1 7 3.5z" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M14 3.8V9h5" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>',
@@ -174,6 +175,13 @@ let passportChapter = null;
 let navStack = [];
 let bookOpening = false;
 let effectiveUid = "";
+const atlas = { q: "", category: "", detailId: "" };
+let atlasTimer = 0;
+
+function visibleTabs() {
+  if (L.lang === "en") return TAB_IDS.filter((id) => id !== "atlas");
+  return TAB_IDS;
+}
 
 const params = new URLSearchParams(window.location.search);
 const dataParam = params.get("data");
@@ -1043,9 +1051,149 @@ function bindSky() {
   });
 }
 
+function atlasPerson() {
+  const profile = contentData?.profile || {};
+  return { fio: profile.fio, date: profile.birth_date };
+}
+
+function atlasTeaser(text) {
+  const value = String(text || "").trim();
+  if (value.length <= 140) return value;
+  return value.slice(0, 137).trim() + "…";
+}
+
+function atlasList(items) {
+  if (!items.length) return `<p class="muted">Ничего не нашлось. Попробуйте другое слово: поясница, сон, тревога.</p>`;
+  return items.map((item) => `<button type="button" class="story-card atlas-hit" data-symptom="${escapeHtml(item.id)}">
+      <p class="pair-k">${escapeHtml(item.category || "")}</p>
+      <h3>${escapeHtml(item.title || "")}</h3>
+      <p>${escapeHtml(atlasTeaser(item.emotional_root))}</p>
+    </button>`).join("");
+}
+
+function atlasCard(detail) {
+  const questions = (detail.reflection_questions || []).map((q) => `<li>${escapeHtml(q)}</li>`).join("");
+  const link = detail.personal_link
+    ? `<article class="atlas-link"><h3>${escapeHtml(detail.personal_link.headline || "")}</h3><p>${escapeHtml(detail.personal_link.text || "")}</p></article>`
+    : "";
+  return `<button type="button" class="btn-ghost atlas-back" id="atlas-back">← К атласу</button>
+    <p class="pair-k">${escapeHtml(detail.category || "")}</p>
+    <h2 class="pair-title">${escapeHtml(detail.title || "")}</h2>
+    ${link}
+    <article class="story-card"><h3>Эмоциональный корень</h3><p>${escapeHtml(detail.emotional_root || "")}</p></article>
+    <article class="story-card"><h3>Внутренний конфликт</h3><p>${escapeHtml(detail.inner_conflict || "")}</p></article>
+    <article class="story-card"><h3>Защитный смысл</h3><p>${escapeHtml(detail.protective_meaning || "")}</p></article>
+    <article class="story-card"><h3>3 вопроса для саморефлексии</h3><ol class="atlas-questions">${questions}</ol></article>
+    <article class="story-card"><h3>Бережный телесный шаг</h3><p>${escapeHtml(detail.body_step || "")}</p></article>
+    <p class="muted atlas-note">${escapeHtml(detail.disclaimer || "")}</p>`;
+}
+
+function renderAtlas() {
+  if (atlas.detailId) return `<div id="atlas-detail"><p class="muted">Открываем карточку…</p></div>`;
+  return `<h2 class="pair-title">Атлас психосоматики</h2>
+    <label class="pair-field">Симптом или состояние
+      <input id="atlas-q" type="search" enterkeyhint="search" placeholder="Поясница, бессонница, прокрастинация…" value="${escapeHtml(atlas.q)}">
+    </label>
+    <div class="filter-row" id="atlas-cats"></div>
+    <h3 class="pair-title atlas-sub">Твои зоны внимания</h3>
+    <div id="atlas-focus"><p class="muted">Собираем личную подборку…</p></div>
+    <div id="atlas-list"></div>`;
+}
+
+async function paintAtlas() {
+  const cats = document.getElementById("atlas-cats");
+  const focus = document.getElementById("atlas-focus");
+  const list = document.getElementById("atlas-list");
+  if (!cats || !list) return;
+  const query = new URLSearchParams();
+  if (atlas.q) query.set("q", atlas.q);
+  if (atlas.category) query.set("category", atlas.category);
+  try {
+    const [catRes, searchRes, focusRes] = await Promise.all([
+      fetch("/api/atlas/categories"),
+      fetch("/api/atlas/search?" + query.toString()),
+      fetch("/api/atlas/personal-focus", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(atlasPerson()),
+      }),
+    ]);
+    const categories = catRes.ok ? await catRes.json() : [];
+    const items = searchRes.ok ? await searchRes.json() : [];
+    const mine = focusRes.ok ? await focusRes.json() : [];
+    const chips = [{ category: "", count: "" }, ...(Array.isArray(categories) ? categories : [])];
+    cats.innerHTML = chips.map((item) => {
+      const on = (item.category || "") === atlas.category;
+      const label = item.category ? `${item.category}${item.count ? " · " + item.count : ""}` : "Все";
+      return `<button type="button" class="filter-chip${on ? " on" : ""}" data-category="${escapeHtml(item.category || "")}">${escapeHtml(label)}</button>`;
+    }).join("");
+    focus.innerHTML = Array.isArray(mine) && mine.length
+      ? atlasList(mine)
+      : `<p class="muted">Для этого паспорта отдельные зоны не выделились. Можно искать по симптому.</p>`;
+    list.innerHTML = atlasList(Array.isArray(items) ? items : []);
+  } catch (err) {
+    list.innerHTML = `<p class="muted">Атлас сейчас не открылся. Попробуйте ещё раз.</p>`;
+  }
+}
+
+async function openAtlasCard(id) {
+  const root = document.getElementById("atlas-detail");
+  if (!root) return;
+  try {
+    const response = await fetch("/api/atlas/symptom/" + encodeURIComponent(id), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(atlasPerson()),
+    });
+    const detail = await response.json();
+    if (!response.ok || !detail.title) {
+      root.innerHTML = `<button type="button" class="btn-ghost atlas-back" id="atlas-back">← К атласу</button><p class="muted">${escapeHtml(detail.error || "Карточка не открылась.")}</p>`;
+      return;
+    }
+    root.innerHTML = atlasCard(detail);
+  } catch (err) {
+    root.innerHTML = `<button type="button" class="btn-ghost atlas-back" id="atlas-back">← К атласу</button><p class="muted">Карточка не открылась.</p>`;
+  }
+}
+
+function bindAtlas() {
+  if (atlas.detailId) {
+    openAtlasCard(atlas.detailId);
+    document.getElementById("atlas-detail")?.addEventListener("click", (event) => {
+      if (event.target.closest("#atlas-back")) {
+        atlas.detailId = "";
+        showTab("atlas", { remember: false });
+      }
+    });
+    return;
+  }
+  paintAtlas();
+  const input = document.getElementById("atlas-q");
+  input?.addEventListener("input", () => {
+    atlas.q = input.value;
+    window.clearTimeout(atlasTimer);
+    atlasTimer = window.setTimeout(() => paintAtlas(), 180);
+  });
+}
+
+function atlasClick(event) {
+  if (activeTab !== "atlas" || atlas.detailId) return;
+  const chip = event.target.closest("[data-category]");
+  if (chip && chip.closest("#atlas-cats")) {
+    atlas.category = chip.dataset.category || "";
+    paintAtlas();
+    return;
+  }
+  const hit = event.target.closest("[data-symptom]");
+  if (!hit) return;
+  atlas.detailId = hit.dataset.symptom || "";
+  showTab("atlas", { remember: false });
+}
+
 function renderTab(id) {
   if (id === "today") return renderToday();
   if (id === "passport") return renderPassport();
+  if (id === "atlas") return renderAtlas();
   if (id === "pair") return renderPairTab();
   if (id === "brand") return renderBrandTab();
   if (id === "chancellery") return renderChancellery();
@@ -1055,7 +1203,7 @@ function renderTab(id) {
 }
 
 function showTab(id, options = {}) {
-  const next = TAB_IDS.includes(id) ? id : "today";
+  const next = visibleTabs().includes(id) ? id : "today";
   const nextChapter = next === "passport"
     ? (Object.prototype.hasOwnProperty.call(options, "chapter") ? options.chapter : passportChapter)
     : null;
@@ -1065,12 +1213,13 @@ function showTab(id, options = {}) {
   }
   passportChapter = next === "passport" ? nextChapter : null;
   activeTab = next;
-  tabBar.innerHTML = TAB_IDS.map((tabId) => `<button type="button" class="tab-btn${tabId === activeTab ? " active" : ""}" data-tab="${tabId}" role="tab"><span class="tab-icon">${TAB_ICON[tabId]}</span><span class="tab-label">${escapeHtml(L.tabs[tabId])}</span></button>`).join("");
+  tabBar.innerHTML = visibleTabs().map((tabId) => `<button type="button" class="tab-btn${tabId === activeTab ? " active" : ""}" data-tab="${tabId}" role="tab"><span class="tab-icon">${TAB_ICON[tabId]}</span><span class="tab-label">${escapeHtml(L.tabs[tabId])}</span></button>`).join("");
   tabBar.querySelectorAll(".tab-btn").forEach((btn) => {
     btn.addEventListener("click", () => showTab(btn.dataset.tab));
   });
   tabPanel.innerHTML = renderTab(activeTab);
   if (activeTab === "passport") bindPassport();
+  if (activeTab === "atlas") bindAtlas();
   if (activeTab === "pair") bindPairForm();
   if (activeTab === "brand") bindBrandForm();
   if (activeTab === "pdf") bindPdfActions();
@@ -1093,7 +1242,7 @@ function renderCover() {
   if (mark) mark.innerHTML = roundStamp(L.lang === "en" ? "Office" : "Канцелярия", L.lang === "en" ? "Issued" : "Выдан");
   const menu = document.getElementById("cover-sections");
   if (menu) {
-    menu.innerHTML = TAB_IDS.map((id) => `<button type="button" class="cover-section" data-open="${id}"><span class="tab-icon">${TAB_ICON[id]}</span><span>${escapeHtml(L.tabs[id])}</span></button>`).join("");
+    menu.innerHTML = visibleTabs().map((id) => `<button type="button" class="cover-section" data-open="${id}"><span class="tab-icon">${TAB_ICON[id]}</span><span>${escapeHtml(L.tabs[id])}</span></button>`).join("");
     menu.querySelectorAll("[data-open]").forEach((button) => {
       button.addEventListener("click", () => enterSection(button.dataset.open));
     });
@@ -1161,13 +1310,14 @@ async function init() {
   }
   renderCover();
   const startTab = params.get("tab");
-  if (startTab && TAB_IDS.includes(startTab)) enterSection(startTab);
+  if (startTab && visibleTabs().includes(startTab)) enterSection(startTab);
   else showScreen("cover");
   openPassportBtn?.addEventListener("click", () => playBookOpen("passport"));
   backCoverBtn?.addEventListener("click", () => goBack());
   tg?.BackButton?.onClick(goBack);
   tabPanel.addEventListener("click", (event) => {
     if (event.target.closest(".open-full")) showTab("pdf");
+    atlasClick(event);
   });
 }
 
