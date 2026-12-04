@@ -127,6 +127,10 @@ def analyze_brand(
             ),
         }
 
+    from app_locale import is_en
+    if is_en():
+        from brand_en import apply_brand_english
+        return apply_brand_english(result, brand_code, synergy_code if founder_calc is not None else None)
     return result
 
 

@@ -9,6 +9,8 @@ Retention-движок персональных уведомлений для Te
 
 import datetime
 from content_v2_part_d import TIME_FOCUS
+from app_locale import is_en
+from miniapp_en import TEXT_EN
 
 
 def should_send_events(dob_day: int, dob_month: int, today: datetime.date = None) -> list[str]:
@@ -22,10 +24,35 @@ def should_send_events(dob_day: int, dob_month: int, today: datetime.date = None
     return events
 
 
+def _line(text: str) -> str:
+    if is_en():
+        return TEXT_EN.get(text, text)
+    return text
+
+
+def _ages(text: str) -> str:
+    raw = str(text or "")
+    if is_en() and raw.endswith(" лет"):
+        return "ages " + raw[: -len(" лет")]
+    return raw
+
+
 def build_daily_push(calc: dict, is_paid: bool = False) -> dict:
     """Утреннее сообщение: короткий персональный ритм на день + мягкий CTA."""
-    day_focus = TIME_FOCUS.get(calc["personal_day"], TIME_FOCUS[1])["day"]
+    day_focus = _line(TIME_FOCUS.get(calc["personal_day"], TIME_FOCUS[1])["day"])
     first_name = calc["full_fio"].split()[1] if len(calc["full_fio"].split()) > 1 else calc["full_fio"]
+
+    if is_paid and is_en():
+        return {
+            "text": (
+                f"✨ <b>Good morning, {first_name}!</b>\n"
+                f"<i>Your personal day on {calc['today']}:</i>\n\n"
+                f"{day_focus}\n\n"
+                "The Soul Passport app has something new: "
+                "you can now read yourself together with another person."
+            ),
+            "cta": {"label": "Read yourself with someone else", "action": "open_pair"},
+        }
 
     if is_paid:
         return {
@@ -39,6 +66,18 @@ def build_daily_push(calc: dict, is_paid: bool = False) -> dict:
             "cta": {"label": "Разобрать себя с другим", "action": "open_pair"},
         }
 
+    if is_en():
+        return {
+            "text": (
+                f"✨ <b>Good morning, {first_name}!</b>\n"
+                f"<i>Your rhythm for {calc['today']}:</i>\n\n"
+                f"{day_focus}\n\n"
+                "This is only one layer of your Soul Passport. "
+                "Inside there are six more, on talents, money, and the periods of your life."
+            ),
+            "cta": {"label": "Open the full Soul Passport", "action": "open_paywall"},
+        }
+
     text = (
         f"✨ <b>Доброе утро, {first_name}!</b>\n"
         f"<i>Твой ритм на {calc['today']}:</i>\n\n"
@@ -50,44 +89,62 @@ def build_daily_push(calc: dict, is_paid: bool = False) -> dict:
 
 def build_monthly_push(calc: dict) -> dict:
     """Сообщение 1-го числа месяца: фокус нового личного месяца."""
-    month_focus = TIME_FOCUS.get(calc["personal_month"], TIME_FOCUS[1])["month"]
+    month_focus = _line(TIME_FOCUS.get(calc["personal_month"], TIME_FOCUS[1])["month"])
     first_name = calc["full_fio"].split()[1] if len(calc["full_fio"].split()) > 1 else calc["full_fio"]
 
-    text = (
-        f"🌙 <b>Новый личный месяц, {first_name}</b>\n\n"
-        f"{month_focus}\n\n"
-        f"Сохрани этот ориентир на ближайшие недели — он поможет принимать решения спокойнее и точнее."
-    )
-    return {
-        "text": text,
-        "cta": {"label": "✨ Открыть мой Паспорт", "action": "open_miniapp"},
-    }
+    if is_en():
+        text = (
+            f"🌙 <b>A new personal month, {first_name}</b>\n\n"
+            f"{month_focus}\n\n"
+            "Keep this as a guide for the weeks ahead. It helps decisions stay calmer and clearer."
+        )
+        cta = {"label": "Open my passport", "action": "open_miniapp"}
+    else:
+        text = (
+            f"🌙 <b>Новый личный месяц, {first_name}</b>\n\n"
+            f"{month_focus}\n\n"
+            "Сохрани этот ориентир на ближайшие недели — он поможет принимать решения спокойнее и точнее."
+        )
+        cta = {"label": "✨ Открыть мой Паспорт", "action": "open_miniapp"}
+    return {"text": text, "cta": cta}
 
 
 def build_birthday_push(calc: dict) -> dict:
     """Особое сообщение в день рождения: новый личный год (+ проверка смены 7-летнего цикла)."""
-    year_focus = TIME_FOCUS.get(calc["personal_year"], TIME_FOCUS[1])["year"]
-    cycle_focus = TIME_FOCUS.get(calc["cycle_energy"], TIME_FOCUS[1])["cycle"]
+    year_focus = _line(TIME_FOCUS.get(calc["personal_year"], TIME_FOCUS[1])["year"])
+    cycle_focus = _line(TIME_FOCUS.get(calc["cycle_energy"], TIME_FOCUS[1])["cycle"])
     first_name = calc["full_fio"].split()[1] if len(calc["full_fio"].split()) > 1 else calc["full_fio"]
 
     is_new_7yr_cycle = (calc["age"] % 7 == 0)
 
-    text = (
-        f"🎉 <b>С днём рождения, {first_name}!</b>\n\n"
-        f"Сегодня у тебя начинается новый личный год.\n"
-        f"<b>Главный вектор года:</b> {year_focus}\n"
-    )
-    if is_new_7yr_cycle:
-        text += (
-            f"\n🌟 <b>Особый момент:</b> в этом году у тебя открывается новый семилетний этап ({calc['cycle_range']})!\n"
-            f"{cycle_focus}\n"
+    if is_en():
+        text = (
+            f"🎉 <b>Happy birthday, {first_name}!</b>\n\n"
+            "A new personal year starts today.\n"
+            f"<b>The year's main line:</b> {year_focus}\n"
         )
-    text += "\nЗагляни в свой обновлённый «Паспорт души», чтобы увидеть свежую карту ритмов."
+        if is_new_7yr_cycle:
+            text += (
+                f"\n🌟 <b>A special moment:</b> this year a new seven-year stage opens ({_ages(calc['cycle_range'])}).\n"
+                f"{cycle_focus}\n"
+            )
+        text += "\nLook at your updated Soul Passport to see the fresh map of your rhythms."
+        cta = {"label": "Open the updated passport", "action": "open_miniapp"}
+    else:
+        text = (
+            f"🎉 <b>С днём рождения, {first_name}!</b>\n\n"
+            "Сегодня у тебя начинается новый личный год.\n"
+            f"<b>Главный вектор года:</b> {year_focus}\n"
+        )
+        if is_new_7yr_cycle:
+            text += (
+                f"\n🌟 <b>Особый момент:</b> в этом году у тебя открывается новый семилетний этап ({calc['cycle_range']})!\n"
+                f"{cycle_focus}\n"
+            )
+        text += "\nЗагляни в свой обновлённый «Паспорт души», чтобы увидеть свежую карту ритмов."
+        cta = {"label": "📖 Открыть обновлённый Паспорт", "action": "open_miniapp"}
 
-    return {
-        "text": text,
-        "cta": {"label": "📖 Открыть обновлённый Паспорт", "action": "open_miniapp"},
-    }
+    return {"text": text, "cta": cta}
 
 
 if __name__ == "__main__":

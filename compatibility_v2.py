@@ -214,7 +214,7 @@ def build_compatibility_report(p1_calc: dict, p2_calc: dict) -> dict:
         f"Главный вектор пары — {path_card['manifestation']}"
     )
 
-    return {
+    report = {
         "pair": {
             "person_1": {"full_fio": p1_calc["full_fio"], "dob": p1_calc["dob"]},
             "person_2": {"full_fio": p2_calc["full_fio"], "dob": p2_calc["dob"]},
@@ -238,3 +238,8 @@ def build_compatibility_report(p1_calc: dict, p2_calc: dict) -> dict:
         ],
         "share_summary": share_summary,
     }
+    from app_locale import is_en
+    if is_en():
+        from pair_en import apply_pair_english
+        return apply_pair_english(report, sync["path_sync"], sync["emotional_sync"], sync["daily_sync"])
+    return report
