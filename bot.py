@@ -8,7 +8,7 @@ import traceback
 import secrets
 import sys
 import time
-from datetime import datetime, time as dt_time
+from datetime import datetime, time as dt_time, timedelta
 from zoneinfo import ZoneInfo
 from telegram.error import BadRequest, Forbidden
 import html
@@ -1679,6 +1679,8 @@ def narrative_legacy_dicts() -> dict:
 
 
 def build_user_narrative(last, first, middle, day, month, year, today=None) -> tuple[dict, dict]:
+    if today is None:
+        today = passport_today()
     calc = numerology_v2.calculate_passport(last, first, middle or "", int(day), int(month), int(year), today=today)
     passport = content_v2.build_narrative_passport(calc, legacy_dicts=narrative_legacy_dicts())
     return calc, passport
@@ -2405,6 +2407,18 @@ def cycle_description(num: int, cycle: dict) -> str:
 # =========================
 
 MSK = ZoneInfo("Europe/Moscow")
+
+
+def passport_today(now=None):
+    """Дата разбора по Москве. В приложении новый день начинается в 00:01."""
+    now = now or datetime.now(MSK)
+    if now.tzinfo is None:
+        now = now.replace(tzinfo=MSK)
+    else:
+        now = now.astimezone(MSK)
+    if now.hour == 0 and now.minute == 0:
+        now -= timedelta(minutes=1)
+    return now.date()
 
 
 def notifications_enabled(user_id: int, payload: dict | None = None) -> bool:

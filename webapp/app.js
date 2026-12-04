@@ -489,6 +489,38 @@ const TODAY_ORDER = {
   "Year": 3,
 };
 
+function msUntilAppDay(now = new Date()) {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-US", {
+    timeZone: "Europe/Moscow",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(now).map((part) => [part.type, part.value]));
+  const elapsed = (Number(parts.hour) * 3600 + Number(parts.minute) * 60 + Number(parts.second)) * 1000;
+  const day = 24 * 60 * 60 * 1000;
+  const gate = 60 * 1000;
+  const wait = elapsed < gate ? gate - elapsed : day - elapsed + gate;
+  return Math.max(250, wait - now.getMilliseconds());
+}
+
+let dayTimer;
+function scheduleAppDay() {
+  window.clearTimeout(dayTimer);
+  dayTimer = window.setTimeout(async () => {
+    try {
+      const ready = await loadReading();
+      const app = document.getElementById("screen-app");
+      if (ready && app && !app.classList.contains("hidden")) {
+        showTab(activeTab, { remember: false, chapter: passportChapter });
+      }
+    } catch (err) {
+      console.error(err);
+    }
+    scheduleAppDay();
+  }, msUntilAppDay());
+}
+
 function renderToday() {
   const today = reading?.tabs?.today || {};
   const cards = (today.cards || []).slice().sort((a, b) => (TODAY_ORDER[a.horizon] ?? 9) - (TODAY_ORDER[b.horizon] ?? 9)).map((row) => `<article class="story-card">
@@ -1400,6 +1432,7 @@ async function init() {
     return;
   }
   renderCover();
+  scheduleAppDay();
   const startTab = params.get("tab");
   if (startTab && visibleTabs().includes(startTab)) enterSection(startTab);
   else showScreen("cover");
