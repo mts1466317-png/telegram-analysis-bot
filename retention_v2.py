@@ -27,19 +27,23 @@ def build_daily_push(calc: dict, is_paid: bool = False) -> dict:
     day_focus = TIME_FOCUS.get(calc["personal_day"], TIME_FOCUS[1])["day"]
     first_name = calc["full_fio"].split()[1] if len(calc["full_fio"].split()) > 1 else calc["full_fio"]
 
+    if is_paid:
+        return {
+            "text": (
+                f"✨ <b>Доброе утро, {first_name}!</b>\n"
+                f"<i>Твой личный день на {calc['today']}:</i>\n\n"
+                f"{day_focus}"
+            ),
+            "cta": None,
+        }
+
     text = (
         f"✨ <b>Доброе утро, {first_name}!</b>\n"
         f"<i>Твой ритм на {calc['today']}:</i>\n\n"
         f"{day_focus}\n\n"
+        "📖 <i>Это лишь один слой твоего «Паспорта души». Внутри — ещё 6 уровней о талантах, деньгах и твоих эпохах.</i>"
     )
-    if is_paid:
-        text += "💡 <i>Хочешь узнать, как вы совпадаете с близким человеком или партнёром?</i>"
-        cta = {"label": "❤️ Проверить совместимость", "action": "open_compatibility"}
-    else:
-        text += "📖 <i>Это лишь один слой твоего «Паспорта души». Внутри — ещё 6 уровней о талантах, деньгах и твоих эпохах.</i>"
-        cta = {"label": "🔓 Открыть полный Паспорт души", "action": "open_paywall"}
-
-    return {"text": text, "cta": cta}
+    return {"text": text, "cta": {"label": "🔓 Открыть полный Паспорт души", "action": "open_paywall"}}
 
 
 def build_monthly_push(calc: dict) -> dict:

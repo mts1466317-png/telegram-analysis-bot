@@ -2533,19 +2533,24 @@ async def send_retention_pushes(context: ContextTypes.DEFAULT_TYPE) -> None:
         except Exception as exc:
             print(f"⚠️ retention calc {user_id}: {exc}")
             continue
+        pushes = []
+        if paid:
+            pushes.append(retention_v2.build_daily_push(calc, is_paid=True))
         if "birthday" in events:
-            push = retention_v2.build_birthday_push(calc)
+            pushes.append(retention_v2.build_birthday_push(calc))
         elif "monthly" in events:
-            push = retention_v2.build_monthly_push(calc)
-        else:
-            push = retention_v2.build_daily_push(calc, is_paid=paid)
+            pushes.append(retention_v2.build_monthly_push(calc))
+        elif not paid:
+            pushes.append(retention_v2.build_daily_push(calc, is_paid=False))
         try:
-            await context.bot.send_message(
-                chat_id=user_id,
-                text=push["text"],
-                parse_mode="HTML",
-                reply_markup=_retention_keyboard(user_id, push.get("cta") or {}),
-            )
+            for push in pushes:
+                cta = push.get("cta")
+                await context.bot.send_message(
+                    chat_id=user_id,
+                    text=push["text"],
+                    parse_mode="HTML",
+                    reply_markup=_retention_keyboard(user_id, cta) if cta else None,
+                )
         except Exception as exc:
             if _retention_blocked(exc):
                 set_notifications_enabled(user_id, False)
