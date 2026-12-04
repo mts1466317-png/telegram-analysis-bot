@@ -24,6 +24,7 @@ from reportlab.lib.enums import TA_CENTER
 
 BG_DARK = colors.HexColor("#14161F")
 ACCENT_GOLD = colors.HexColor("#B8894A")
+ACCENT_TEAL = colors.HexColor("#2E7D87")
 TEXT_DARK = colors.HexColor("#1E2028")
 TEXT_MUTED = colors.HexColor("#5B6070")
 CARD_BG = colors.HexColor("#F7F5F0")
@@ -69,6 +70,8 @@ def _styles():
         "title": ParagraphStyle("Title", fontName="Heading-Bold", fontSize=24, leading=30, textColor=TEXT_DARK, alignment=TA_CENTER, spaceAfter=6),
         "subtitle": ParagraphStyle("Subtitle", fontName="Body", fontSize=9.6, leading=14, textColor=TEXT_MUTED, alignment=TA_CENTER, spaceAfter=14),
         "h1": ParagraphStyle("H1", fontName="Heading-Bold", fontSize=14.5, leading=19, textColor=ACCENT_GOLD, spaceBefore=10, spaceAfter=6),
+        "h1_teal": ParagraphStyle("H1Teal", fontName="Heading-Bold", fontSize=14.5, leading=19, textColor=ACCENT_TEAL, spaceBefore=10, spaceAfter=6),
+        "fine": ParagraphStyle("Fine", fontName="Body", fontSize=7.4, leading=10, textColor=TEXT_MUTED, spaceBefore=6, spaceAfter=4),
         "h2": ParagraphStyle("H2", fontName="Body-Bold", fontSize=10, leading=13.5, textColor=TEXT_DARK),
         "body": ParagraphStyle("Body", fontName="Body", fontSize=8.9, leading=13.2, textColor=TEXT_DARK, spaceAfter=4),
         "small": ParagraphStyle("Small", fontName="Body", fontSize=8.3, leading=12.2, textColor=TEXT_MUTED, spaceAfter=5),
@@ -158,18 +161,18 @@ def _build_story(passport: dict, st: dict) -> list:
     story.append(profile_tbl)
     story.append(Spacer(1, 10))
     story.append(Paragraph(
-        "Этот документ — целостный портрет твоей природы. В нём собраны семь уровней самопознания: "
+        "Этот документ — целостный портрет твоей природы. В нём собраны восемь уровней самопознания: "
         "от базового ядра характера и врождённого баланса ресурсов до тонких тел, скрытых желаний, "
-        "точек роста, реализации в мире и личной навигации во времени.",
+        "точек роста, реализации в мире, личной навигации во времени и телесных сигналов.",
         st["body"],
     ))
 
     for layer in passport.get("layers", []):
         lid = layer["id"]
-        if lid in ("layer_3", "layer_4", "layer_5", "layer_7"):
+        if lid in ("layer_3", "layer_4", "layer_5", "layer_7", "layer_8"):
             story.append(PageBreak())
 
-        story.append(Paragraph(layer["title"], st["h1"]))
+        story.append(Paragraph(layer["title"], st["h1_teal"] if lid == "layer_8" else st["h1"]))
 
         if "cards" in layer:
             for card in layer["cards"]:
@@ -206,6 +209,9 @@ def _build_story(passport: dict, st: dict) -> list:
                 st,
             ))
             story.append(Spacer(1, 10))
+
+        if lid == "layer_8" and layer.get("disclaimer"):
+            story.append(Paragraph(layer["disclaimer"], st["fine"]))
 
     if passport.get("synthesis"):
         story.append(Paragraph("Итоговый синтез — твоя формула целостности", st["h1"]))

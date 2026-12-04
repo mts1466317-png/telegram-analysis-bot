@@ -11,6 +11,7 @@ TITLE_EN = {
     "5. Где труднее и куда расти": "5. Where it is harder, and where to grow",
     "6. Работа, деньги и отношения": "6. Work, money, and relationships",
     "7. Периоды жизни": "7. Life periods",
+    "8. Телесные сигналы и антистресс-карта": "8. Body signals and a stress map",
     "Итог": "Summary",
 }
 

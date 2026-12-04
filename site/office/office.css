@@ -352,6 +352,7 @@ option{background:#0a0d22;color:var(--parchment)}
 .panel.on{display:block;animation:panelIn .55s cubic-bezier(.2,.8,.2,1)}
 .reading-stack{display:grid;gap:22px}
 .reading-h{font-family:var(--serif);font-weight:500;font-size:clamp(28px,3vw,40px);line-height:1.25;margin:0 0 12px}
+.fine{color:var(--slate-dim);font-size:13px;line-height:1.5}
 .reading-date{font-family:var(--mono);font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--slate)}
 .reading-card p{max-width:62ch;margin:0 0 18px;font-size:17px;line-height:1.8;font-weight:400;letter-spacing:.012em}
 .reading-k{font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--gold);margin:26px 0 8px;max-width:none;line-height:1.4}

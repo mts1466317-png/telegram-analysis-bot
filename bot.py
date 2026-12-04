@@ -2494,8 +2494,18 @@ def _retention_keyboard(user_id: int, cta: dict) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup([[button]])
 
 
+def _snapshot_locale(payload: dict | None) -> str:
+    value = str((payload or {}).get("locale") or "").strip().lower()
+    return "en" if value == "en" else "ru"
+
+
 def _retention_audience() -> list[tuple[int, dict, bool]]:
-    """Профили с ФИО и датой, у которых ритм не выключен."""
+    """Профили с ФИО и датой, у которых ритм не выключен.
+
+    Английское утро уходит только тем, чей паспорт сохранён английской версией.
+    Русское — остальным. Снимок без метки языка считается русским.
+    """
+    mine = "en" if is_en() else "ru"
     audience = []
     seen = set()
     for user_id in list(user_storage):
@@ -2504,10 +2514,15 @@ def _retention_audience() -> list[tuple[int, dict, bool]]:
         identity = _stored_identity(user_id)
         if not identity:
             continue
+        saved = load_last_snapshot(user_id)
+        if saved is not None and _snapshot_locale(saved) != mine:
+            continue
         seen.add(user_id)
         audience.append((user_id, identity, owns_full_passport(user_id)))
     for user_id, payload in list_last_snapshots():
         if user_id in seen or not notifications_enabled(user_id, payload):
+            continue
+        if _snapshot_locale(payload) != mine:
             continue
         profile = payload.get("profile") or {}
         identity = _identity_from_fio(profile.get("fio"), profile.get("birth_date"))
@@ -2555,8 +2570,11 @@ async def send_retention_pushes(context: ContextTypes.DEFAULT_TYPE) -> None:
                 )
         except Exception as exc:
             if _retention_blocked(exc):
-                set_notifications_enabled(user_id, False)
-                print(f"ℹ️ retention off, bot blocked by {user_id}")
+                saved = load_last_snapshot(user_id)
+                mine = "en" if is_en() else "ru"
+                if saved is None or _snapshot_locale(saved) == mine:
+                    set_notifications_enabled(user_id, False)
+                    print(f"ℹ️ retention off, bot blocked by {user_id}")
             else:
                 print(f"⚠️ retention send {user_id}: {exc}")
 

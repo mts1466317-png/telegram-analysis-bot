@@ -503,7 +503,10 @@ function renderSection(section) {
       <h3>${escapeHtml(row.period || "")}</h3>
       <p>${escapeHtml(row.focus || "")}</p>
     </article>`).join("");
-  return `<section class="passport-section"><h2 class="pair-title">${escapeHtml(section.title || "")}</h2>${lead}${cards}${lines}${timeline}${epochs}</section>`;
+  const note = section.disclaimer
+    ? `<p class="muted">${escapeHtml(section.disclaimer)}</p>`
+    : "";
+  return `<section class="passport-section"><h2 class="pair-title">${escapeHtml(section.title || "")}</h2>${lead}${cards}${lines}${timeline}${epochs}${note}</section>`;
 }
 
 function chapterTitle(title) {

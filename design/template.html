@@ -210,6 +210,8 @@ p { margin:0 0 2.8mm; orphans:2; widows:2; }
 .co-risk .co-label { color:#B0523A; }
 .co-rec { background:#EEF5EF; border-left:1.1mm solid #3D7A55; }
 .co-rec .co-label { color:#3D7A55; }
+.co-note { background:#E7F3F5; border-left:1.1mm solid #2E7D87; }
+.co-note .co-label { color:#2E7D87; font-size:8pt; }
 
 /* ---------- ТАБЛИЦЫ ---------- */
 table.data {
@@ -420,7 +422,7 @@ td.vec { font-weight:700; color:#241E3D; }
   <h1>{{ ui.contents }}</h1>
   <div class="toc-rule"></div>
   {% for s in sections %}
-  <a class="toc-line" href="#{{ s.id }}" style="--c: {{ PALETTE[loop.index0 % 7][0] }}">
+  <a class="toc-line" href="#{{ s.id }}" style="--c: {{ s.color or PALETTE[loop.index0 % 7][0] }}">
     <span class="toc-badge">{{ s.num }}</span><span class="toc-title">{{ s.title }}</span>
     <span class="toc-desc">{{ s.toc_desc }}</span>
   </a>
@@ -434,7 +436,7 @@ td.vec { font-weight:700; color:#241E3D; }
 </nav>
 
 {% for s in sections %}
-<section class="section" id="{{ s.id }}" style="string-set: secname '{{ s.num }} · {{ s.title }}'; --c: {{ PALETTE[loop.index0 % 7][0] }}; --ct: {{ PALETTE[loop.index0 % 7][1] }};">
+<section class="section" id="{{ s.id }}" style="string-set: secname '{{ s.num }} · {{ s.title }}'; --c: {{ s.color or PALETTE[loop.index0 % 7][0] }}; --ct: {{ s.color_bg or PALETTE[loop.index0 % 7][1] }};">
   <header class="sec-head">
     <div class="sec-badge">{{ s.num }}</div>
     <div class="sec-titles">

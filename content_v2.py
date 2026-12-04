@@ -9,6 +9,7 @@ import re
 from content_v2_part_a import CONSCIOUSNESS, EXPRESSION
 from content_v2_part_b import SOUL_URGE, PERSONALITY
 from content_v2_part_c import FINANCE, PARTNERSHIP
+import psychosomatics_v2
 from content_v2_part_d import (
     describe_matrix_lines,
     KARMIC_DEBTS,
@@ -125,6 +126,7 @@ def build_narrative_passport(calc: dict, legacy_dicts: dict = None) -> dict:
 
     # Кармический долг (берём первый найденный или 0 — нет долгов)
     debt_key = calc["karmic_debts"][0][0] if calc.get("karmic_debts") else 0
+    psycho = psychosomatics_v2.build_psychosomatics_report(calc)
 
     month_label = f"{MONTH_NAMES_RU.get(calc['today_month'], '')} {calc['today_year']}".strip()
     epoch_titles = ["Первая эпоха", "Вторая эпоха", "Третья эпоха", "Четвёртая эпоха"]
@@ -202,6 +204,12 @@ def build_narrative_passport(calc: dict, legacy_dicts: dict = None) -> dict:
                     {"title": epoch_titles[i], "period": p["range"], "focus": TIME_FOCUS[p["energy"]]["pinnacle"]}
                     for i, p in enumerate(calc["pinnacles"])
                 ],
+            },
+            {
+                "id": "layer_8",
+                "title": psycho.get("layer_title") or "8. Телесные сигналы и антистресс-карта",
+                "cards": psycho["cards"],
+                "disclaimer": psycho["disclaimer"],
             },
         ],
         "synthesis": build_synthesis(calc),

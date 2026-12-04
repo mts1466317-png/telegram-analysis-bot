@@ -146,6 +146,7 @@ SECTIONS = (
     ("s5", "05", "Зоны роста", "что делает тебя сильнее", "уроки перемен, навыки и главный вызов", []),
     ("s6", "06", "Реализация", "дело, деньги и отношения", "дело, деньги и отношения: роль в обществе и профессии", []),
     ("s7", "07", "Ритмы и периоды", "когда что работает лучше всего", "циклы жизни · четыре периода · итог", []),
+    ("s8", "08", "Телесные сигналы", "где тело отвечает на стресс", "телесный паттерн, зона сигнала и триггер зажима", []),
 )
 SECTIONS_EN = (
     ("s1", "01", "Character", "how you decide, and the task of your life", "character, decisions, and the life task", []),
@@ -155,6 +156,7 @@ SECTIONS_EN = (
     ("s5", "05", "Where it is harder", "and where you can grow", "the lesson, the skills, and the main challenge", []),
     ("s6", "06", "Work, money, and relationships", "how you put your life into practice", "your role, money, and a close relationship", []),
     ("s7", "07", "Life periods", "when each kind of effort works best", "today's rhythms, four periods, and the summary", []),
+    ("s8", "08", "Body signals", "where the body answers stress", "the body pattern, the first signal, and the feeling that tightens", []),
 )
 _LEVEL_EN = {
     "очень сильная": "Very strong",
@@ -413,6 +415,20 @@ def passport_document(passport: dict, english: bool = False) -> dict:
         },
     ], english))
 
+    body_layer = layers.get("layer_8") or {}
+    body_blocks = [_card_block(card, english=english) for card in body_layer.get("cards") or []]
+    note = str(body_layer.get("disclaimer") or "").strip()
+    if note:
+        body_blocks.append({
+            "kind": "sub",
+            "title": "Note" if english else "Важно",
+            "items": [{"kind": "callout", "which": "note", "text": note}],
+        })
+    body_section = _section(7, body_blocks, english)
+    body_section["color"] = "#2E7D87"
+    body_section["color_bg"] = "#E7F3F5"
+    sections.append(body_section)
+
     synthesis = passport.get("synthesis") or {}
     report_date = str(meta.get("today") or "")
     return {
@@ -424,12 +440,12 @@ def passport_document(passport: dict, english: bool = False) -> dict:
             "subtitle": "A personal map: character, strengths, talents, and the rhythms of life" if english else "Личная карта: характер, сильные стороны, таланты и ритмы жизни",
             "intro": (
                 "This document is a whole portrait of how you are built. "
-                "It holds seven themes: from character and strengths to feelings and thinking, "
-                "what you want, where you can grow, work and relationships, and the rhythms of life."
+                "It holds eight themes: from character and strengths to feelings and thinking, "
+                "what you want, where you can grow, work and relationships, the rhythms of life, and body signals."
             ) if english else (
                 "Этот документ — целостный портрет того, как ты устроен. "
-                "В нём собраны семь тем: от характера и сильных сторон до эмоций и мышления, "
-                "скрытых желаний, зон роста, реализации и ритмов жизни."
+                "В нём собраны восемь тем: от характера и сильных сторон до эмоций и мышления, "
+                "скрытых желаний, зон роста, реализации, ритмов жизни и телесных сигналов."
             ),
         },
         "owner": {
@@ -451,7 +467,7 @@ def _chrome(english: bool) -> dict:
     if english:
         return {
             "doc_title": "Soul Passport — a personal reading",
-            "labels": {"how": "How it shows up", "risk": "Risks", "rec": "Recommendations"},
+            "labels": {"how": "How it shows up", "risk": "Risks", "rec": "Recommendations", "note": "Note"},
             "note": "Note",
             "owner": "Holder",
             "birth": "Date of birth",
@@ -468,7 +484,7 @@ def _chrome(english: bool) -> dict:
         }
     return {
         "doc_title": "Паспорт души — персональный разбор",
-        "labels": {"how": "Как проявляется", "risk": "Риски", "rec": "Рекомендации"},
+            "labels": {"how": "Как проявляется", "risk": "Риски", "rec": "Рекомендации", "note": "Важно"},
         "note": "Важно",
         "owner": "Владелец",
         "birth": "Дата рождения",

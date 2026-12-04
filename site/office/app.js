@@ -575,7 +575,8 @@ function readingSection(section) {
       <h3>${esc(row.period || "")}</h3>
       <p>${esc(row.focus || "")}</p>
     </article>`).join("");
-  return `<section class="reading-stack"><h2 class="reading-h">${esc(section.title || "")}</h2>${lead}${cards}${lines}${timeline}${epochs}</section>`;
+  const note = section.disclaimer ? `<p class="fine">${esc(section.disclaimer)}</p>` : "";
+  return `<section class="reading-stack"><h2 class="reading-h">${esc(section.title || "")}</h2>${lead}${cards}${lines}${timeline}${epochs}${note}</section>`;
 }
 
 function renderTodayReading() {
