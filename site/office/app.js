@@ -747,7 +747,8 @@ function atlasCard(detail) {
 function renderAtlas() {
   if (atlas.detailId) return `<div id="atlas-detail"><p class="fine">Открываем карточку…</p></div>`;
   const clearHidden = atlas.q.trim() ? "" : " hidden";
-  return `<div class="atlas-search">
+  return `<h2 class="atlas-title">Атлас психосоматики</h2>
+    <div class="atlas-search">
       <input id="atlas-q" type="text" enterkeyhint="search" autocomplete="off" placeholder="Поясница, бессонница, прокрастинация…" value="${esc(atlas.q)}">
       <button type="button" id="atlas-clear" class="atlas-clear" aria-label="Очистить"${clearHidden}>×</button>
     </div>

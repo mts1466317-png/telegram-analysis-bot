@@ -353,6 +353,7 @@ option{background:#0a0d22;color:var(--parchment)}
 .reading-stack{display:grid;gap:22px}
 .reading-h{font-family:var(--serif);font-weight:500;font-size:clamp(28px,3vw,40px);line-height:1.25;margin:0 0 12px}
 .fine{color:var(--slate-dim);font-size:13px;line-height:1.5}
+.atlas-title{font-family:var(--serif);font-weight:500;font-size:clamp(28px,3vw,40px);line-height:1.2;margin:0 0 14px}
 .atlas-search{position:relative;margin:0 0 14px}
 .atlas-search input,.atlas-search #atlas-q{width:100%;min-height:48px;font-size:16px;border:0;border-radius:14px;background:rgba(255,255,255,.06);color:var(--parchment);padding:0 46px 0 14px}
 .atlas-clear{position:absolute;right:6px;top:6px;width:36px;height:36px;border:0;border-radius:10px;background:transparent;color:var(--slate);font-size:22px;line-height:1;cursor:pointer}
