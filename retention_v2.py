@@ -32,9 +32,11 @@ def build_daily_push(calc: dict, is_paid: bool = False) -> dict:
             "text": (
                 f"✨ <b>Доброе утро, {first_name}!</b>\n"
                 f"<i>Твой личный день на {calc['today']}:</i>\n\n"
-                f"{day_focus}"
+                f"{day_focus}\n\n"
+                "В приложении «Паспорт души» появились новые изменения: "
+                "теперь можно разобрать себя вместе с другим человеком."
             ),
-            "cta": None,
+            "cta": {"label": "Разобрать себя с другим", "action": "open_pair"},
         }
 
     text = (

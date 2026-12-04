@@ -2483,6 +2483,8 @@ def _retention_keyboard(user_id: int, cta: dict) -> InlineKeyboardMarkup:
     action = str((cta or {}).get("action") or "")
     if action == "open_miniapp":
         button = InlineKeyboardButton(label, web_app=WebAppInfo(url=f"{MINI_APP_URL}?uid={user_id}"))
+    elif action == "open_pair":
+        button = InlineKeyboardButton(label, web_app=WebAppInfo(url=f"{MINI_APP_URL}?uid={user_id}&tab=pair"))
     elif action == "open_compatibility":
         button = InlineKeyboardButton(label, callback_data="compat_start")
     elif action == "open_paywall":

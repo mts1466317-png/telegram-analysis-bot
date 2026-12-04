@@ -1157,7 +1157,9 @@ async function init() {
     return;
   }
   renderCover();
-  showScreen("cover");
+  const startTab = params.get("tab");
+  if (startTab && TAB_IDS.includes(startTab)) enterSection(startTab);
+  else showScreen("cover");
   openPassportBtn?.addEventListener("click", () => playBookOpen("passport"));
   backCoverBtn?.addEventListener("click", () => goBack());
   tg?.BackButton?.onClick(goBack);
