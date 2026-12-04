@@ -4,15 +4,15 @@
 import re
 
 TITLE_EN = {
-    "1. Характер и жизненная задача": "1. Character and life task",
-    "2. Сильные стороны": "2. Strengths",
-    "3. Таланты, желания и первое впечатление": "3. Talents, wishes, and first impression",
-    "4. Тело, чувства и мысли": "4. Body, feelings, and thoughts",
-    "5. Где труднее и куда расти": "5. Where it is harder, and where to grow",
-    "6. Работа, деньги и отношения": "6. Work, money, and relationships",
-    "7. Периоды жизни": "7. Life periods",
-    "8. Телесные сигналы и антистресс-карта": "8. Body signals and a stress map",
-    "Итог": "Summary",
+    "1. Ядро личности": "1. Character",
+    "2. Карта ресурсов": "2. Strengths",
+    "3. Как ты проявляешься в мире": "3. Talents and wishes",
+    "4. Тело, чувства и ум": "4. Body, feelings, and thoughts",
+    "5. Зоны роста": "5. Where it is harder",
+    "6. Реализация": "6. Work, money, and relationships",
+    "7. Ритмы и периоды": "7. Life periods",
+    "8. Телесные сигналы": "8. Body signals",
+    "Итог — твоя формула баланса": "Summary",
 }
 
 CARD_TITLE_EN = {
