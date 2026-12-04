@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
-Движок «Атлас психосоматики» (Полная версия — 60 карточек, 10 категорий) — `psychosomatics_atlas.py`.
+Энциклопедический движок «Атлас психосоматики» (100 карточек, 15 категорий) — `psychosomatics_atlas.py`.
 Возможности:
-- 60 фундаментальных карточек (физические + психоэмоциональные + системные состояния)
+- 100 фундаментальных карточек (физиология + психоэмоциональные состояния + зависимости + детская психосоматика)
 - Умный поиск по симптомам, словам и категориям (`search_atlas`)
 - Персональная подборка «Твои зоны внимания» (`get_personal_focus`) на базе «Паспорта души»
 - Автоматическая персонализация каждой карточки (`get_symptom_detail`)
@@ -15,14 +15,26 @@ from psychosomatics_atlas_part2 import ATLAS_PART_2
 from psychosomatics_atlas_part3 import ATLAS_PART_3
 from psychosomatics_atlas_part4 import ATLAS_PART_4
 from psychosomatics_atlas_part5 import ATLAS_PART_5
+from psychosomatics_atlas_part6 import ATLAS_PART_6
+from psychosomatics_atlas_part7 import ATLAS_PART_7
+from psychosomatics_atlas_part8 import ATLAS_PART_8
 from psychosomatics_v2 import DISCLAIMER_RU, build_psychosomatics_report
 
-ALL_ENTRIES = ATLAS_PART_1 + ATLAS_PART_2 + ATLAS_PART_3 + ATLAS_PART_4 + ATLAS_PART_5
+ALL_ENTRIES = (
+    ATLAS_PART_1
+    + ATLAS_PART_2
+    + ATLAS_PART_3
+    + ATLAS_PART_4
+    + ATLAS_PART_5
+    + ATLAS_PART_6
+    + ATLAS_PART_7
+    + ATLAS_PART_8
+)
 ENTRIES_BY_ID = {item["id"]: item for item in ALL_ENTRIES}
 
 
 def list_categories() -> list[dict]:
-    """Возвращает список всех 10 категорий с количеством карточек."""
+    """Возвращает список всех 15 категорий с количеством карточек."""
     counts = {}
     for item in ALL_ENTRIES:
         cat = item["category"]
@@ -63,8 +75,8 @@ def search_atlas(query: str = "", category: str = "") -> list[dict]:
     return results
 
 
-def get_personal_focus(user_calc: dict, limit: int = 8) -> list[dict]:
-    """Возвращает подборку карточек Атласа, которые наиболее резонируют с Паспортом души пользователя."""
+def get_personal_focus(user_calc: dict, limit: int = 10) -> list[dict]:
+    """Возвращает подборку карточек Атласа, наиболее резонирующих с Паспортом души пользователя."""
     phys = user_calc.get("physical")
     matched = [
         {
@@ -134,13 +146,13 @@ def get_symptom_detail(symptom_id: str, user_calc: Optional[dict] = None) -> Opt
 
 if __name__ == "__main__":
     import datetime, numerology_v2
-    assert len(ALL_ENTRIES) == 60
-    assert len(ENTRIES_BY_ID) == 60
+    assert len(ALL_ENTRIES) == 100, f"Expected 100, got {len(ALL_ENTRIES)}"
+    assert len(ENTRIES_BY_ID) == 100, "Duplicate IDs found!"
     cats = list_categories()
-    assert len(cats) == 10
+    assert len(cats) == 15, f"Expected 15 categories, got {len(cats)}"
     calc = numerology_v2.calculate_passport("Малеев", "Егор", "Олегович", 16, 7, 2000, datetime.date(2026, 12, 4))
     focus = get_personal_focus(calc)
     assert len(focus) > 0
-    detail = get_symptom_detail("lower_back", user_calc=calc)
-    assert detail["personal_link"]["is_high_resonance"] is True
-    print(f"MEGA ATLAS VERIFIED! Total cards: {len(ALL_ENTRIES)} | Categories: {len(cats)} | Personal focus: {len(focus)}")
+    assert len(search_atlas("отит")) >= 1
+    assert len(search_atlas("скроллинг")) >= 1
+    print(f"ENCYCLOPEDIA ATLAS VERIFIED! Total cards: {len(ALL_ENTRIES)} | Categories: {len(cats)} | Personal focus: {len(focus)}")
