@@ -161,16 +161,27 @@ const openPassportBtn = document.getElementById("open-passport-btn");
 const backCoverBtn = document.getElementById("back-cover-btn");
 
 const TAB_IDS = ["today", "passport", "atlas", "pair", "brand", "pdf", "chronicle"];
+const TAB_COLOR = {
+  today: "#F6C15B",
+  passport: "#E07A86",
+  atlas: "#3CB8C4",
+  pair: "#F08BB5",
+  brand: "#C9A4FF",
+  pdf: "#7EB6FF",
+  chancellery: "#E9C97B",
+  chronicle: "#8FD4A8",
+  sky: "#9EC5FF",
+};
 const TAB_ICON = {
-  today: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
-  passport: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3.5" width="16" height="17" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8 8h8M8 12h8M8 16h5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
-  atlas: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 4.5c2.2 2.4 3.3 4.8 3.3 7.5s-1.1 5.1-3.3 7.5c-2.2-2.4-3.3-4.8-3.3-7.5s1.1-5.1 3.3-7.5zM4.5 12h15" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>',
-  pair: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="9" r="2.4" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="16" cy="9" r="2.4" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M4.5 18c.6-2.4 2.2-3.6 3.5-3.6s2.9 1.2 3.5 3.6M12.5 18c.6-2.4 2.2-3.6 3.5-3.6s2.9 1.2 3.5 3.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
-  brand: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 14.2 9l5.8.4-4.5 3.7 1.4 5.6L12 15.8 7.1 18.7 8.5 13 4 9.4 9.8 9z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>',
-  pdf: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h7l5 5V20a1.5 1.5 0 0 1-1.5 1.5h-10.5A1.5 1.5 0 0 1 5.5 20V5A1.5 1.5 0 0 1 7 3.5z" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M14 3.8V9h5" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>',
-  chancellery: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4.5h12v15H6z" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M9 8h6M9 12h6M9 16h4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
-  chronicle: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5h8.5L19 8v11.5H7z" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M15 4.8V8h3.5M9 12h6M9 16h4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
-  sky: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 8.2a3.2 3.2 0 1 0 3.2 3.2" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>',
+  today: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="currentColor" fill-opacity="0.28" stroke="currentColor" stroke-width="1.7"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
+  passport: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3.5" width="16" height="17" rx="2" fill="currentColor" fill-opacity="0.22" stroke="currentColor" stroke-width="1.7"/><path d="M8 8h8M8 12h8M8 16h5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
+  atlas: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="currentColor" fill-opacity="0.2" stroke="currentColor" stroke-width="1.7"/><path d="M12 4.5c2.2 2.4 3.3 4.8 3.3 7.5s-1.1 5.1-3.3 7.5c-2.2-2.4-3.3-4.8-3.3-7.5s1.1-5.1 3.3-7.5zM4.5 12h15" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>',
+  pair: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="9" r="2.4" fill="currentColor" fill-opacity="0.28" stroke="currentColor" stroke-width="1.7"/><circle cx="16" cy="9" r="2.4" fill="currentColor" fill-opacity="0.28" stroke="currentColor" stroke-width="1.7"/><path d="M4.5 18c.6-2.4 2.2-3.6 3.5-3.6s2.9 1.2 3.5 3.6M12.5 18c.6-2.4 2.2-3.6 3.5-3.6s2.9 1.2 3.5 3.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
+  brand: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 14.2 9l5.8.4-4.5 3.7 1.4 5.6L12 15.8 7.1 18.7 8.5 13 4 9.4 9.8 9z" fill="currentColor" fill-opacity="0.28" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>',
+  pdf: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h7l5 5V20a1.5 1.5 0 0 1-1.5 1.5h-10.5A1.5 1.5 0 0 1 5.5 20V5A1.5 1.5 0 0 1 7 3.5z" fill="currentColor" fill-opacity="0.22" stroke="currentColor" stroke-width="1.7"/><path d="M14 3.8V9h5" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>',
+  chancellery: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4.5h12v15H6z" fill="currentColor" fill-opacity="0.22" stroke="currentColor" stroke-width="1.7"/><path d="M9 8h6M9 12h6M9 16h4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
+  chronicle: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5h8.5L19 8v11.5H7z" fill="currentColor" fill-opacity="0.22" stroke="currentColor" stroke-width="1.7"/><path d="M15 4.8V8h3.5M9 12h6M9 16h4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
+  sky: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="currentColor" fill-opacity="0.2" stroke="currentColor" stroke-width="1.7"/><path d="M12 8.2a3.2 3.2 0 1 0 3.2 3.2" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>',
 };
 let L = UI.ru;
 let contentData = null;
@@ -1336,7 +1347,7 @@ function showTab(id, options = {}) {
   }
   passportChapter = next === "passport" ? nextChapter : null;
   activeTab = next;
-  tabBar.innerHTML = visibleTabs().map((tabId) => `<button type="button" class="tab-btn${tabId === activeTab ? " active" : ""}" data-tab="${tabId}" role="tab"><span class="tab-icon">${TAB_ICON[tabId]}</span><span class="tab-label">${escapeHtml(L.tabs[tabId])}</span></button>`).join("");
+  tabBar.innerHTML = visibleTabs().map((tabId) => `<button type="button" class="tab-btn${tabId === activeTab ? " active" : ""}" data-tab="${tabId}" role="tab" style="--mark:${TAB_COLOR[tabId]}"><span class="tab-icon">${TAB_ICON[tabId]}</span><span class="tab-label">${escapeHtml(L.tabs[tabId])}</span></button>`).join("");
   tabBar.querySelectorAll(".tab-btn").forEach((btn) => {
     btn.addEventListener("click", () => showTab(btn.dataset.tab));
   });
@@ -1365,7 +1376,7 @@ function renderCover() {
   if (mark) mark.innerHTML = roundStamp(L.lang === "en" ? "Office" : "Канцелярия", L.lang === "en" ? "Issued" : "Выдан");
   const menu = document.getElementById("cover-sections");
   if (menu) {
-    menu.innerHTML = visibleTabs().map((id) => `<button type="button" class="cover-section" data-open="${id}"><span class="tab-icon">${TAB_ICON[id]}</span><span>${escapeHtml(L.tabs[id])}</span></button>`).join("");
+    menu.innerHTML = visibleTabs().map((id) => `<button type="button" class="cover-section" data-open="${id}" style="--mark:${TAB_COLOR[id]}"><span class="tab-icon">${TAB_ICON[id]}</span><span>${escapeHtml(L.tabs[id])}</span></button>`).join("");
     menu.querySelectorAll("[data-open]").forEach((button) => {
       button.addEventListener("click", () => enterSection(button.dataset.open));
     });
