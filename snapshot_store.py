@@ -72,6 +72,37 @@ def load_last_snapshot(user_id: int) -> Optional[dict]:
         return None
 
 
+def list_recent_snapshots(hours: int = 36) -> list[tuple[int, dict]]:
+    """Профили, которые обновлялись за последние часы."""
+    if not _STORE_ENABLED:
+        return []
+    try:
+        with psycopg2.connect(_database_url(), connect_timeout=3) as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    SELECT telegram_user_id, last_snapshot_payload
+                    FROM soul_last_snapshot
+                    WHERE updated_at >= NOW() - make_interval(hours => %s)
+                    """,
+                    (int(hours),),
+                )
+                rows = cur.fetchall()
+    except Exception as exc:
+        print(f"⚠️ snapshot_store: recent list failed ({exc})")
+        return []
+    found = []
+    for user_id, payload in rows:
+        if isinstance(payload, str):
+            try:
+                payload = json.loads(payload)
+            except Exception:
+                continue
+        if isinstance(payload, dict):
+            found.append((int(user_id), payload))
+    return found
+
+
 def list_last_snapshots() -> list[tuple[int, dict]]:
     """Все сохранённые профили: нужны утренней рассылке после перезапуска."""
     if not _STORE_ENABLED:

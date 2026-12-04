@@ -27,7 +27,7 @@ import pdf_v2
 import pdf_compatibility_v2
 import retention_v2
 from locales import t
-from snapshot_store import list_last_snapshots, load_last_snapshot, save_last_snapshot
+from snapshot_store import list_last_snapshots, list_recent_snapshots, load_last_snapshot, save_last_snapshot
 from site_pass import (
     bind_site_pass_user,
     load_site_pass,
@@ -2616,6 +2616,9 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         t("start_welcome"),
         reply_markup=build_start_keyboard(user_id),
     )
+    payload = get_cached_webapp_payload(user_id) or {}
+    if payload.get("passport_access") == "full" and not payload.get("passport_delivered"):
+        await fulfill_passport_request(context.bot, update.effective_chat.id, user_id, notify_missing=False)
 
 
 def build_portal_menu() -> InlineKeyboardMarkup:
@@ -2920,12 +2923,99 @@ def _passport_pdf_filename() -> str:
     return "Soul_Passport.pdf" if is_en() else "Паспорт_души.pdf"
 
 
+_passport_opening: set[int] = set()
+
+
+def passport_packet(user_id: int) -> dict | None:
+    """Собирает актуальный паспорт из сохранённых имени и даты, а не из старого снимка."""
+    stored = dict(user_storage.get(user_id) or {})
+    payload = get_cached_webapp_payload(user_id) or {}
+    profile = payload.get("profile") if isinstance(payload.get("profile"), dict) else {}
+    fio = stored.get("fio") or profile.get("fio")
+    birth = stored.get("birth_date") or profile.get("birth_date")
+    identity = _identity_from_fio(fio, birth)
+    if not identity:
+        return None
+    calc_snapshot = dict(stored.get("calc_snapshot") or {})
+    try:
+        _, narrative = build_user_narrative(
+            identity["last"], identity["first"], identity["middle"],
+            identity["day"], identity["month"], identity["year"],
+        )
+        calc_snapshot["narrative"] = narrative
+    except Exception as exc:
+        print("ERROR passport packet:", exc)
+        traceback.print_exc()
+    packet = {
+        **stored,
+        "fio": identity["fio"],
+        "birth_date": identity["date"],
+        "sections": stored.get("sections") or [],
+        "calc_snapshot": calc_snapshot,
+        "site_code": stored.get("site_code") or payload.get("site_code"),
+    }
+    user_storage[user_id] = packet
+    return packet
+
+
+def mark_passport_delivered(user_id: int) -> None:
+    payload = get_cached_webapp_payload(user_id)
+    if not isinstance(payload, dict):
+        payload = {}
+    payload["passport_access"] = "full"
+    payload["passport_delivered"] = True
+    WEBAPP_PAYLOAD_CACHE[user_id] = payload
+    save_last_snapshot(user_id, payload)
+
+
+async def fulfill_passport_request(bot, chat_id: int, user_id: int, extra: dict | None = None, *, notify_missing: bool = True) -> bool:
+    """Открывает полный доступ и отправляет приложение с PDF по текущему расчёту."""
+    if user_id in _passport_opening:
+        return False
+    _passport_opening.add(user_id)
+    try:
+        if extra:
+            user_storage[user_id] = {**(user_storage.get(user_id) or {}), **extra}
+        packet = passport_packet(user_id)
+        if not packet:
+            if notify_missing:
+                await bot.send_message(chat_id=chat_id, text=t("calc_not_found"))
+            return False
+        site_code = remember_site_pass_paid(packet.get("site_code"), user_id)
+        publish_full_narrative(user_id)
+        grant_passport_promo(user_id)
+        if site_code:
+            await bot.send_message(chat_id=chat_id, text=site_unlock_text(site_code))
+        await deliver_paid_passport(bot, chat_id, user_id, packet)
+        return True
+    finally:
+        _passport_opening.discard(user_id)
+
+
+async def catch_up_paid_passports(bot) -> None:
+    """Тем, кому доступ уже открыт, а паспорт так и не дошёл, бот отправляет его сам."""
+    await asyncio.sleep(4)
+    for user_id, payload in list_recent_snapshots(36):
+        if user_id == ADMIN_ID or not isinstance(payload, dict):
+            continue
+        if payload.get("passport_access") != "full" or payload.get("passport_delivered"):
+            continue
+        print(f"catch-up passport {user_id}")
+        try:
+            await fulfill_passport_request(bot, user_id, user_id, notify_missing=False)
+        except Exception as exc:
+            print("ERROR catch-up passport:", exc)
+            traceback.print_exc()
+        await asyncio.sleep(1)
+
+
 async def deliver_paid_passport(bot, chat_id: int, user_id: int, data: dict) -> None:
     """Сначала приложение, затем PDF. Сбой файла не забирает уже открытый паспорт."""
     app_sent = False
     try:
         await send_mini_app_offer(user_id, bot=bot, chat_id=chat_id)
         app_sent = True
+        mark_passport_delivered(user_id)
     except Exception as exc:
         print("ERROR mini app offer:", exc)
         traceback.print_exc()
@@ -3047,15 +3137,7 @@ async def stars_successful_payment(update: Update, context: ContextTypes.DEFAULT
         return
 
     await message.reply_text(t("payment_confirmed"))
-    site_code = remember_site_pass_paid(
-        data.get("site_code") or context.user_data.get("site_code"),
-        user.id,
-    )
-    if site_code:
-        await message.reply_text(site_unlock_text(site_code))
-    publish_full_narrative(user.id)
-    grant_passport_promo(user.id)
-    await deliver_paid_passport(context.bot, message.chat_id, user.id, data)
+    await fulfill_passport_request(context.bot, message.chat_id, user.id, data)
     await message.reply_text(
         t("after_pdf_follow"),
         reply_markup=InlineKeyboardMarkup([
@@ -4121,32 +4203,31 @@ async def main_menu_callback(update: Update, context: ContextTypes.DEFAULT_TYPE)
     elif data == "donate_paid":
         pending = context.user_data.pop("pending_pdf", None)
         user = query.from_user
-        user_id_str = str(user.id)
         username_display = f"@{user.username}" if user.username else "без username"
-        if pending:
-            _payment_pending[user_id_str] = {
-                **pending,
-                "chat_id": query.message.chat_id,
-            }
-
-        await query.message.reply_text(t("payment_checking"))
-
-        admin_keyboard = InlineKeyboardMarkup([
-            [
-                InlineKeyboardButton("✅ Подтвердить", callback_data=f"approve_{user_id_str}"),
-                InlineKeyboardButton("❌ Отклонить", callback_data=f"reject_{user_id_str}"),
-            ]
-        ])
+        await query.message.reply_text(t("payment_confirmed"))
+        opened = await fulfill_passport_request(
+            context.bot,
+            query.message.chat_id,
+            user.id,
+            pending,
+        )
+        if opened:
+            warm_keyboard = InlineKeyboardMarkup([
+                [InlineKeyboardButton(t("btn_new_calc"), callback_data="get_stats")],
+                [InlineKeyboardButton(t("btn_share"), callback_data="share_bot")],
+                [InlineKeyboardButton(t("btn_feedback"), callback_data="feedback_open")],
+                [InlineKeyboardButton(t("btn_consult"), callback_data="consult_higher_self")],
+            ])
+            await query.message.reply_text(t("after_pdf"), reply_markup=warm_keyboard)
         await context.bot.send_message(
             chat_id=ADMIN_ID,
             text=(
-                f"💸 Новый платёж\n\n"
+                f"💸 Запрос на паспорт\n\n"
                 f"Имя: {user.full_name}\n"
                 f"Username: {username_display}\n"
                 f"ID: {user.id}\n"
-                "Формат: PDF"
+                "Доступ открыт, приложение и PDF отправлены."
             ),
-            reply_markup=admin_keyboard,
         )
     elif data == "back_menu":
         warm_text = (
@@ -4342,17 +4423,8 @@ async def admin_payment_callback(update: Update, context: ContextTypes.DEFAULT_T
             chat_id=user_id,
             text=t("payment_confirmed"),
         )
-        stored = user_storage.get(user_id) or {}
-        site_code = remember_site_pass_paid(
-            data.get("site_code") or stored.get("site_code"),
-            user_id,
-        )
-        if site_code:
-            await context.bot.send_message(chat_id=user_id, text=site_unlock_text(site_code))
-        publish_full_narrative(user_id)
-        grant_passport_promo(user_id)
         print(f"📄 SEND FORMAT TO: {user_id} (pdf)")
-        await deliver_paid_passport(context.bot, user_id, user_id, data)
+        await fulfill_passport_request(context.bot, user_id, user_id, data)
         warm_keyboard = InlineKeyboardMarkup([
             [InlineKeyboardButton(t("btn_new_calc"), callback_data="get_stats")],
             [InlineKeyboardButton(t("btn_share"), callback_data="share_bot")],
@@ -4999,7 +5071,8 @@ async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE, identi
 
         compact_result = build_webapp_compact_payload(user_result, calc_snapshot, fio, birth_date)
         _narrative = calc_snapshot.get("narrative")
-        _paid_now = has_practitioner_access(_uid) or (is_en() and passport_is_free_for(update.effective_user))
+        already_full = (get_cached_webapp_payload(_uid) or {}).get("passport_access") == "full"
+        _paid_now = already_full or has_practitioner_access(_uid) or (is_en() and passport_is_free_for(update.effective_user))
         if isinstance(_narrative, dict):
             compact_result["passport_v2"] = visible_narrative(_narrative, _paid_now)
             compact_result["passport_access"] = "full" if _paid_now else "basic"
@@ -5042,6 +5115,11 @@ async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE, identi
                 pdf_sections,
                 calc_snapshot,
             )
+            return
+
+        if already_full:
+            await update.message.reply_text("Разбор готов. Открываю полный паспорт.")
+            await fulfill_passport_request(context.bot, update.effective_chat.id, _uid)
             return
 
         if is_en():
@@ -5334,7 +5412,10 @@ def main():
 
     init_practitioner_store()
 
-    app = ApplicationBuilder().token(TOKEN).build()
+    async def _post_init(application):
+        asyncio.create_task(catch_up_paid_passports(application.bot))
+
+    app = ApplicationBuilder().token(TOKEN).post_init(_post_init).build()
     register_retention_jobs(app)
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("appss_verify", appss_verify_cmd))
