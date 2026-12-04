@@ -32,6 +32,7 @@ body {
 }
 
 button, input { font-family: inherit; }
+button { -webkit-appearance: none; appearance: none; }
 button:focus-visible, input:focus-visible, a:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
@@ -357,7 +358,7 @@ button:focus-visible, input:focus-visible, a:focus-visible {
 
 .story-card, .pair-card {
   background: var(--card);
-  border: 1px solid var(--border);
+  border: 0;
   border-radius: 22px;
   padding: 16px;
 }
@@ -427,7 +428,7 @@ button:focus-visible, input:focus-visible, a:focus-visible {
 .pair-form fieldset {
   margin: 0;
   padding: 12px;
-  border: 1px solid var(--border);
+  border: 0;
   border-radius: 22px;
 }
 .pair-form legend { padding: 0 6px; color: var(--gold, #d5b277); }
@@ -445,7 +446,7 @@ button:focus-visible, input:focus-visible, a:focus-visible {
 }
 .pair-card {
   background: var(--card);
-  border: 1px solid var(--border);
+  border: 0;
   border-radius: 22px;
   padding: 16px;
 }
@@ -467,7 +468,7 @@ button:focus-visible, input:focus-visible, a:focus-visible {
 
 .sphere-card {
   background: var(--card);
-  border: 1px solid var(--border);
+  border: 0;
   border-radius: 22px;
   overflow: hidden;
 }
@@ -549,7 +550,7 @@ button:focus-visible, input:focus-visible, a:focus-visible {
 
 .cycle-hero {
   background: var(--card);
-  border: 1px solid var(--border);
+  border: 0;
   border-radius: 22px;
   padding: 14px;
   margin-bottom: 4px;
@@ -625,7 +626,7 @@ button:focus-visible, input:focus-visible, a:focus-visible {
 
 .matrix-wrap {
   background: var(--card);
-  border: 1px solid var(--border);
+  border: 0;
   border-radius: 22px;
   overflow: hidden;
 }
@@ -775,13 +776,80 @@ button:focus-visible, input:focus-visible, a:focus-visible {
 .filter-row { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px; }
 .filter-chip { flex: 0 0 auto; border-radius: 999px; padding: 8px 12px; color: var(--muted); font-weight: 600; }
 .filter-chip.on { background: var(--accent); color: var(--ink); border-color: var(--accent); }
-.atlas-sub { font-size: 22px; margin-top: 18px; }
-.atlas-hit { width: 100%; text-align: left; cursor: pointer; color: inherit; font: inherit; }
-.atlas-link { background: var(--accent-soft); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; margin: 8px 0 14px; }
+.atlas-search { position: relative; margin: 2px 0 12px; }
+.atlas-search input {
+  width: 100%;
+  min-height: 48px;
+  font-size: 16px;
+  border-radius: 14px;
+  border: 0;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text);
+  padding: 0 46px 0 14px;
+}
+.atlas-clear {
+  position: absolute;
+  right: 6px;
+  top: 6px;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+.atlas-clear[hidden] { display: none; }
+.atlas-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 12px; }
+.atlas-switch button {
+  min-height: 44px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--muted);
+  font: 600 15px/1 var(--sans);
+  cursor: pointer;
+}
+.atlas-switch button.on { background: var(--accent); color: var(--ink); }
+.atlas-rows, .atlas-tiles { display: grid; }
+.atlas-row, .atlas-tile {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 12px 2px;
+  border: 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.atlas-row { flex-direction: column; align-items: flex-start; gap: 2px; }
+.atlas-row strong, .atlas-tile span { font-size: 16px; font-weight: 600; }
+.atlas-row span {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.atlas-tile b { color: var(--accent); font-weight: 600; white-space: nowrap; }
+.atlas-empty { color: var(--muted); margin: 8px 0 0; }
+.atlas-card-title { font-family: var(--serif); font-size: 28px; font-weight: 500; line-height: 1.15; margin: 4px 0 12px; }
+.atlas-link { background: var(--accent-soft); border: 0; border-radius: 16px; padding: 14px 16px; margin: 8px 0 14px; }
 .atlas-link h3 { font-family: var(--serif); font-size: 22px; color: var(--accent); font-weight: 500; margin-bottom: 6px; }
 .atlas-questions { margin: 8px 0 0 18px; display: grid; gap: 8px; }
 .atlas-note { font-size: 13px; margin-top: 16px; }
-.atlas-back { margin-bottom: 8px; }
+.atlas-back { margin-bottom: 8px; border: 0; background: transparent; color: var(--accent); font-weight: 700; padding: 8px 0; cursor: pointer; }
 .pair-field textarea {
   width: 100%;
   min-height: 96px;

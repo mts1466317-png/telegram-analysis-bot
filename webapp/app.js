@@ -2,6 +2,11 @@ const tg = window.Telegram?.WebApp;
 if (tg) {
   tg.ready();
   tg.expand();
+  try {
+    tg.setBackgroundColor("#05081A");
+    tg.setHeaderColor("#05081A");
+    if (tg.setBottomBarColor) tg.setBottomBarColor("#05081A");
+  } catch (err) { /* older Telegram clients */ }
 }
 
 const UI = {
@@ -175,8 +180,9 @@ let passportChapter = null;
 let navStack = [];
 let bookOpening = false;
 let effectiveUid = "";
-const atlas = { q: "", category: "", detailId: "" };
+const atlas = { q: "", pane: "mine", category: "", detailId: "", focus: null, focusKey: "", categories: null };
 let atlasTimer = 0;
+let atlasRequest = 0;
 
 function visibleTabs() {
   if (L.lang === "en") return TAB_IDS.filter((id) => id !== "atlas");
@@ -1056,19 +1062,18 @@ function atlasPerson() {
   return { fio: profile.fio, date: profile.birth_date };
 }
 
-function atlasTeaser(text) {
-  const value = String(text || "").trim();
-  if (value.length <= 140) return value;
-  return value.slice(0, 137).trim() + "…";
+function atlasRows(items) {
+  return `<div class="atlas-rows">${items.map((item) => `<button type="button" class="atlas-row" data-symptom="${escapeHtml(item.id)}">
+      <strong>${escapeHtml(item.title || "")}</strong>
+      <span>${escapeHtml(item.emotional_root || "")}</span>
+    </button>`).join("")}</div>`;
 }
 
-function atlasList(items) {
-  if (!items.length) return `<p class="muted">Ничего не нашлось. Попробуйте другое слово: поясница, сон, тревога.</p>`;
-  return items.map((item) => `<button type="button" class="story-card atlas-hit" data-symptom="${escapeHtml(item.id)}">
-      <p class="pair-k">${escapeHtml(item.category || "")}</p>
-      <h3>${escapeHtml(item.title || "")}</h3>
-      <p>${escapeHtml(atlasTeaser(item.emotional_root))}</p>
-    </button>`).join("");
+function atlasTiles(categories) {
+  return `<div class="atlas-tiles">${categories.map((item) => `<button type="button" class="atlas-tile" data-category="${escapeHtml(item.category || "")}">
+      <span>${escapeHtml(item.category || "")}</span>
+      <b>· ${escapeHtml(item.count)}</b>
+    </button>`).join("")}</div>`;
 }
 
 function atlasCard(detail) {
@@ -1076,9 +1081,9 @@ function atlasCard(detail) {
   const link = detail.personal_link
     ? `<article class="atlas-link"><h3>${escapeHtml(detail.personal_link.headline || "")}</h3><p>${escapeHtml(detail.personal_link.text || "")}</p></article>`
     : "";
-  return `<button type="button" class="btn-ghost atlas-back" id="atlas-back">← К атласу</button>
+  return `<button type="button" class="btn-ghost atlas-back" id="atlas-back">← Назад</button>
     <p class="pair-k">${escapeHtml(detail.category || "")}</p>
-    <h2 class="pair-title">${escapeHtml(detail.title || "")}</h2>
+    <h2 class="atlas-card-title">${escapeHtml(detail.title || "")}</h2>
     ${link}
     <article class="story-card"><h3>Эмоциональный корень</h3><p>${escapeHtml(detail.emotional_root || "")}</p></article>
     <article class="story-card"><h3>Внутренний конфликт</h3><p>${escapeHtml(detail.inner_conflict || "")}</p></article>
@@ -1090,50 +1095,100 @@ function atlasCard(detail) {
 
 function renderAtlas() {
   if (atlas.detailId) return `<div id="atlas-detail"><p class="muted">Открываем карточку…</p></div>`;
-  return `<h2 class="pair-title">Атлас психосоматики</h2>
-    <label class="pair-field">Симптом или состояние
-      <input id="atlas-q" type="search" enterkeyhint="search" placeholder="Поясница, бессонница, прокрастинация…" value="${escapeHtml(atlas.q)}">
-    </label>
-    <div class="filter-row" id="atlas-cats"></div>
-    <h3 class="pair-title atlas-sub">Твои зоны внимания</h3>
-    <div id="atlas-focus"><p class="muted">Собираем личную подборку…</p></div>
-    <div id="atlas-list"></div>`;
+  const clearHidden = atlas.q.trim() ? "" : " hidden";
+  return `<div class="atlas-search">
+      <input id="atlas-q" type="text" enterkeyhint="search" autocomplete="off" placeholder="Поясница, бессонница, прокрастинация…" value="${escapeHtml(atlas.q)}">
+      <button type="button" id="atlas-clear" class="atlas-clear" aria-label="Очистить"${clearHidden}>×</button>
+    </div>
+    <div id="atlas-stage"></div>`;
 }
 
-async function paintAtlas() {
-  const cats = document.getElementById("atlas-cats");
-  const focus = document.getElementById("atlas-focus");
-  const list = document.getElementById("atlas-list");
-  if (!cats || !list) return;
-  const query = new URLSearchParams();
-  if (atlas.q) query.set("q", atlas.q);
-  if (atlas.category) query.set("category", atlas.category);
+async function paintAtlasMine(ticket) {
+  const pane = document.getElementById("atlas-pane");
+  if (!pane) return;
+  const key = `${atlasPerson().fio}|${atlasPerson().date}`;
   try {
-    const [catRes, searchRes, focusRes] = await Promise.all([
-      fetch("/api/atlas/categories"),
-      fetch("/api/atlas/search?" + query.toString()),
-      fetch("/api/atlas/personal-focus", {
+    if (!atlas.focus || atlas.focusKey !== key) {
+      const response = await fetch("/api/atlas/personal-focus", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(atlasPerson()),
-      }),
-    ]);
-    const categories = catRes.ok ? await catRes.json() : [];
-    const items = searchRes.ok ? await searchRes.json() : [];
-    const mine = focusRes.ok ? await focusRes.json() : [];
-    const chips = [{ category: "", count: "" }, ...(Array.isArray(categories) ? categories : [])];
-    cats.innerHTML = chips.map((item) => {
-      const on = (item.category || "") === atlas.category;
-      const label = item.category ? `${item.category}${item.count ? " · " + item.count : ""}` : "Все";
-      return `<button type="button" class="filter-chip${on ? " on" : ""}" data-category="${escapeHtml(item.category || "")}">${escapeHtml(label)}</button>`;
-    }).join("");
-    focus.innerHTML = Array.isArray(mine) && mine.length
-      ? atlasList(mine)
-      : `<p class="muted">Для этого паспорта отдельные зоны не выделились. Можно искать по симптому.</p>`;
-    list.innerHTML = atlasList(Array.isArray(items) ? items : []);
+      });
+      const data = await response.json();
+      if (ticket !== atlasRequest) return;
+      atlas.focus = Array.isArray(data) ? data : [];
+      atlas.focusKey = key;
+    }
+    const host = document.getElementById("atlas-pane");
+    if (ticket !== atlasRequest || !host) return;
+    host.innerHTML = atlas.focus.length
+      ? atlasRows(atlas.focus)
+      : `<p class="atlas-empty">Для этого паспорта отдельные зоны не выделились.</p>`;
   } catch (err) {
-    list.innerHTML = `<p class="muted">Атлас сейчас не открылся. Попробуйте ещё раз.</p>`;
+    if (ticket !== atlasRequest) return;
+    const host = document.getElementById("atlas-pane");
+    if (host) host.innerHTML = `<p class="atlas-empty">Подборка сейчас не открылась.</p>`;
   }
+}
+
+async function paintAtlasAll(ticket) {
+  const pane = document.getElementById("atlas-pane");
+  if (!pane) return;
+  try {
+    if (!atlas.category) {
+      if (!atlas.categories) {
+        const response = await fetch("/api/atlas/categories");
+        const data = await response.json();
+        if (ticket !== atlasRequest) return;
+        atlas.categories = Array.isArray(data) ? data : [];
+      }
+      const host = document.getElementById("atlas-pane");
+      if (ticket !== atlasRequest || !host) return;
+      host.innerHTML = atlas.categories.length
+        ? atlasTiles(atlas.categories)
+        : `<p class="atlas-empty">Категории сейчас не открылись.</p>`;
+      return;
+    }
+    const response = await fetch("/api/atlas/search?category=" + encodeURIComponent(atlas.category));
+    const items = await response.json();
+    if (ticket !== atlasRequest) return;
+    const host = document.getElementById("atlas-pane");
+    if (!host) return;
+    host.innerHTML = `<button type="button" class="btn-ghost atlas-back" data-atlas-up="1">← Назад</button>${atlasRows(Array.isArray(items) ? items : [])}`;
+  } catch (err) {
+    if (ticket !== atlasRequest) return;
+    const host = document.getElementById("atlas-pane");
+    if (host) host.innerHTML = `<p class="atlas-empty">Список сейчас не открылся.</p>`;
+  }
+}
+
+async function paintAtlas() {
+  const stage = document.getElementById("atlas-stage");
+  if (!stage) return;
+  const q = atlas.q.trim();
+  const ticket = ++atlasRequest;
+  if (q) {
+    try {
+      const response = await fetch("/api/atlas/search?q=" + encodeURIComponent(q));
+      const items = await response.json();
+      if (ticket !== atlasRequest || atlas.q.trim() !== q) return;
+      stage.innerHTML = Array.isArray(items) && items.length
+        ? atlasRows(items)
+        : `<p class="atlas-empty">Ничего не найдено, попробуйте другое слово (например: спина, сон, тревога)</p>`;
+    } catch (err) {
+      if (ticket !== atlasRequest) return;
+      stage.innerHTML = `<p class="atlas-empty">Поиск сейчас не ответил. Попробуйте ещё раз.</p>`;
+    }
+    return;
+  }
+  const mineOn = atlas.pane !== "all";
+  stage.innerHTML = `<div class="atlas-switch" role="tablist">
+      <button type="button" data-pane="mine" class="${mineOn ? "on" : ""}" role="tab" aria-selected="${mineOn}">Мои зоны</button>
+      <button type="button" data-pane="all" class="${mineOn ? "" : "on"}" role="tab" aria-selected="${!mineOn}">Весь атлас</button>
+    </div>
+    <div id="atlas-pane"></div>`;
+  if (mineOn) await paintAtlasMine(ticket);
+  else await paintAtlasAll(ticket);
 }
 
 async function openAtlasCard(id) {
@@ -1147,40 +1202,64 @@ async function openAtlasCard(id) {
     });
     const detail = await response.json();
     if (!response.ok || !detail.title) {
-      root.innerHTML = `<button type="button" class="btn-ghost atlas-back" id="atlas-back">← К атласу</button><p class="muted">${escapeHtml(detail.error || "Карточка не открылась.")}</p>`;
+      root.innerHTML = `<button type="button" class="btn-ghost atlas-back" id="atlas-back">← Назад</button><p class="muted">${escapeHtml(detail.error || "Карточка не открылась.")}</p>`;
       return;
     }
     root.innerHTML = atlasCard(detail);
   } catch (err) {
-    root.innerHTML = `<button type="button" class="btn-ghost atlas-back" id="atlas-back">← К атласу</button><p class="muted">Карточка не открылась.</p>`;
+    root.innerHTML = `<button type="button" class="btn-ghost atlas-back" id="atlas-back">← Назад</button><p class="muted">Карточка не открылась.</p>`;
   }
 }
 
 function bindAtlas() {
   if (atlas.detailId) {
     openAtlasCard(atlas.detailId);
-    document.getElementById("atlas-detail")?.addEventListener("click", (event) => {
-      if (event.target.closest("#atlas-back")) {
-        atlas.detailId = "";
-        showTab("atlas", { remember: false });
-      }
-    });
     return;
   }
   paintAtlas();
   const input = document.getElementById("atlas-q");
   input?.addEventListener("input", () => {
     atlas.q = input.value;
+    const clear = document.getElementById("atlas-clear");
+    if (clear) clear.hidden = !input.value.trim();
     window.clearTimeout(atlasTimer);
-    atlasTimer = window.setTimeout(() => paintAtlas(), 180);
+    atlasTimer = window.setTimeout(() => paintAtlas(), 200);
   });
 }
 
 function atlasClick(event) {
-  if (activeTab !== "atlas" || atlas.detailId) return;
-  const chip = event.target.closest("[data-category]");
-  if (chip && chip.closest("#atlas-cats")) {
-    atlas.category = chip.dataset.category || "";
+  if (activeTab !== "atlas") return;
+  if (event.target.closest("#atlas-back")) {
+    atlas.detailId = "";
+    showTab("atlas", { remember: false });
+    return;
+  }
+  if (atlas.detailId) return;
+  if (event.target.closest("#atlas-clear")) {
+    atlas.q = "";
+    const input = document.getElementById("atlas-q");
+    if (input) input.value = "";
+    const clear = document.getElementById("atlas-clear");
+    if (clear) clear.hidden = true;
+    window.clearTimeout(atlasTimer);
+    paintAtlas();
+    return;
+  }
+  const pane = event.target.closest("[data-pane]");
+  if (pane) {
+    atlas.pane = pane.dataset.pane === "all" ? "all" : "mine";
+    atlas.category = "";
+    paintAtlas();
+    return;
+  }
+  if (event.target.closest("[data-atlas-up]")) {
+    atlas.category = "";
+    paintAtlas();
+    return;
+  }
+  const tile = event.target.closest(".atlas-tile");
+  if (tile) {
+    atlas.category = tile.dataset.category || "";
     paintAtlas();
     return;
   }

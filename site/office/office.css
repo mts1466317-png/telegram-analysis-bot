@@ -353,15 +353,28 @@ option{background:#0a0d22;color:var(--parchment)}
 .reading-stack{display:grid;gap:22px}
 .reading-h{font-family:var(--serif);font-weight:500;font-size:clamp(28px,3vw,40px);line-height:1.25;margin:0 0 12px}
 .fine{color:var(--slate-dim);font-size:13px;line-height:1.5}
-.atlas-sub{font-size:clamp(24px,3vw,32px);margin-top:8px}
-.atlas-hit{display:block;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer}
-.atlas-cats{margin:14px 0;display:flex;flex-wrap:wrap;gap:8px}
-.atlas-chip{border:1px solid rgba(217,181,108,.28);background:transparent;color:var(--parchment);border-radius:999px;padding:8px 12px;font:500 13px/1.2 var(--sans);cursor:pointer}
-.atlas-chip.on{background:rgba(217,181,108,.16);color:var(--gold-light);border-color:rgba(217,181,108,.55)}
-.atlas-link{border:1px solid rgba(217,181,108,.45);background:rgba(217,181,108,.1);border-radius:16px;padding:16px 18px}
-.atlas-link h3{font-family:var(--serif);color:var(--gold-light);font-weight:500;font-size:clamp(24px,3vw,32px);margin:0 0 8px}
+.atlas-search{position:relative;margin:0 0 14px}
+.atlas-search input,.atlas-search #atlas-q{width:100%;min-height:48px;font-size:16px;border:0;border-radius:14px;background:rgba(255,255,255,.06);color:var(--parchment);padding:0 46px 0 14px}
+.atlas-clear{position:absolute;right:6px;top:6px;width:36px;height:36px;border:0;border-radius:10px;background:transparent;color:var(--slate);font-size:22px;line-height:1;cursor:pointer}
+.atlas-clear[hidden]{display:none}
+.atlas-switch{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0 0 8px}
+.atlas-switch button{min-height:44px;border:0;border-radius:999px;background:rgba(255,255,255,.05);color:var(--slate);font:600 15px/1 var(--sans);cursor:pointer}
+.atlas-switch button.on{background:var(--gold);color:#1A1408}
+.atlas-rows,.atlas-tiles{display:grid}
+.atlas-row,.atlas-tile{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:52px;padding:12px 2px;border:0;border-bottom:1px solid rgba(255,255,255,.08);border-radius:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.atlas-row{flex-direction:column;align-items:flex-start;gap:2px}
+.atlas-row strong,.atlas-tile span{font-size:16px;font-weight:600}
+.atlas-row span{color:var(--slate);font-size:14px;line-height:1.35;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.atlas-tile b{color:var(--gold-light);font-weight:600;white-space:nowrap}
+.atlas-empty{color:var(--slate);margin:8px 0 0}
+.atlas-back{border:0;background:transparent;color:var(--gold-light);font:700 15px/1 var(--sans);padding:8px 0 12px;cursor:pointer}
+.atlas-card-title{font-family:var(--serif);font-weight:500;font-size:clamp(26px,4vw,34px);line-height:1.15;margin:0 0 12px}
+.atlas-block{padding:4px 0 8px;border:0;background:transparent}
+.atlas-block h3{font-family:var(--serif);font-weight:500;font-size:22px;margin:12px 0 6px}
+.atlas-block p{margin:0 0 8px;line-height:1.6}
+.atlas-link{border:0;background:rgba(217,181,108,.12);border-radius:16px;padding:16px 18px}
+.atlas-link h3{font-family:var(--serif);color:var(--gold-light);font-weight:500;font-size:clamp(22px,3vw,28px);margin:0 0 8px}
 .atlas-questions{margin:8px 0 12px 18px;display:grid;gap:8px}
-#atlas-q{width:100%;min-height:48px;font-size:16px}
 .reading-date{font-family:var(--mono);font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--slate)}
 .reading-card p{max-width:62ch;margin:0 0 18px;font-size:17px;line-height:1.8;font-weight:400;letter-spacing:.012em}
 .reading-k{font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--gold);margin:26px 0 8px;max-width:none;line-height:1.4}
@@ -985,7 +998,7 @@ main > section.is-on{display:block;min-height:100svh}
 .step.act{border-left:1px solid rgba(255,255,255,.08)}
 .doc{background:transparent;border:0;box-shadow:none;border-radius:0}
 .doc-guilloche{opacity:.08}
-.reading-card{padding:22px 22px 8px}
+.reading-card{padding:22px 22px 8px;border:0;box-shadow:none}
 .toc{border:1px solid rgba(255,255,255,.08);border-radius:16px;padding:6px 18px;background:rgba(255,255,255,.03)}
 .tabs{
   gap:4px;padding:4px;border:1px solid rgba(255,255,255,.1);border-radius:999px;

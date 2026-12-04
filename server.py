@@ -183,6 +183,7 @@ except Exception as _menu_exc:
     print(f"⚠️ меню команд не настроено ({_menu_exc})")
 
 app = Flask(__name__)
+app.config["JSON_AS_ASCII"] = False
 WEBAPP_DIR = os.path.join(os.path.dirname(__file__), "webapp")
 SITE_DIR = os.path.join(os.path.dirname(__file__), "site")
 BOT_USERNAME = tg_app.bot.username or ""
@@ -312,10 +313,14 @@ def api_atlas_categories():
 
 @app.route("/api/atlas/search", methods=["GET"])
 def api_atlas_search():
-    return jsonify(psychosomatics_atlas.search_atlas(
+    results = psychosomatics_atlas.search_atlas(
         request.args.get("q", ""),
         request.args.get("category", ""),
-    ))
+    )
+    return Response(
+        json.dumps(results, ensure_ascii=False),
+        mimetype="application/json; charset=utf-8",
+    )
 
 
 @app.route("/api/atlas/personal-focus", methods=["POST"])
