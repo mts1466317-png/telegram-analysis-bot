@@ -163,9 +163,9 @@ const backCoverBtn = document.getElementById("back-cover-btn");
 const TAB_IDS = ["today", "passport", "atlas", "pair", "brand", "pdf", "chronicle"];
 const TAB_COLOR = {
   today: "#F6C15B",
-  passport: "#E07A86",
+  passport: "#E23D4A",
   atlas: "#3CB8C4",
-  pair: "#F08BB5",
+  pair: "#FF7A1A",
   brand: "#C9A4FF",
   pdf: "#7EB6FF",
   chancellery: "#E9C97B",
