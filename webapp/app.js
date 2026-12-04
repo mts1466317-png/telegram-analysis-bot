@@ -478,9 +478,20 @@ function sealState(desk) {
   ].map(([id, title, genitive, open]) => ({ id, title, genitive, open, phase }));
 }
 
+const TODAY_ORDER = {
+  "Семилетний этап": 0,
+  "Seven-year stage": 0,
+  "Личный день": 1,
+  "Day": 1,
+  "Личный месяц": 2,
+  "Month": 2,
+  "Личный год": 3,
+  "Year": 3,
+};
+
 function renderToday() {
   const today = reading?.tabs?.today || {};
-  const cards = (today.cards || []).map((row) => `<article class="story-card">
+  const cards = (today.cards || []).slice().sort((a, b) => (TODAY_ORDER[a.horizon] ?? 9) - (TODAY_ORDER[b.horizon] ?? 9)).map((row) => `<article class="story-card">
       <p class="pair-k">${escapeHtml(row.horizon || "")}</p>
       <h3>${escapeHtml(row.period || "")}</h3>
       <p>${escapeHtml(row.focus || "")}</p>
