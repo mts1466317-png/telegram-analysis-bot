@@ -581,33 +581,92 @@ function chapterTitle(title) {
   return String(title || "").replace(/^\d+\.\s*/, "");
 }
 
+const TOC_COLOR = ["#5B4B9E", "#B07E28", "#2E8090", "#7D5BA6", "#96485E", "#4F7A3E", "#345E8C", "#2E7D87", "#C9A24B"];
+const SPHERE_PREP = {
+  1: "одной сфере", 2: "двум сферам", 3: "трём сферам", 4: "четырём сферам", 5: "пяти сферам",
+  6: "шести сферам", 7: "семи сферам", 8: "восьми сферам", 9: "девяти сферам",
+};
+const TOC_DESC = {
+  ru: {
+    layer_1: "характер, решения и жизненная задача",
+    layer_2: "сильные стороны и их уровень",
+    layer_3: "таланты, желания, первое впечатление и опора на семью",
+    layer_4: "физический ресурс, эмоции, мышление, зрелость и семейный сценарий",
+    layer_5: "уроки перемен, навыки и главный вызов",
+    layer_6: "дело, деньги и отношения: роль в обществе и профессии",
+    layer_7: "циклы жизни · четыре периода · итог",
+    layer_8: "телесный паттерн, зона сигнала и триггер зажима",
+    synthesis: "как качества складываются в одну формулу",
+  },
+  en: {
+    layer_1: "character, decisions, and the life task",
+    layer_2: "strengths and their level",
+    layer_3: "talents, wishes, first impression, and family support",
+    layer_4: "body, feelings, thinking, steadiness, and the family pattern",
+    layer_5: "the lesson, the skills, and the main challenge",
+    layer_6: "your role, money, and a close relationship",
+    layer_7: "today's rhythms, four periods, and the summary",
+    layer_8: "the body pattern, the first signal, and the feeling that tightens",
+    synthesis: "how the qualities come together",
+  },
+};
+
+function tocDescription(section, id) {
+  if (id === "layer_2" && L.lang !== "en" && Array.isArray(section?.lines) && SPHERE_PREP[section.lines.length]) {
+    return `сильные стороны и их уровень по ${SPHERE_PREP[section.lines.length]}`;
+  }
+  const pack = L.lang === "en" ? TOC_DESC.en : TOC_DESC.ru;
+  return pack[id] || "";
+}
+
+function tocLine(index, title, desc, locked) {
+  const num = String(index + 1).padStart(2, "0");
+  return `<button type="button" class="toc-line${locked ? " is-locked" : ""}" data-chapter="${index}" style="--c:${TOC_COLOR[index % TOC_COLOR.length]}">
+      <span class="toc-badge">${num}</span>
+      <span class="toc-title">${escapeHtml(title)}</span>
+      <span class="toc-desc">${escapeHtml(desc)}</span>
+    </button>`;
+}
+
 function renderPassport() {
   const tab = reading?.tabs?.passport || {};
   const sections = tab.sections || [];
   const synthesis = tab.synthesis || {};
-  const contentsLabel = L.lang === "en" ? "Contents" : "Оглавление";
+  const contentsLabel = L.lang === "en" ? "Contents" : "Содержание";
   if (passportChapter !== null) {
     const body = passportChapter >= sections.length
       ? (synthesis.locked ? lockedCard(synthesis.title, synthesis.teaser) : openCard(synthesis))
       : renderSection(sections[passportChapter]);
     return `<button type="button" class="toc-back" id="toc-back">${escapeHtml(contentsLabel)}</button>${body}`;
   }
-  const rows = sections.map((section, index) => `<button type="button" class="toc-row${section.locked ? " is-locked" : ""}" data-chapter="${index}">
-      <span class="toc-num">${String(index + 1).padStart(2, "0")}</span>
-      <span class="toc-name">${escapeHtml(chapterTitle(section.title))}</span>
-      <span class="toc-mark">${section.locked ? "·" : ""}</span>
-    </button>`).join("");
+  const rows = sections.map((section, index) => tocLine(
+    index,
+    chapterTitle(section.title),
+    tocDescription(section, section.id),
+    section.locked,
+  )).join("");
   const closingIndex = sections.length;
-  const closingTitle = chapterTitle(synthesis.title) || (L.lang === "en" ? "Balance" : "Итог");
+  const closingTitle = chapterTitle(synthesis.title) || (L.lang === "en" ? "Summary" : "Итог");
+  const kicker = L.lang === "en" ? "Soul Passport" : "Паспорт души";
+  const legendTitle = L.lang === "en" ? "How the document is built" : "Как устроен документ";
+  const legendHow = L.lang === "en" ? "the quality itself: what is built into your nature." : "суть качества: что встроено в твою природу.";
+  const legendRisk = L.lang === "en" ? "what to watch, and what can get in the way." : "на что смотреть внимательно и что может мешать.";
+  const legendRec = L.lang === "en" ? "what helps, and which steps work." : "что помогает и какие шаги работают.";
   return `${identityCard()}
-    <p class="toc-label">${escapeHtml(contentsLabel)}</p>
+    <div class="toc-head">
+      <p class="toc-kicker">${escapeHtml(kicker)}</p>
+      <h2 class="toc-h">${escapeHtml(contentsLabel)}</h2>
+      <div class="toc-rule"></div>
+    </div>
     <nav class="toc" aria-label="${escapeHtml(contentsLabel)}">${rows}
-      <button type="button" class="toc-row${synthesis.locked ? " is-locked" : ""}" data-chapter="${closingIndex}">
-        <span class="toc-num">${String(closingIndex + 1).padStart(2, "0")}</span>
-        <span class="toc-name">${escapeHtml(closingTitle)}</span>
-        <span class="toc-mark">${synthesis.locked ? "·" : ""}</span>
-      </button>
-    </nav>`;
+      ${tocLine(closingIndex, closingTitle, tocDescription(synthesis, "synthesis"), synthesis.locked)}
+    </nav>
+    <aside class="toc-legend">
+      <h3>${escapeHtml(legendTitle)}</h3>
+      <p><span class="lg-chip lg-how"></span><b>${escapeHtml(L.how)}</b> — ${escapeHtml(legendHow)}</p>
+      <p><span class="lg-chip lg-risk"></span><b>${escapeHtml(L.risks)}</b> — ${escapeHtml(legendRisk)}</p>
+      <p><span class="lg-chip lg-rec"></span><b>${escapeHtml(L.advice)}</b> — ${escapeHtml(legendRec)}</p>
+    </aside>`;
 }
 
 function bindPassport() {

@@ -683,33 +683,78 @@ button:focus-visible, input:focus-visible, a:focus-visible {
   padding: 32px 16px;
 }
 
-.toc-label {
-  margin: 18px 0 0;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.16em;
+.toc-head { margin-top: 22px; }
+.toc-kicker {
+  margin: 0 0 6px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.26em;
   text-transform: uppercase;
-  color: var(--accent);
+  color: #C9A24B;
+}
+.toc-h {
+  margin: 0 0 10px;
+  font-family: var(--serif);
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1;
+}
+.toc-rule {
+  height: 2px;
+  margin-bottom: 8px;
+  background: linear-gradient(90deg, #C9A24B 0%, rgba(201, 162, 75, 0.08) 75%);
 }
 .toc { display: flex; flex-direction: column; }
-.toc-row {
+.toc-line {
   display: grid;
-  grid-template-columns: 36px minmax(0, 1fr) 16px;
-  gap: 10px;
-  align-items: baseline;
+  grid-template-columns: 36px minmax(0, 1fr);
+  column-gap: 12px;
+  row-gap: 3px;
   width: 100%;
-  padding: 15px 0;
+  padding: 14px 0;
   border: 0;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  border-bottom: 1px dotted rgba(216, 211, 230, 0.42);
   background: transparent;
   color: var(--text);
   text-align: left;
   cursor: pointer;
 }
-.toc-num { font-family: var(--serif); font-size: 20px; color: var(--accent); }
-.toc-name { font-family: var(--serif); font-size: 22px; font-weight: 600; line-height: 1.15; }
-.toc-mark { color: var(--muted); text-align: right; }
-.toc-row.is-locked .toc-name { color: var(--muted); }
+.toc-badge {
+  grid-row: 1 / span 2;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  align-self: start;
+  background: var(--c);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 800;
+}
+.toc-title { font-family: var(--serif); font-size: 18px; font-weight: 700; line-height: 1.2; }
+.toc-desc { color: var(--muted); font-size: 13px; line-height: 1.4; }
+.toc-line.is-locked .toc-title { color: var(--muted); }
+.toc-legend {
+  margin-top: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.03);
+  padding: 14px 16px 6px;
+}
+.toc-legend h3 {
+  margin: 0 0 10px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.toc-legend p { margin: 0 0 10px; font-size: 14px; line-height: 1.45; }
+.lg-chip { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 8px; }
+.lg-how { background: #565073; }
+.lg-risk { background: #B0523A; }
+.lg-rec { background: #3D7A55; }
 .toc-back {
   border: 0;
   background: transparent;
