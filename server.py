@@ -311,11 +311,20 @@ def api_atlas_categories():
     return jsonify(psychosomatics_atlas.list_categories())
 
 
+@app.route("/api/atlas/groups", methods=["GET"])
+def api_atlas_groups():
+    return Response(
+        json.dumps(psychosomatics_atlas.list_groups(), ensure_ascii=False),
+        mimetype="application/json; charset=utf-8",
+    )
+
+
 @app.route("/api/atlas/search", methods=["GET"])
 def api_atlas_search():
     results = psychosomatics_atlas.search_atlas(
         request.args.get("q", ""),
         request.args.get("category", ""),
+        request.args.get("group_id", ""),
     )
     return Response(
         json.dumps(results, ensure_ascii=False),

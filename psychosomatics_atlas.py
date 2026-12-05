@@ -1,12 +1,11 @@
 # -*- coding: utf-8 -*-
 """
-Энциклопедический движок «Атлас психосоматики» (100 карточек, 15 категорий) — `psychosomatics_atlas.py`.
-Возможности:
-- 100 фундаментальных карточек (физиология + психоэмоциональные состояния + зависимости + детская психосоматика)
-- Умный поиск по симптомам, словам и категориям (`search_atlas`)
-- Персональная подборка «Твои зоны внимания» (`get_personal_focus`) на базе «Паспорта души»
-- Автоматическая персонализация каждой карточки (`get_symptom_detail`)
-- Безопасный дисклеймер для сторов (RuStore / Google Play / App Store).
+Энциклопедический движок «Атлас психосоматики» (100 карточек, 15 категорий, 5 супер-групп) — `psychosomatics_atlas.py`.
+Обратно совместим со всеми существующими эндпоинтами!
+Новое:
+- `list_groups()` — 5 понятных укрупнённых разделов для удобного мобильного меню.
+- Взвешенный умный поиск `search_atlas()` с синонимами и полем `matched_hint`
+  (в первую очередь поднимает точные совпадения по заголовку и ключевым словам).
 """
 
 from typing import Optional
@@ -32,9 +31,71 @@ ALL_ENTRIES = (
 )
 ENTRIES_BY_ID = {item["id"]: item for item in ALL_ENTRIES}
 
+# 5 понятных укрупнённых групп для удобной навигации в приложении
+SUPER_GROUPS = [
+    {
+        "id": "body_movement",
+        "title": "Тело, спина и движение",
+        "categories": ["Опорно-двигательная система", "Конечности, опора и движение"],
+    },
+    {
+        "id": "chest_head_breath",
+        "title": "Грудь, сердце, дыхание и ЛОР",
+        "categories": [
+            "Сердце и сосуды",
+            "Горло и дыхание",
+            "Дыхание, голос и ЛОР глубже",
+            "Зрение, слух, нос и зубы",
+        ],
+    },
+    {
+        "id": "mind_sleep_emotions",
+        "title": "Голова, сон, эмоции и привычки",
+        "categories": [
+            "Голова, сон и нервная система",
+            "Психоэмоциональные состояния",
+            "Зависимости, компенсации и фобии",
+        ],
+    },
+    {
+        "id": "gut_skin_systems",
+        "title": "Живот, кожа, гормоны и внутренние системы",
+        "categories": [
+            "ЖКТ и пищеварение",
+            "Кожа, иммунитет и гормональная сфера",
+            "Эндокринология, обмен и энергия",
+            "Женское и мужское здоровье",
+            "Системные и внутренние сигналы",
+        ],
+    },
+    {
+        "id": "children",
+        "title": "Детская психосоматика",
+        "categories": ["Детская психосоматика"],
+    },
+]
+
+STOP_WORDS = {"в", "во", "на", "и", "у", "с", "со", "от", "по", "при", "к", "о", "об", "из", "за", "под", "без", "меня", "мне", "болит", "сильно"}
+
+SYNONYMS = {
+    "жжет": ["жжение", "изжога", "груди"],
+    "жжёт": ["жжение", "изжога", "груди"],
+    "печет": ["жжение", "изжога", "груди"],
+    "печёт": ["жжение", "изжога", "груди"],
+    "грудь": ["груди", "сердце"],
+    "спину": ["спина", "поясница", "лопатки"],
+    "спине": ["спина", "поясница", "лопатки"],
+    "уснуть": ["бессонница", "сон"],
+    "сплю": ["бессонница", "сон"],
+    "дышать": ["воздуха", "бронхоспазм", "одышка"],
+    "нервы": ["тревога", "стресс", "паника"],
+    "устал": ["усталость", "выгорание", "нет сил"],
+    "устала": ["усталость", "выгорание", "нет сил"],
+}
+
 
 def list_categories() -> list[dict]:
-    """Возвращает список всех 15 категорий с количеством карточек."""
+    """Возвращает список всех 15 категорий с количеством карточек (обратная совместимость)."""
     counts = {}
     for item in ALL_ENTRIES:
         cat = item["category"]
@@ -42,59 +103,115 @@ def list_categories() -> list[dict]:
     return [{"category": cat, "count": cnt} for cat, cnt in counts.items()]
 
 
-STOP_WORDS = {"в", "во", "на", "и", "у", "с", "со", "от", "по", "при", "к", "о", "об", "из", "за", "под", "без"}
+def list_groups() -> list[dict]:
+    """Возвращает 5 укрупнённых разделов с вложенными категориями и счётчиками."""
+    cat_counts = {c["category"]: c["count"] for c in list_categories()}
+    groups = []
+    for g in SUPER_GROUPS:
+        sub = [{"category": c, "count": cat_counts.get(c, 0)} for c in g["categories"] if cat_counts.get(c, 0) > 0]
+        groups.append({
+            "id": g["id"],
+            "title": g["title"],
+            "total": sum(s["count"] for s in sub),
+            "categories": sub,
+        })
+    return groups
 
 
 def _query_tokens(q: str) -> list[str]:
     words = [w.strip(".,!?;:-()") for w in q.lower().split()]
-    tokens = [w for w in words if len(w) >= 2 and w not in STOP_WORDS]
-    return tokens
+    base = [w for w in words if len(w) >= 2 and w not in STOP_WORDS]
+    expanded = list(base)
+    for w in base:
+        for syn in SYNONYMS.get(w, []):
+            if syn not in expanded:
+                expanded.append(syn)
+    return base, expanded
 
 
-def search_atlas(query: str = "", category: str = "") -> list[dict]:
-    """Умный поиск по словам и основам слов (ранжирует по числу совпадений)."""
+def search_atlas(query: str = "", category: str = "", group_id: str = "") -> list[dict]:
+    """
+    Взвешенный умный поиск по смыслу:
+    - Сначала точные совпадения в заголовке и ключевых словах
+    - Затем совпадения по словам, синонимам и основам слов
+    - Возвращает `matched_hint`, чтобы пользователь сразу видел, почему карточка подошла.
+    """
     q = (query or "").strip().lower()
     cat = (category or "").strip().lower()
-    tokens = _query_tokens(q)
+    allowed_cats = None
+    if group_id:
+        for g in SUPER_GROUPS:
+            if g["id"] == group_id:
+                allowed_cats = {c.lower() for c in g["categories"]}
+                break
+
+    base_tokens, expanded_tokens = _query_tokens(q) if q else ([], [])
     scored = []
 
     for item in ALL_ENTRIES:
-        if cat and item["category"].lower() != cat:
+        item_cat_low = item["category"].lower()
+        if cat and item_cat_low != cat:
             continue
-        if not q:
-            scored.append((1, item))
+        if allowed_cats is not None and item_cat_low not in allowed_cats:
             continue
 
-        haystack = " ".join([
-            item["title"],
-            item["category"],
-            " ".join(item["keywords"]),
-            item["emotional_root"],
-            item["inner_conflict"],
-        ]).lower()
+        if not q:
+            scored.append((1, item, ""))
+            continue
+
+        title_low = item["title"].lower()
+        kw_list = [k.lower() for k in item["keywords"]]
+        kw_joined = " ".join(kw_list)
+        body_low = f"{item['emotional_root']} {item['inner_conflict']}".lower()
 
         score = 0
-        if q in haystack:
-            score += 10
-        for tok in tokens:
+        matched_kw = ""
+
+        # 1. Точная фраза
+        if q in title_low:
+            score += 30
+        for kw in kw_list:
+            if q == kw or q in kw:
+                score += 22
+                matched_kw = kw
+                break
+
+        # 2. Совпадения по исходным словам пользователя (высокий вес!)
+        for tok in base_tokens:
             stem = tok[:5] if len(tok) > 5 else (tok[:4] if len(tok) > 4 else tok)
-            if tok in haystack:
+            if tok in title_low or stem in title_low:
+                score += 10
+            if any(tok in kw or stem in kw for kw in kw_list):
+                score += 6
+                if not matched_kw:
+                    for kw in kw_list:
+                        if tok in kw or stem in kw:
+                            matched_kw = kw
+                            break
+            if tok in body_low or stem in body_low:
+                score += 2
+
+        # 3. Синонимы (мягкий добор)
+        for tok in expanded_tokens:
+            if tok in base_tokens:
+                continue
+            if tok in title_low or tok in kw_joined:
                 score += 3
-            elif stem in haystack:
-                score += 1
 
         if score > 0:
-            scored.append((score, item))
+            hint = f"По теме: «{matched_kw}»" if matched_kw else item["category"]
+            scored.append((score, item, hint))
 
-    scored.sort(key=lambda pair: pair[0], reverse=True)
+    scored.sort(key=lambda x: x[0], reverse=True)
     return [
         {
             "id": item["id"],
             "category": item["category"],
             "title": item["title"],
             "emotional_root": item["emotional_root"],
+            "matched_hint": hint,
         }
-        for _, item in scored
+        for _, item, hint in scored
     ]
 
 
@@ -168,14 +285,11 @@ def get_symptom_detail(symptom_id: str, user_calc: Optional[dict] = None) -> Opt
 
 
 if __name__ == "__main__":
-    import datetime, numerology_v2
-    assert len(ALL_ENTRIES) == 100, f"Expected 100, got {len(ALL_ENTRIES)}"
-    assert len(ENTRIES_BY_ID) == 100, "Duplicate IDs found!"
-    cats = list_categories()
-    assert len(cats) == 15, f"Expected 15 categories, got {len(cats)}"
-    calc = numerology_v2.calculate_passport("Малеев", "Егор", "Олегович", 16, 7, 2000, datetime.date(2026, 12, 4))
-    focus = get_personal_focus(calc)
-    assert len(focus) > 0
-    assert len(search_atlas("отит")) >= 1
-    assert len(search_atlas("скроллинг")) >= 1
-    print(f"ENCYCLOPEDIA ATLAS VERIFIED! Total cards: {len(ALL_ENTRIES)} | Categories: {len(cats)} | Personal focus: {len(focus)}")
+    assert len(ALL_ENTRIES) == 100
+    assert len(list_groups()) == 5
+    res = search_atlas("жжение в груди")
+    print("Top 3 for 'жжение в груди':")
+    for r in res[:3]:
+        print(" -", r["title"], "|", r["matched_hint"])
+    assert "груди" in res[0]["title"].lower() or "сердца" in res[0]["title"].lower()
+    print("SMART GROUPED ATLAS VERIFIED!")

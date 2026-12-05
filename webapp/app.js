@@ -191,7 +191,7 @@ let passportChapter = null;
 let navStack = [];
 let bookOpening = false;
 let effectiveUid = "";
-const atlas = { q: "", pane: "mine", category: "", detailId: "", focus: null, focusKey: "", categories: null };
+const atlas = { q: "", pane: "mine", group: "", category: "", detailId: "", focus: null, focusKey: "", groups: null };
 let atlasTimer = 0;
 let atlasRequest = 0;
 
@@ -1178,7 +1178,7 @@ function atlasPerson() {
 function atlasRows(items) {
   return `<div class="atlas-rows">${items.map((item) => `<button type="button" class="atlas-row" data-symptom="${escapeHtml(item.id)}">
       <strong>${escapeHtml(item.title || "")}</strong>
-      <span>${escapeHtml(item.emotional_root || "")}</span>
+      <span>${escapeHtml(item.matched_hint || item.emotional_root || "")}</span>
     </button>`).join("")}</div>`;
 }
 
@@ -1186,6 +1186,13 @@ function atlasTiles(categories) {
   return `<div class="atlas-tiles">${categories.map((item) => `<button type="button" class="atlas-tile" data-category="${escapeHtml(item.category || "")}">
       <span>${escapeHtml(item.category || "")}</span>
       <b>· ${escapeHtml(item.count)}</b>
+    </button>`).join("")}</div>`;
+}
+
+function atlasGroupTiles(groups) {
+  return `<div class="atlas-tiles">${groups.map((item) => `<button type="button" class="atlas-tile" data-group="${escapeHtml(item.id || "")}">
+      <span>${escapeHtml(item.title || "")}</span>
+      <b>· ${escapeHtml(item.total)}</b>
     </button>`).join("")}</div>`;
 }
 
@@ -1245,30 +1252,41 @@ async function paintAtlasMine(ticket) {
   }
 }
 
+function atlasCurrentGroup() {
+  return (atlas.groups || []).find((item) => item.id === atlas.group) || null;
+}
+
 async function paintAtlasAll(ticket) {
   const pane = document.getElementById("atlas-pane");
   if (!pane) return;
   try {
-    if (!atlas.category) {
-      if (!atlas.categories) {
-        const response = await fetch("/api/atlas/categories");
-        const data = await response.json();
-        if (ticket !== atlasRequest) return;
-        atlas.categories = Array.isArray(data) ? data : [];
-      }
-      const host = document.getElementById("atlas-pane");
-      if (ticket !== atlasRequest || !host) return;
-      host.innerHTML = atlas.categories.length
-        ? atlasTiles(atlas.categories)
-        : `<p class="atlas-empty">Категории сейчас не открылись.</p>`;
+    if (!atlas.groups) {
+      const response = await fetch("/api/atlas/groups");
+      const data = await response.json();
+      if (ticket !== atlasRequest) return;
+      atlas.groups = Array.isArray(data) ? data : [];
+    }
+    const host = document.getElementById("atlas-pane");
+    if (ticket !== atlasRequest || !host) return;
+    if (!atlas.group) {
+      host.innerHTML = atlas.groups.length
+        ? atlasGroupTiles(atlas.groups)
+        : `<p class="atlas-empty">Разделы сейчас не открылись.</p>`;
       return;
     }
+    const group = atlasCurrentGroup();
+    const subs = group?.categories || [];
+    if (!atlas.category && subs.length > 1) {
+      host.innerHTML = `<button type="button" class="btn-ghost atlas-back" data-atlas-up="1">← Назад</button>${atlasTiles(subs)}`;
+      return;
+    }
+    if (!atlas.category && subs.length === 1) atlas.category = subs[0].category || "";
     const response = await fetch("/api/atlas/search?category=" + encodeURIComponent(atlas.category));
     const items = await response.json();
     if (ticket !== atlasRequest) return;
-    const host = document.getElementById("atlas-pane");
-    if (!host) return;
-    host.innerHTML = `<button type="button" class="btn-ghost atlas-back" data-atlas-up="1">← Назад</button>${atlasRows(Array.isArray(items) ? items : [])}`;
+    const list = document.getElementById("atlas-pane");
+    if (!list) return;
+    list.innerHTML = `<button type="button" class="btn-ghost atlas-back" data-atlas-up="1">← Назад</button>${atlasRows(Array.isArray(items) ? items : [])}`;
   } catch (err) {
     if (ticket !== atlasRequest) return;
     const host = document.getElementById("atlas-pane");
@@ -1362,11 +1380,24 @@ function atlasClick(event) {
   const pane = event.target.closest("[data-pane]");
   if (pane) {
     atlas.pane = pane.dataset.pane === "all" ? "all" : "mine";
+    atlas.group = "";
     atlas.category = "";
     paintAtlas();
     return;
   }
   if (event.target.closest("[data-atlas-up]")) {
+    const group = atlasCurrentGroup();
+    if (atlas.category && group && (group.categories || []).length > 1) atlas.category = "";
+    else {
+      atlas.group = "";
+      atlas.category = "";
+    }
+    paintAtlas();
+    return;
+  }
+  const groupTile = event.target.closest("[data-group]");
+  if (groupTile) {
+    atlas.group = groupTile.dataset.group || "";
     atlas.category = "";
     paintAtlas();
     return;
