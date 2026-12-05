@@ -42,22 +42,29 @@ def list_categories() -> list[dict]:
     return [{"category": cat, "count": cnt} for cat, cnt in counts.items()]
 
 
+STOP_WORDS = {"в", "во", "на", "и", "у", "с", "со", "от", "по", "при", "к", "о", "об", "из", "за", "под", "без"}
+
+
+def _query_tokens(q: str) -> list[str]:
+    words = [w.strip(".,!?;:-()") for w in q.lower().split()]
+    tokens = [w for w in words if len(w) >= 2 and w not in STOP_WORDS]
+    return tokens
+
+
 def search_atlas(query: str = "", category: str = "") -> list[dict]:
-    """Ищет карточки по ключевым словам, названию, тексту или категории."""
+    """Умный поиск по словам и основам слов (ранжирует по числу совпадений)."""
     q = (query or "").strip().lower()
     cat = (category or "").strip().lower()
-    results = []
+    tokens = _query_tokens(q)
+    scored = []
+
     for item in ALL_ENTRIES:
         if cat and item["category"].lower() != cat:
             continue
         if not q:
-            results.append({
-                "id": item["id"],
-                "category": item["category"],
-                "title": item["title"],
-                "emotional_root": item["emotional_root"],
-            })
+            scored.append((1, item))
             continue
+
         haystack = " ".join([
             item["title"],
             item["category"],
@@ -65,14 +72,30 @@ def search_atlas(query: str = "", category: str = "") -> list[dict]:
             item["emotional_root"],
             item["inner_conflict"],
         ]).lower()
+
+        score = 0
         if q in haystack:
-            results.append({
-                "id": item["id"],
-                "category": item["category"],
-                "title": item["title"],
-                "emotional_root": item["emotional_root"],
-            })
-    return results
+            score += 10
+        for tok in tokens:
+            stem = tok[:5] if len(tok) > 5 else (tok[:4] if len(tok) > 4 else tok)
+            if tok in haystack:
+                score += 3
+            elif stem in haystack:
+                score += 1
+
+        if score > 0:
+            scored.append((score, item))
+
+    scored.sort(key=lambda pair: pair[0], reverse=True)
+    return [
+        {
+            "id": item["id"],
+            "category": item["category"],
+            "title": item["title"],
+            "emotional_root": item["emotional_root"],
+        }
+        for _, item in scored
+    ]
 
 
 def get_personal_focus(user_calc: dict, limit: int = 10) -> list[dict]:
