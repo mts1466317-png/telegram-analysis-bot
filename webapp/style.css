@@ -176,7 +176,8 @@ button:focus-visible, input:focus-visible, a:focus-visible {
   height: 28px;
   flex: 0 0 36px;
   color: var(--mark, var(--accent));
-  background: color-mix(in srgb, var(--mark, var(--accent)) 20%, transparent);
+  background: transparent;
+  box-shadow: none;
 }
 
 .shell-kicker {
