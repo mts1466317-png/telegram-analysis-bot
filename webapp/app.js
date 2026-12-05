@@ -628,6 +628,22 @@ function tocLine(index, title, desc, locked) {
     </button>`;
 }
 
+function renderEnergies(block) {
+  const cards = block?.cards || [];
+  if (!cards.length) return "";
+  const how = L.lang === "en" ? "Manifestation" : "Проявленность";
+  const skew = L.lang === "en" ? "Skew" : "Перекос";
+  const practice = L.lang === "en" ? "Practice" : "Практика";
+  const rows = cards.map((card) => `<article class="energy-card" style="--mark:${escapeHtml(card.color || "")}">
+      <h3>${escapeHtml(card.title || "")}</h3>
+      <p class="energy-sub">${escapeHtml(card.subtitle || "")}</p>
+      <p><b>${escapeHtml(how)}.</b> ${escapeHtml(card.manifestation || "")}</p>
+      <p><b>${escapeHtml(skew)}.</b> ${escapeHtml(card.skew || "")}</p>
+      <p><b>${escapeHtml(practice)}.</b> ${escapeHtml(card.practice || "")}</p>
+    </article>`).join("");
+  return `<section class="energy-cut"><h2>${escapeHtml(block.title || "")}</h2><div class="energy-list">${rows}</div></section>`;
+}
+
 function renderPassport() {
   const tab = reading?.tabs?.passport || {};
   const sections = tab.sections || [];
@@ -653,6 +669,7 @@ function renderPassport() {
   const legendRisk = L.lang === "en" ? "what to watch, and what can get in the way." : "на что смотреть внимательно и что может мешать.";
   const legendRec = L.lang === "en" ? "what helps, and which steps work." : "что помогает и какие шаги работают.";
   return `${identityCard()}
+    ${renderEnergies(tab.energies)}
     <div class="toc-head">
       <p class="toc-kicker">${escapeHtml(kicker)}</p>
       <h2 class="toc-h">${escapeHtml(contentsLabel)}</h2>

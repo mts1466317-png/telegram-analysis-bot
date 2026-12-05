@@ -7,7 +7,13 @@
 - Полный доступ (все 7 слоёв + Итоговый синтез)
 """
 
+import json
+from functools import lru_cache
+from pathlib import Path
+
 RESOURCE_TITLE = "2. Карта ресурсов"
+_OFFICE_DIR = Path(__file__).resolve().parent / "site" / "office"
+_ENERGY_ORDER = ("will", "mind", "voice", "heart", "body", "work", "ties", "res", "shadow", "path")
 
 # Названия глав совпадают с содержанием PDF.
 PLAIN_TITLES = {
@@ -50,6 +56,39 @@ def _resource_section(layer: dict, is_paid: bool) -> dict:
         "locked": True,
         "teaser": _teaser_text(first),
     }
+
+
+@lru_cache(maxsize=2)
+def _energy_catalog(english: bool) -> tuple:
+    name = "energies.en.js" if english else "energies.js"
+    text = (_OFFICE_DIR / name).read_text(encoding="utf-8")
+    start = text.index("[")
+    end = text.rindex("]") + 1
+    return tuple(json.loads(text[start:end]))
+
+
+def build_energy_slice(calc: dict) -> dict:
+    """Десять коротких карточек. Индекс берётся только из чисел паспорта."""
+    from app_locale import is_en
+    import numerology_v2
+
+    indices = numerology_v2.energy_indices(calc)
+    catalog = {row["id"]: row for row in _energy_catalog(is_en())}
+    cards = []
+    for key in _ENERGY_ORDER:
+        row = catalog[key]
+        index = indices[key]
+        cards.append({
+            "id": key,
+            "title": row["t"],
+            "subtitle": row["s"],
+            "color": row["c"],
+            "manifestation": row["m"][index],
+            "skew": row["r"][index],
+            "practice": row["p"][index],
+        })
+    title = "10 energies — a quick cut" if is_en() else "10 энергий — быстрый срез"
+    return {"title": title, "cards": cards}
 
 
 def build_miniapp_payload(passport: dict, is_paid: bool = False) -> dict:

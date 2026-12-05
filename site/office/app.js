@@ -326,81 +326,6 @@ function paywallBlock(text) {
   return `<div class="pad"><p class="lead">${text}</p><button class="btn sm" type="button" data-act="buy">${tr("Реквизиты для оплаты", "Pay in the bot")}</button></div>`;
 }
 
-const RU_SEQ = "АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ";
-const EN_SEQ = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-const SEQ = {};
-[...RU_SEQ].forEach((ch, i) => { SEQ[ch] = (i % 9) + 1; });
-[...EN_SEQ].forEach((ch, i) => { SEQ[ch] = (i % 9) + 1; });
-const ENERGY_VOWELS = new Set([..."АЕЁИОУЫЭЮЯAEIOU"]);
-
-function energyDigitSum(n) {
-  return [...String(Math.abs(Number(n) || 0))].reduce((a, d) => a + Number(d), 0);
-}
-
-function energyReduce(n) {
-  n = Math.abs(Math.round(Number(n) || 0));
-  while (n > 9) {
-    n = [...String(n)].reduce((a, d) => a + Number(d), 0);
-  }
-  return n || 9;
-}
-
-function cleanEnergyName(s) {
-  return String(s || "").toUpperCase().replace(/[^А-ЯЁA-Z\s'\-]/g, "").replace(/\s+/g, " ").trim();
-}
-
-function energiesOf(p) {
-  const words = [cleanEnergyName(p.last), cleanEnergyName(p.first), cleanEnergyName(p.middle)].filter(Boolean);
-  const letters = [...words.join(" ")].filter((ch) => SEQ[ch]);
-  const sum = letters.reduce((a, ch) => a + SEQ[ch], 0);
-  const vow = letters.filter((ch) => ENERGY_VOWELS.has(ch));
-  const con = letters.filter((ch) => !ENERGY_VOWELS.has(ch));
-  const vowSum = vow.reduce((a, ch) => a + SEQ[ch], 0);
-  const conSum = con.reduce((a, ch) => a + SEQ[ch], 0);
-  const wSum = words.map((w) => [...w].filter((ch) => SEQ[ch]).reduce((a, ch) => a + SEQ[ch], 0));
-  const present = new Set(letters.map((ch) => SEQ[ch]));
-  const missing = [];
-  for (let i = 1; i <= 9; i += 1) if (!present.has(i)) missing.push(i);
-  const lifeBase = energyReduce(energyDigitSum(p.day) + energyDigitSum(p.month) + energyDigitSum(p.year));
-  const nums = {
-    will: lifeBase,
-    mind: energyReduce(wSum[0] || sum),
-    voice: energyReduce([...(words[1] || "")].filter((ch) => ENERGY_VOWELS.has(ch)).reduce((a, ch) => a + (SEQ[ch] || 0), 0) || vowSum),
-    heart: energyReduce(vowSum),
-    body: energyReduce(p.day),
-    work: energyReduce(conSum),
-    ties: energyReduce(p.month + (wSum[2] || wSum[0] || 0)),
-    res: energyReduce(energyDigitSum(p.year)),
-    shadow: energyReduce(missing.reduce((a, b) => a + b, 0) || 9),
-    path: energyReduce(sum + lifeBase),
-  };
-  return (typeof ENERGIES === "undefined" ? [] : ENERGIES).map((e) => ({ ...e, n: nums[e.id] }));
-}
-
-function energyCard(e, index) {
-  const n = e.n;
-  const body = `<div class="lenses">${lens("m", tr("Проявленность", "Manifestation"), e.m[n - 1])}${lens("r", tr("Перекос", "Skew"), e.r[n - 1])}${lens("p", tr("Практика", "Practice"), e.p[n - 1])}</div>`;
-  return `<article class="sphere" style="--sc:${e.c}" data-sph="${index}">
-    <button class="sph-top" type="button" data-act="toggle" aria-expanded="false">
-      <span class="sph-n" hidden>${pad(index + 1)}</span>
-      <span class="sph-t"><b>${esc(e.t)}</b><em class="about">${esc(e.s)}</em><span class="sph-score" hidden>${n}</span></span>
-      <svg class="sph-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M6 9l6 6 6-6"/></svg>
-    </button>
-    <div class="sph-body"><div class="sph-inner">${body}</div></div>
-  </article>`;
-}
-
-function energiesHTML() {
-  const rows = energiesOf(V);
-  return `<div class="sph-head">
-      <div>
-        <h3>${tr("Десять энергий", "Ten energies")}</h3>
-        <p class="lead" style="margin-top:8px">${tr("Воля, разум, голос, сердце, тело, дело, связи, ресурсы, тень и путь. Под названием — что это за сила. Текст открывается по нажатию.", "Will, mind, voice, heart, body, work, ties, resources, shadow, and path. Under the name is what the force is. The text opens on tap.")}</p>
-      </div>
-    </div>
-    <div class="sph-list">${rows.map(energyCard).join("")}</div>`;
-}
-
 function cyclesHTML() {
   if (!state.paid) {
     return paywallBlock(tr("Тексты семилетних циклов входят в полный паспорт. Он приходит в бот после того, как оплата подтверждена в Telegram.", "The seven-year cycle texts are part of the full passport. They arrive in the bot after the payment is confirmed in Telegram."));
@@ -599,6 +524,22 @@ function chapterTitle(title) {
   return String(title || "").replace(/^\d+\.\s*/, "");
 }
 
+function renderEnergies(block) {
+  const cards = block?.cards || [];
+  if (!cards.length) return "";
+  const how = tr("Проявленность", "Manifestation");
+  const skew = tr("Перекос", "Skew");
+  const practice = tr("Практика", "Practice");
+  const rows = cards.map((card) => `<article class="energy-card" style="--mark:${esc(card.color || "")}">
+      <h3>${esc(card.title || "")}</h3>
+      <p class="energy-sub">${esc(card.subtitle || "")}</p>
+      <p><b>${esc(how)}.</b> ${esc(card.manifestation || "")}</p>
+      <p><b>${esc(skew)}.</b> ${esc(card.skew || "")}</p>
+      <p><b>${esc(practice)}.</b> ${esc(card.practice || "")}</p>
+    </article>`).join("");
+  return `<section class="energy-cut"><h2>${esc(block.title || "")}</h2><div class="energy-list">${rows}</div></section>`;
+}
+
 function renderPassportReading() {
   const tab = reading?.tabs?.passport || {};
   const sections = tab.sections || [];
@@ -621,6 +562,7 @@ function renderPassportReading() {
   const who = [person.last, person.first, person.middle].filter(Boolean).join(" ");
   return `<p class="holder">${esc(who)}</p>
     <p class="reading-date">${esc(profileDate())}</p>
+    ${renderEnergies(tab.energies)}
     <p class="toc-label">${esc(contentsLabel)}</p>
     <nav class="toc" aria-label="${esc(contentsLabel)}">${rows}
       <button type="button" class="toc-row${synthesis.locked ? " is-locked" : ""}" data-chapter="${closingIndex}">

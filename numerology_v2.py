@@ -237,6 +237,32 @@ def calculate_passport(
     }
 
 
+_ENERGY_FIELDS = (
+    ("will", "consciousness"),
+    ("mind", "mental"),
+    ("voice", "expression"),
+    ("heart", "soul_urge"),
+    ("body", "physical"),
+    ("work", "social"),
+    ("ties", "partnership"),
+    ("res", "finance"),
+    ("shadow", "main_challenge"),
+    ("path", "life_task"),
+)
+
+
+def energy_indices(calc: dict) -> dict:
+    """Индекс 0..8 для «10 энергий»: reduce_single(числа паспорта) - 1.
+
+    Тень берёт main_challenge, а если его нет (0), жизненную задачу.
+    """
+    indices = {}
+    for key, field in _ENERGY_FIELDS:
+        raw = calc.get("main_challenge") or calc.get("life_task") if key == "shadow" else calc[field]
+        indices[key] = reduce_single(raw) - 1
+    return indices
+
+
 def calculate_compatibility(p1: dict, p2: dict) -> dict:
     return {
         "path_sync": reduce_num(p1["life_task"] + p2["life_task"]),

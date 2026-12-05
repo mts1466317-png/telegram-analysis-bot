@@ -307,7 +307,7 @@ FINANCE_EN = {
         "recommendations": "Write the terms, prices, and boundaries of the work clearly. Money is an honest exchange for the depth you give.",
     },
     11: {
-        "manifestation": "Your income is directly tied to your inner state, empathy, and the ability to feel what people actually need. Large money comes through trust, care for the user, and a living, honest product that really helps.",
+        "manifestation": "Your income is directly tied to your inner state, strong partnerships, trust, and the ability to feel what people actually need. Large money comes through alliances, care for the user, and a “living”, honest product.",
         "risks": "Emotional swings around income, underpricing, burnout from trying to save every client, or working inside a cold, soulless system.",
         "recommendations": "Earn from depth and empathy through a systematic product: services, subscriptions, reviews. Protect your inner resource. A calm, clear state directly scales your income.",
     },

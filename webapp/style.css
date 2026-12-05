@@ -1074,3 +1074,25 @@ button:focus-visible, input:focus-visible, a:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   .id-foil { animation: none; }
 }
+
+.energy-cut { margin: 4px 0 18px; }
+.energy-cut h2 {
+  font-family: var(--serif);
+  font-size: 1.35rem;
+  font-weight: 600;
+  margin: 0 0 10px;
+}
+.energy-list { display: grid; gap: 8px; }
+.energy-card {
+  background: rgba(255, 255, 255, 0.045);
+  border-radius: 16px;
+  padding: 12px 14px 4px;
+}
+.energy-card h3 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--mark, var(--accent));
+}
+.energy-sub { margin: 2px 0 8px; color: var(--muted); font-size: 12px; }
+.energy-card p { margin: 0 0 8px; font-size: 14px; line-height: 1.45; }

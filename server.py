@@ -501,21 +501,23 @@ def _public_pay() -> dict:
     }
 
 
-def _reading_payload(passport: dict, paid: bool) -> dict:
+def _reading_payload(passport: dict, paid: bool, calc: dict | None = None) -> dict:
     result = miniapp_api_v2.build_miniapp_payload(passport, is_paid=paid)
     if is_en():
         from miniapp_en import apply_english
         result = apply_english(result)
+    if calc:
+        result["tabs"]["passport"]["energies"] = miniapp_api_v2.build_energy_slice(calc)
     result["pay"] = _public_pay()
     return result
 
 
 def _miniapp_passport(payload: dict) -> dict:
     person = _compatibility_person(payload.get("person") or payload)
-    _, passport = build_user_narrative(
+    calc, passport = build_user_narrative(
         person["last"], person["first"], person["middle"], person["day"], person["month"], person["year"]
     )
-    return _reading_payload(passport, _miniapp_paid(payload))
+    return _reading_payload(passport, _miniapp_paid(payload), calc)
 
 
 @app.route("/api/miniapp/promo", methods=["POST"])
@@ -783,11 +785,11 @@ def office_access(code: str):
     paid = bool(status["paid"])
     passport = None
     try:
-        _, full = build_user_narrative(
+        calc, full = build_user_narrative(
             profile["last"], profile["first"], profile["middle"], profile["d"], profile["m"], profile["y"]
         )
         passport = visible_narrative(full, paid)
-        reading = _reading_payload(full, paid)
+        reading = _reading_payload(full, paid, calc)
     except (TypeError, ValueError, KeyError):
         passport = None
         reading = None
@@ -803,7 +805,7 @@ def office_access(code: str):
 def office_narrative():
     payload = request.get_json(silent=True) or {}
     try:
-        _, full = build_user_narrative(
+        calc, full = build_user_narrative(
             payload.get("last", ""),
             payload.get("first", ""),
             payload.get("middle", ""),
@@ -823,7 +825,7 @@ def office_narrative():
         "paid": paid,
         "passport_access": "full" if paid else "basic",
         "passport": visible_narrative(full, paid),
-        "reading": _reading_payload(full, paid),
+        "reading": _reading_payload(full, paid, calc),
     }))
 
 
