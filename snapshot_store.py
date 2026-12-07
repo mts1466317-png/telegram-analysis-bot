@@ -72,6 +72,53 @@ def load_last_snapshot(user_id: int) -> Optional[dict]:
         return None
 
 
+def list_notification_profiles() -> list[tuple[int, str, str, str, bool | None, str]]:
+    """Короткие поля для утренней рассылки, без полного текста паспорта.
+
+    Возвращает (user_id, fio, birth_date, locale, notifications_enabled, passport_access).
+    notifications_enabled is None, если человек ещё не переключал ритм.
+    """
+    if not _STORE_ENABLED:
+        return []
+    query = """
+        SELECT telegram_user_id,
+               COALESCE(
+                   NULLIF(NULLIF(NULLIF(last_snapshot_payload->'profile'->>'fio', ''), '—'), '-'),
+                   NULLIF(NULLIF(NULLIF(last_snapshot_payload->'passport_v2'->'meta'->>'full_fio', ''), '—'), '-'),
+                   NULLIF(NULLIF(NULLIF(last_snapshot_payload->>'fio', ''), '—'), '-')
+               ),
+               COALESCE(
+                   CASE WHEN last_snapshot_payload->'profile'->>'birth_date' ~ '^[0-9]{2}\\.[0-9]{2}\\.[0-9]{4}$'
+                        THEN last_snapshot_payload->'profile'->>'birth_date' END,
+                   CASE WHEN last_snapshot_payload->'passport_v2'->'meta'->>'dob' ~ '^[0-9]{2}\\.[0-9]{2}\\.[0-9]{4}$'
+                        THEN last_snapshot_payload->'passport_v2'->'meta'->>'dob' END,
+                   CASE WHEN last_snapshot_payload->>'birth_date' ~ '^[0-9]{2}\\.[0-9]{2}\\.[0-9]{4}$'
+                        THEN last_snapshot_payload->>'birth_date' END
+               ),
+               lower(COALESCE(last_snapshot_payload->>'locale', '')),
+               last_snapshot_payload->>'notifications_enabled',
+               COALESCE(last_snapshot_payload->>'passport_access', '')
+        FROM soul_last_snapshot
+    """
+    try:
+        with psycopg2.connect(_database_url(), connect_timeout=8) as conn:
+            with conn.cursor() as cur:
+                cur.execute(query)
+                rows = cur.fetchall()
+    except Exception as exc:
+        print(f"⚠️ snapshot_store: notification list failed ({exc})", flush=True)
+        return []
+    found = []
+    for user_id, fio, birth, locale, enabled, access in rows:
+        flag = None
+        if enabled == "true":
+            flag = True
+        elif enabled == "false":
+            flag = False
+        found.append((int(user_id), fio or "", birth or "", locale or "", flag, access or ""))
+    return found
+
+
 def list_last_snapshots() -> list[tuple[int, dict]]:
     """Все сохранённые профили: нужны утренней рассылке после перезапуска."""
     if not _STORE_ENABLED:

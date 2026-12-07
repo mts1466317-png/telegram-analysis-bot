@@ -8,9 +8,16 @@ Retention-движок персональных уведомлений для Te
 """
 
 import datetime
+import html
 from content_v2_part_d import TIME_FOCUS
 from app_locale import is_en
 from miniapp_en import TEXT_EN
+
+
+def _first_name(calc: dict) -> str:
+    parts = str(calc.get("full_fio") or "").split()
+    name = parts[1] if len(parts) > 1 else (parts[0] if parts else "")
+    return html.escape(name)
 
 
 def should_send_events(dob_day: int, dob_month: int, today: datetime.date = None) -> list[str]:
@@ -40,7 +47,7 @@ def _ages(text: str) -> str:
 def build_daily_push(calc: dict, is_paid: bool = False) -> dict:
     """Утреннее сообщение: короткий персональный ритм на день + мягкий CTA."""
     day_focus = _line(TIME_FOCUS.get(calc["personal_day"], TIME_FOCUS[1])["day"])
-    first_name = calc["full_fio"].split()[1] if len(calc["full_fio"].split()) > 1 else calc["full_fio"]
+    first_name = _first_name(calc)
 
     if is_paid and is_en():
         return {
@@ -90,7 +97,7 @@ def build_daily_push(calc: dict, is_paid: bool = False) -> dict:
 def build_monthly_push(calc: dict) -> dict:
     """Сообщение 1-го числа месяца: фокус нового личного месяца."""
     month_focus = _line(TIME_FOCUS.get(calc["personal_month"], TIME_FOCUS[1])["month"])
-    first_name = calc["full_fio"].split()[1] if len(calc["full_fio"].split()) > 1 else calc["full_fio"]
+    first_name = _first_name(calc)
 
     if is_en():
         text = (
@@ -113,7 +120,7 @@ def build_birthday_push(calc: dict) -> dict:
     """Особое сообщение в день рождения: новый личный год (+ проверка смены 7-летнего цикла)."""
     year_focus = _line(TIME_FOCUS.get(calc["personal_year"], TIME_FOCUS[1])["year"])
     cycle_focus = _line(TIME_FOCUS.get(calc["cycle_energy"], TIME_FOCUS[1])["cycle"])
-    first_name = calc["full_fio"].split()[1] if len(calc["full_fio"].split()) > 1 else calc["full_fio"]
+    first_name = _first_name(calc)
 
     is_new_7yr_cycle = (calc["age"] % 7 == 0)
 

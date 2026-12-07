@@ -10,7 +10,7 @@ import sys
 import time
 from datetime import datetime, time as dt_time, timedelta
 from zoneinfo import ZoneInfo
-from telegram.error import BadRequest, Forbidden
+from telegram.error import BadRequest, Forbidden, RetryAfter
 import html
 import json
 import io
@@ -27,7 +27,7 @@ import pdf_v2
 import pdf_compatibility_v2
 import retention_v2
 from locales import t
-from snapshot_store import list_last_snapshots, load_last_snapshot, save_last_snapshot
+from snapshot_store import list_notification_profiles, load_last_snapshot, save_last_snapshot
 from site_pass import (
     bind_site_pass_user,
     load_site_pass,
@@ -2462,6 +2462,33 @@ def build_start_keyboard(user_id: int) -> InlineKeyboardMarkup:
     ])
 
 
+def _notification_identity(fio: str, birth_date: str) -> dict | None:
+    """Имя и дата для утреннего ритма. Хватает одного слова, если дата на месте."""
+    found = _identity_from_fio(fio, birth_date)
+    if found:
+        return found
+    parts = str(fio or "").split()
+    birth_date = str(birth_date or "").strip()
+    if len(parts) != 1 or parts[0] in {"—", "-"}:
+        return None
+    if not re.match(r"^\d{2}\.\d{2}\.\d{4}$", birth_date):
+        return None
+    try:
+        birth = datetime.strptime(birth_date, "%d.%m.%Y")
+    except ValueError:
+        return None
+    return {
+        "last": "",
+        "first": parts[0],
+        "middle": "",
+        "day": birth.day,
+        "month": birth.month,
+        "year": birth.year,
+        "date": birth_date,
+        "fio": parts[0],
+    }
+
+
 def _identity_from_fio(fio: str, birth_date: str) -> dict | None:
     parts = str(fio or "").split()
     birth_date = str(birth_date or "").strip()
@@ -2487,9 +2514,9 @@ def _identity_from_fio(fio: str, birth_date: str) -> dict | None:
 
 
 def _retention_blocked(exc: Exception) -> bool:
-    if isinstance(exc, Forbidden):
-        return True
-    return isinstance(exc, BadRequest) and "chat not found" in str(exc).lower()
+    """Ритм выключаем только если человек сам закрыл бота или удалил аккаунт."""
+    text = str(exc).lower()
+    return "blocked by the user" in text or "user is deactivated" in text
 
 
 def _retention_keyboard(user_id: int, cta: dict) -> InlineKeyboardMarkup:
@@ -2513,8 +2540,17 @@ def _snapshot_locale(payload: dict | None) -> str:
     return "en" if value == "en" else "ru"
 
 
+def _retention_paid(user_id: int, passport_access: str) -> bool:
+    if passport_access == "full" or has_practitioner_access(user_id):
+        return True
+    try:
+        return int(user_id) == int(ADMIN_ID)
+    except (TypeError, ValueError):
+        return False
+
+
 def _retention_audience() -> list[tuple[int, dict, bool]]:
-    """Профили с ФИО и датой, у которых ритм не выключен.
+    """Профили с именем и датой, у которых ритм не выключен.
 
     Английское утро уходит только тем, чей паспорт сохранён английской версией.
     Русское — остальным. Снимок без метки языка считается русским.
@@ -2525,33 +2561,69 @@ def _retention_audience() -> list[tuple[int, dict, bool]]:
     for user_id in list(user_storage):
         if not notifications_enabled(user_id):
             continue
-        identity = _stored_identity(user_id)
+        stored = user_storage.get(user_id) or {}
+        identity = _notification_identity(stored.get("fio"), stored.get("birth_date"))
         if not identity:
             continue
         saved = load_last_snapshot(user_id)
         if saved is not None and _snapshot_locale(saved) != mine:
             continue
         seen.add(user_id)
-        audience.append((user_id, identity, owns_full_passport(user_id)))
-    for user_id, payload in list_last_snapshots():
-        if user_id in seen or not notifications_enabled(user_id, payload):
+        access = (saved or {}).get("passport_access") or ""
+        audience.append((user_id, identity, _retention_paid(user_id, access)))
+    for user_id, fio, birth, locale, enabled, access in list_notification_profiles():
+        if user_id in seen or enabled is False:
             continue
-        if _snapshot_locale(payload) != mine:
+        stored = user_storage.get(user_id) or {}
+        if "notifications_enabled" in stored and not stored["notifications_enabled"]:
             continue
-        profile = payload.get("profile") or {}
-        identity = _identity_from_fio(profile.get("fio"), profile.get("birth_date"))
+        if (locale or "ru") != mine:
+            continue
+        identity = _notification_identity(fio, birth)
         if not identity:
             continue
         seen.add(user_id)
-        audience.append((user_id, identity, owns_full_passport(user_id)))
+        audience.append((user_id, identity, _retention_paid(user_id, access)))
     return audience
+
+
+async def _send_retention_message(context, user_id: int, push: dict) -> bool:
+    cta = push.get("cta")
+    markup = _retention_keyboard(user_id, cta) if cta else None
+    for attempt in range(3):
+        try:
+            await context.bot.send_message(
+                chat_id=user_id,
+                text=push["text"],
+                parse_mode="HTML",
+                reply_markup=markup,
+            )
+            return True
+        except RetryAfter as exc:
+            await asyncio.sleep(float(getattr(exc, "retry_after", 1)) + 0.5)
+        except Exception as exc:
+            if _retention_blocked(exc):
+                saved = load_last_snapshot(user_id)
+                mine = "en" if is_en() else "ru"
+                if saved is None or _snapshot_locale(saved) == mine:
+                    set_notifications_enabled(user_id, False)
+                    print(f"ℹ️ retention off, bot blocked by {user_id}", flush=True)
+            else:
+                print(f"⚠️ retention send {user_id}: {exc}", flush=True)
+            return False
+    print(f"⚠️ retention send {user_id}: rate limit", flush=True)
+    return False
 
 
 async def send_retention_pushes(context: ContextTypes.DEFAULT_TYPE) -> None:
     today = datetime.now(MSK).date()
-    for user_id, identity, paid in _retention_audience():
-        events = retention_v2.should_send_events(identity["day"], identity["month"], today)
+    audience = _retention_audience()
+    sent = 0
+    failed = 0
+    print(f"retention: audience {len(audience)}", flush=True)
+    for user_id, identity, paid in audience:
         try:
+            events = retention_v2.should_send_events(identity["day"], identity["month"], today)
             calc = numerology_v2.calculate_passport(
                 identity["last"],
                 identity["first"],
@@ -2561,36 +2633,28 @@ async def send_retention_pushes(context: ContextTypes.DEFAULT_TYPE) -> None:
                 identity["year"],
                 today=today,
             )
-        except Exception as exc:
-            print(f"⚠️ retention calc {user_id}: {exc}")
-            continue
-        pushes = []
-        if paid:
-            pushes.append(retention_v2.build_daily_push(calc, is_paid=True))
-        if "birthday" in events:
-            pushes.append(retention_v2.build_birthday_push(calc))
-        elif "monthly" in events:
-            pushes.append(retention_v2.build_monthly_push(calc))
-        elif not paid:
-            pushes.append(retention_v2.build_daily_push(calc, is_paid=False))
-        try:
+            pushes = []
+            if paid:
+                pushes.append(retention_v2.build_daily_push(calc, is_paid=True))
+            if "birthday" in events:
+                pushes.append(retention_v2.build_birthday_push(calc))
+            elif "monthly" in events:
+                pushes.append(retention_v2.build_monthly_push(calc))
+            elif not paid:
+                pushes.append(retention_v2.build_daily_push(calc, is_paid=False))
+            ok = True
             for push in pushes:
-                cta = push.get("cta")
-                await context.bot.send_message(
-                    chat_id=user_id,
-                    text=push["text"],
-                    parse_mode="HTML",
-                    reply_markup=_retention_keyboard(user_id, cta) if cta else None,
-                )
-        except Exception as exc:
-            if _retention_blocked(exc):
-                saved = load_last_snapshot(user_id)
-                mine = "en" if is_en() else "ru"
-                if saved is None or _snapshot_locale(saved) == mine:
-                    set_notifications_enabled(user_id, False)
-                    print(f"ℹ️ retention off, bot blocked by {user_id}")
+                if not await _send_retention_message(context, user_id, push):
+                    ok = False
+                    break
+            if ok:
+                sent += 1
             else:
-                print(f"⚠️ retention send {user_id}: {exc}")
+                failed += 1
+        except Exception as exc:
+            failed += 1
+            print(f"⚠️ retention user {user_id}: {exc}", flush=True)
+    print(f"retention: sent {sent}, failed {failed}", flush=True)
 
 
 def register_retention_jobs(application) -> None:
@@ -2602,6 +2666,7 @@ def register_retention_jobs(application) -> None:
         send_retention_pushes,
         time=dt_time(hour=9, minute=0, tzinfo=MSK),
         name="retention_daily",
+        job_kwargs={"misfire_grace_time": 3 * 60 * 60, "coalesce": True},
     )
     print("✅ retention: ежедневный ритм в 09:00 МСК")
 
