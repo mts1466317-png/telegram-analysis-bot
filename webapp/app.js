@@ -15,7 +15,8 @@ const UI = {
     title: "Паспорт Души",
     loading: "Загружаем ваш паспорт…",
     errorTitle: "Разбор недоступен",
-    open: "Открыть паспорт",
+    open: "Открыть мой паспорт",
+    explore: "Исследовать",
     back: "Назад",
     sections: "Разделы",
     openFromChat: "Откройте мини-приложение из чата с ботом после расчёта.",
@@ -82,7 +83,8 @@ const UI = {
     title: "Soul Passport",
     loading: "Loading your passport…",
     errorTitle: "Reading unavailable",
-    open: "Open the passport",
+    open: "Open my passport",
+    explore: "Explore",
     back: "Back",
     sections: "Sections",
     openFromChat: "Open the mini app from the bot chat after your calculation.",
@@ -1480,20 +1482,30 @@ function showTab(id, options = {}) {
   syncTelegramBack();
 }
 
+function coverCard(id) {
+  const hints = L.lang === "en"
+    ? { today: "Your focus for the day", atlas: "Body and emotions", pair: "About your relationship", brand: "About your project" }
+    : { today: "Твой фокус дня", atlas: "Тело и эмоции", pair: "О ваших отношениях", brand: "О твоём проекте" };
+  const hint = hints[id] ? `<small>${escapeHtml(hints[id])}</small>` : "";
+  const extra = id === "atlas" ? `<span class="cover-extra">${escapeHtml(L.lang === "en" ? "Psychosomatics" : "психосоматика")}</span>` : "";
+  return `<button type="button" class="cover-section" data-open="${id}" style="--mark:${TAB_COLOR[id]}"><span class="tab-icon">${TAB_ICON[id]}</span><span class="cover-copy"><b>${escapeHtml(L.tabs[id])}</b>${hint}${extra}</span></button>`;
+}
+
 function renderCover() {
   const profile = contentData?.profile || {};
   const meta = reading?.meta || {};
   coverName.textContent = meta.full_fio || (profile.fio && profile.fio !== "—" ? profile.fio : L.fallbackName);
   coverDate.textContent = meta.dob || splitProfileDate(profile.birth_date);
-  const mark = document.getElementById("cover-mark");
-  if (mark) mark.innerHTML = roundStamp(L.lang === "en" ? "Office" : "Канцелярия", L.lang === "en" ? "Issued" : "Выдан");
   const menu = document.getElementById("cover-sections");
-  if (menu) {
-    menu.innerHTML = visibleTabs().map((id) => `<button type="button" class="cover-section" data-open="${id}" style="--mark:${TAB_COLOR[id]}"><span class="tab-icon">${TAB_ICON[id]}</span><span>${escapeHtml(L.tabs[id])}</span></button>`).join("");
-    menu.querySelectorAll("[data-open]").forEach((button) => {
-      button.addEventListener("click", () => enterSection(button.dataset.open));
-    });
-  }
+  if (!menu) return;
+  const exploreIds = ["today", "atlas", "pair", "brand"].filter((id) => visibleTabs().includes(id));
+  const restIds = visibleTabs().filter((id) => id !== "passport" && !exploreIds.includes(id));
+  const explore = exploreIds.map(coverCard).join("");
+  const rest = restIds.map(coverCard).join("");
+  menu.innerHTML = `<p class="cover-group">${escapeHtml(L.explore)}</p><div class="cover-grid">${explore}</div>${rest ? `<div class="cover-grid cover-rest">${rest}</div>` : ""}`;
+  menu.querySelectorAll("[data-open]").forEach((button) => {
+    button.addEventListener("click", () => enterSection(button.dataset.open));
+  });
 }
 
 async function loadIdentity() {
