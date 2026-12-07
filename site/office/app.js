@@ -12,7 +12,7 @@ const OFFICE = window.OFFICE || { locale: "ru", pay: "card", price: PRICE, botUr
 const EN = OFFICE.locale === "en";
 function tr(ru, en) { return EN ? en : ru; }
 
-const LETTER_RU = { 1: "АИСЪ", 2: "БЙТЫ", 3: "ВКУЬ", 4: "ГЛФЭ", 5: "ДМХЮ", 6: "ЕНЦЯ", 7: "ОЧ", 8: "ЖПШ", 9: "ЗРЩ" };
+const LETTER_RU = { 1: "АИСЪ", 2: "БЙТЫ", 3: "ВКУЬ", 4: "ГЛФЭ", 5: "ДМХЮ", 6: "ЕНЦЯ", 7: "ЁОЧ", 8: "ЖПШ", 9: "ЗРЩ" };
 const LETTER_EN = { 1: "AJS", 2: "BKT", 3: "CLU", 4: "DMV", 5: "ENW", 6: "FOX", 7: "GPY", 8: "HQZ", 9: "IR" };
 
 function mapOf(groups) {
@@ -75,10 +75,6 @@ function lettersOf(text, mode) {
   const items = [];
   for (const ch of String(text)) {
     const u = ch.toUpperCase();
-    if (u === "Ё" && mode !== "en") {
-      items.push({ ch: u, v: 0 });
-      continue;
-    }
     if (map[u]) items.push({ ch: u, v: map[u] });
   }
   return items;
@@ -379,7 +375,7 @@ function matrixHTML() {
   const table = lines.map(([name, expr, val]) => `<tr><td>${esc(name)}</td><td class="formula">${esc(expr)}</td><td>${val}</td><td>${esc(planetName(val))}</td></tr>`).join("");
   return `<div class="pad">
     <h3>Матрица расчёта</h3>
-    <p class="lead" style="margin:8px 0 16px">Буква «ё» в сумму не входит. Год в ментальном теле берётся целиком, не как сумма цифр. Мастер-числа 11, 22, 33, 44, 55, 66, 77, 88 и 99 не сворачиваются.</p>
+    <p class="lead" style="margin:8px 0 16px">Буква «ё» считается как 7. Год в ментальном теле берётся целиком, не как сумма цифр. Мастер-числа 11, 22, 33, 44, 55, 66, 77, 88 и 99 не сворачиваются.</p>
     ${words}
     <div class="cmp" style="margin-top:18px"><table class="mx">
       <thead><tr><th>Сфера</th><th>До свёртки</th><th>Число</th><th>Планета</th></tr></thead>

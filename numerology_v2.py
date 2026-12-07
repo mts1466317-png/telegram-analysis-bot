@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 Единый непротиворечивый математический движок «Паспорт души 2.0».
-- Поддержка RU (Ё = Е = 6) и EN
+- Поддержка RU (Ё = 7, Е = 6) и EN
 - Мастер-числа: строго {11, 22, 33}
 - Покомпонентное сведение (100% детерминизм)
 - Все 7 слоёв + модуль Совместимости пары
@@ -13,7 +13,7 @@ from typing import Optional
 RU_MAP = {}
 for _num, _letters in {
     1: "АИСЪ", 2: "БЙТЫ", 3: "ВКУЬ", 4: "ГЛФЭ",
-    5: "ДМХЮ", 6: "ЕЁНЦЯ", 7: "ОЧ", 8: "ЖПШ", 9: "ЗРЩ",
+    5: "ДМХЮ", 6: "ЕНЦЯ", 7: "ЁОЧ", 8: "ЖПШ", 9: "ЗРЩ",
 }.items():
     for _ch in _letters:
         RU_MAP[_ch] = _num
@@ -292,4 +292,6 @@ if __name__ == "__main__":
     assert res["personal_year"] == 6
     assert res["personal_month"] == 8
     assert res["personal_day"] == 11
+    assert RU_MAP["Ё"] == 7 and RU_MAP["Е"] == 6
+    assert word_sum("Пётр") == word_sum("Петр") + 1
     print("ALL NUMEROLOGY_V2 ASSERTS PASSED!")
