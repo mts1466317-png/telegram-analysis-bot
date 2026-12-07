@@ -634,13 +634,19 @@ function renderEnergies(block) {
   const how = L.lang === "en" ? "Manifestation" : "Проявленность";
   const skew = L.lang === "en" ? "Skew" : "Перекос";
   const practice = L.lang === "en" ? "Practice" : "Практика";
-  const rows = cards.map((card) => `<article class="energy-card" style="--mark:${escapeHtml(card.color || "")}">
-      <h3>${escapeHtml(card.title || "")}</h3>
-      <p class="energy-sub">${escapeHtml(card.subtitle || "")}</p>
-      <p><b>${escapeHtml(how)}.</b> ${escapeHtml(card.manifestation || "")}</p>
-      <p><b>${escapeHtml(skew)}.</b> ${escapeHtml(card.skew || "")}</p>
-      <p><b>${escapeHtml(practice)}.</b> ${escapeHtml(card.practice || "")}</p>
-    </article>`).join("");
+  const rows = cards.map((card) => `<details class="energy-card" name="energies" style="--mark:${escapeHtml(card.color || "")}">
+      <summary>
+        <span class="energy-label">
+          <h3>${escapeHtml(card.title || "")}</h3>
+          <p class="energy-sub">${escapeHtml(card.subtitle || "")}</p>
+        </span>
+      </summary>
+      <div class="energy-body">
+        <p><b>${escapeHtml(how)}.</b> ${escapeHtml(card.manifestation || "")}</p>
+        <p><b>${escapeHtml(skew)}.</b> ${escapeHtml(card.skew || "")}</p>
+        <p><b>${escapeHtml(practice)}.</b> ${escapeHtml(card.practice || "")}</p>
+      </div>
+    </details>`).join("");
   return `<section class="energy-cut"><h2>${escapeHtml(block.title || "")}</h2><div class="energy-list">${rows}</div></section>`;
 }
 
@@ -669,7 +675,6 @@ function renderPassport() {
   const legendRisk = L.lang === "en" ? "what to watch, and what can get in the way." : "на что смотреть внимательно и что может мешать.";
   const legendRec = L.lang === "en" ? "what helps, and which steps work." : "что помогает и какие шаги работают.";
   return `${identityCard()}
-    ${renderEnergies(tab.energies)}
     <div class="toc-head">
       <p class="toc-kicker">${escapeHtml(kicker)}</p>
       <h2 class="toc-h">${escapeHtml(contentsLabel)}</h2>
@@ -683,7 +688,8 @@ function renderPassport() {
       <p><span class="lg-chip lg-how"></span><b>${escapeHtml(L.how)}</b> — ${escapeHtml(legendHow)}</p>
       <p><span class="lg-chip lg-risk"></span><b>${escapeHtml(L.risks)}</b> — ${escapeHtml(legendRisk)}</p>
       <p><span class="lg-chip lg-rec"></span><b>${escapeHtml(L.advice)}</b> — ${escapeHtml(legendRec)}</p>
-    </aside>`;
+    </aside>
+    ${renderEnergies(tab.energies)}`;
 }
 
 function bindPassport() {

@@ -1086,13 +1086,32 @@ button:focus-visible, input:focus-visible, a:focus-visible {
 .energy-card {
   background: rgba(255, 255, 255, 0.045);
   border-radius: 16px;
-  padding: 12px 14px 4px;
+  padding: 0;
 }
+.energy-card summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  cursor: pointer;
+  list-style: none;
+}
+.energy-card summary::-webkit-details-marker { display: none; }
+.energy-card summary::after {
+  content: "+";
+  flex: none;
+  color: var(--muted);
+  font-size: 20px;
+  line-height: 1;
+}
+.energy-card[open] summary::after { content: "–"; }
 .energy-card h3 {
   margin: 0;
   font-size: 1rem;
   font-weight: 700;
   color: var(--mark, var(--accent));
 }
-.energy-sub { margin: 2px 0 8px; color: var(--muted); font-size: 12px; }
+.energy-sub { margin: 2px 0 0; color: var(--muted); font-size: 12px; }
+.energy-body { padding: 0 14px 6px; }
 .energy-card p { margin: 0 0 8px; font-size: 14px; line-height: 1.45; }

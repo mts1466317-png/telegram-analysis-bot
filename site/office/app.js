@@ -530,13 +530,19 @@ function renderEnergies(block) {
   const how = tr("Проявленность", "Manifestation");
   const skew = tr("Перекос", "Skew");
   const practice = tr("Практика", "Practice");
-  const rows = cards.map((card) => `<article class="energy-card" style="--mark:${esc(card.color || "")}">
-      <h3>${esc(card.title || "")}</h3>
-      <p class="energy-sub">${esc(card.subtitle || "")}</p>
-      <p><b>${esc(how)}.</b> ${esc(card.manifestation || "")}</p>
-      <p><b>${esc(skew)}.</b> ${esc(card.skew || "")}</p>
-      <p><b>${esc(practice)}.</b> ${esc(card.practice || "")}</p>
-    </article>`).join("");
+  const rows = cards.map((card) => `<details class="energy-card" name="energies" style="--mark:${esc(card.color || "")}">
+      <summary>
+        <span class="energy-label">
+          <h3>${esc(card.title || "")}</h3>
+          <p class="energy-sub">${esc(card.subtitle || "")}</p>
+        </span>
+      </summary>
+      <div class="energy-body">
+        <p><b>${esc(how)}.</b> ${esc(card.manifestation || "")}</p>
+        <p><b>${esc(skew)}.</b> ${esc(card.skew || "")}</p>
+        <p><b>${esc(practice)}.</b> ${esc(card.practice || "")}</p>
+      </div>
+    </details>`).join("");
   return `<section class="energy-cut"><h2>${esc(block.title || "")}</h2><div class="energy-list">${rows}</div></section>`;
 }
 
@@ -562,7 +568,6 @@ function renderPassportReading() {
   const who = [person.last, person.first, person.middle].filter(Boolean).join(" ");
   return `<p class="holder">${esc(who)}</p>
     <p class="reading-date">${esc(profileDate())}</p>
-    ${renderEnergies(tab.energies)}
     <p class="toc-label">${esc(contentsLabel)}</p>
     <nav class="toc" aria-label="${esc(contentsLabel)}">${rows}
       <button type="button" class="toc-row${synthesis.locked ? " is-locked" : ""}" data-chapter="${closingIndex}">
@@ -570,7 +575,8 @@ function renderPassportReading() {
         <span class="toc-name">${esc(closingTitle)}</span>
         <span class="toc-mark">${synthesis.locked ? "·" : ""}</span>
       </button>
-    </nav>`;
+    </nav>
+    ${renderEnergies(tab.energies)}`;
 }
 
 function renderPairReading() {
