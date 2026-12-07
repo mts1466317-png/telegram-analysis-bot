@@ -1102,8 +1102,9 @@ html[lang="en"] .app-nav{grid-template-columns:repeat(5,minmax(0,1fr))}
 .energy-card[open] summary::after{content:"–"}
 .energy-card h3{margin:0;font-size:16px;font-weight:700;color:var(--mark,#e9c97b)}
 .energy-sub{margin:2px 0 0;color:var(--slate);font-size:12px}
-.energy-body{padding:0 14px 6px}
-.energy-card p{margin:0 0 8px;font-size:14px;line-height:1.45}
+.energy-body{padding:0 14px 8px}
+.energy-body > p{margin:0 0 8px;font-size:14px;line-height:1.45}
+.energy-body .reading-k{margin:12px 0 4px;font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--gold)}
 @media (max-width:720px){
   .app-nav{display:grid}
 }

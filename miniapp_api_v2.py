@@ -87,7 +87,7 @@ def build_energy_slice(calc: dict) -> dict:
             "skew": row["r"][index],
             "practice": row["p"][index],
         })
-    title = "10 energies — a quick cut" if is_en() else "10 энергий — быстрый срез"
+    title = "10 energies" if is_en() else "10 энергий"
     return {"title": title, "cards": cards}
 
 

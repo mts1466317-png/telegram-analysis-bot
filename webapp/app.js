@@ -628,8 +628,8 @@ function tocLine(index, title, desc, locked) {
     </button>`;
 }
 
-function renderEnergies(block) {
-  const cards = block?.cards || [];
+function renderEnergies(slice) {
+  const cards = slice?.cards || [];
   if (!cards.length) return "";
   const how = L.lang === "en" ? "Manifestation" : "Проявленность";
   const skew = L.lang === "en" ? "Skew" : "Перекос";
@@ -642,12 +642,12 @@ function renderEnergies(block) {
         </span>
       </summary>
       <div class="energy-body">
-        <p><b>${escapeHtml(how)}.</b> ${escapeHtml(card.manifestation || "")}</p>
-        <p><b>${escapeHtml(skew)}.</b> ${escapeHtml(card.skew || "")}</p>
-        <p><b>${escapeHtml(practice)}.</b> ${escapeHtml(card.practice || "")}</p>
+        ${block(how, card.manifestation)}
+        ${block(skew, card.skew)}
+        ${block(practice, card.practice)}
       </div>
     </details>`).join("");
-  return `<section class="energy-cut"><h2>${escapeHtml(block.title || "")}</h2><div class="energy-list">${rows}</div></section>`;
+  return `<section class="energy-cut"><h2>${escapeHtml(slice.title || "")}</h2><div class="energy-list">${rows}</div></section>`;
 }
 
 function renderPassport() {

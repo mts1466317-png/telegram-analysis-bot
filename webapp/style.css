@@ -1113,5 +1113,12 @@ button:focus-visible, input:focus-visible, a:focus-visible {
   color: var(--mark, var(--accent));
 }
 .energy-sub { margin: 2px 0 0; color: var(--muted); font-size: 12px; }
-.energy-body { padding: 0 14px 6px; }
-.energy-card p { margin: 0 0 8px; font-size: 14px; line-height: 1.45; }
+.energy-body { padding: 0 14px 8px; }
+.energy-body > p { margin: 0 0 8px; font-size: 14px; line-height: 1.45; }
+.energy-body .pair-k {
+  margin: 12px 0 4px;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--gold, #d5b277);
+}

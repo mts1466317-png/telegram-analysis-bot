@@ -534,9 +534,9 @@ function renderEnergies(block) {
         </span>
       </summary>
       <div class="energy-body">
-        <p><b>${esc(how)}.</b> ${esc(card.manifestation || "")}</p>
-        <p><b>${esc(skew)}.</b> ${esc(card.skew || "")}</p>
-        <p><b>${esc(practice)}.</b> ${esc(card.practice || "")}</p>
+        <p class="reading-k">${esc(how)}</p><p>${esc(card.manifestation || "")}</p>
+        <p class="reading-k">${esc(skew)}</p><p>${esc(card.skew || "")}</p>
+        <p class="reading-k">${esc(practice)}</p><p>${esc(card.practice || "")}</p>
       </div>
     </details>`).join("");
   return `<section class="energy-cut"><h2>${esc(block.title || "")}</h2><div class="energy-list">${rows}</div></section>`;
