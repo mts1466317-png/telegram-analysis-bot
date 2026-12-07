@@ -1484,8 +1484,8 @@ function showTab(id, options = {}) {
 
 function coverCard(id) {
   const hints = L.lang === "en"
-    ? { today: "Your focus for the day", atlas: "Body and emotions", pair: "About your relationship", brand: "About your project" }
-    : { today: "Твой фокус дня", atlas: "Тело и эмоции", pair: "О ваших отношениях", brand: "О твоём проекте" };
+    ? { today: "Your focus for the day", pair: "About your relationship", brand: "About your project" }
+    : { today: "Твой фокус дня", pair: "О ваших отношениях", brand: "О твоём проекте" };
   const hint = hints[id] ? `<small>${escapeHtml(hints[id])}</small>` : "";
   const extra = id === "atlas" ? `<span class="cover-extra">${escapeHtml(L.lang === "en" ? "Psychosomatics" : "психосоматика")}</span>` : "";
   return `<button type="button" class="cover-section" data-open="${id}" style="--mark:${TAB_COLOR[id]}"><span class="tab-icon">${TAB_ICON[id]}</span><span class="cover-copy"><b>${escapeHtml(L.tabs[id])}</b>${hint}${extra}</span></button>`;
