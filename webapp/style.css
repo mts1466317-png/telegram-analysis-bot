@@ -146,24 +146,15 @@ button:focus-visible, input:focus-visible, a:focus-visible {
   align-items: stretch;
   justify-content: flex-start;
   text-align: center;
-  padding: 18px 4px 28px;
+  padding: 8px 4px 96px;
 }
-
-.cover-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  width: min(100%, 420px);
-  margin: 0 auto 8px;
-}
-
-.cover-top .shell-kicker { margin: 0; text-align: left; }
 
 .cover-mark {
+  position: absolute;
+  right: 0;
+  bottom: 8px;
   width: 74px;
   height: 74px;
-  flex: 0 0 74px;
   pointer-events: none;
 }
 
@@ -245,13 +236,6 @@ button:focus-visible, input:focus-visible, a:focus-visible {
   color: var(--muted);
   font-size: 12.5px;
   font-weight: 500;
-  line-height: 1.3;
-}
-
-.cover-extra {
-  color: var(--accent);
-  font-size: 12px;
-  font-weight: 600;
   line-height: 1.3;
 }
 
