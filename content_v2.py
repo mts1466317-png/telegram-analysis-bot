@@ -106,6 +106,11 @@ def build_karmic_lessons_card(lessons: list) -> dict:
     }
 
 
+def _energy_slice(calc: dict) -> dict:
+    from miniapp_api_v2 import build_energy_slice
+    return build_energy_slice(calc)
+
+
 def build_narrative_passport(calc: dict, legacy_dicts: dict = None) -> dict:
     """
     Собирает полный повествовательный «Паспорт души 2.0» (все 7 слоёв + синтез).
@@ -213,4 +218,5 @@ def build_narrative_passport(calc: dict, legacy_dicts: dict = None) -> dict:
             },
         ],
         "synthesis": build_synthesis(calc),
+        "energies": _energy_slice(calc),
     }

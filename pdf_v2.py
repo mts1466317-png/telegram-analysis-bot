@@ -161,8 +161,8 @@ def _build_story(passport: dict, st: dict) -> list:
     story.append(profile_tbl)
     story.append(Spacer(1, 10))
     story.append(Paragraph(
-        "Этот документ — целостный портрет твоей природы. В нём собраны восемь уровней самопознания: "
-        "от базового ядра характера и врождённого баланса ресурсов до тонких тел, скрытых желаний, "
+        "Этот документ — целостный портрет твоей природы. В нём собраны восемь уровней самопознания "
+        "и десять энергий: от базового ядра характера и врождённого баланса ресурсов до тонких тел, скрытых желаний, "
         "точек роста, реализации в мире, личной навигации во времени и телесных сигналов.",
         st["body"],
     ))
@@ -212,6 +212,20 @@ def _build_story(passport: dict, st: dict) -> list:
 
         if lid == "layer_8" and layer.get("disclaimer"):
             story.append(Paragraph(layer["disclaimer"], st["fine"]))
+
+    energies = passport.get("energies") or {}
+    if energies.get("cards"):
+        story.append(PageBreak())
+        story.append(Paragraph(energies.get("title") or "10 энергий", st["h1"]))
+        for card in energies["cards"]:
+            title = card.get("title") or ""
+            subtitle = card.get("subtitle") or ""
+            story.append(_narrative_card({
+                "title": f"{title} — {subtitle}" if subtitle else title,
+                "manifestation": card.get("manifestation") or "",
+                "risks": card.get("skew") or "",
+                "recommendations": card.get("practice") or "",
+            }, st))
 
     if passport.get("synthesis"):
         story.append(Paragraph("Итоговый синтез — твоя формула целостности", st["h1"]))

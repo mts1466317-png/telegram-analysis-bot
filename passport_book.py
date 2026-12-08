@@ -309,6 +309,50 @@ def _sphere_lead(count: int) -> str:
     return opening + " Уровень — стартовая мощность, а не приговор."
 
 
+def _energy_section(passport: dict, english: bool) -> dict | None:
+    cards = (passport.get("energies") or {}).get("cards") or []
+    how = "Manifestation" if english else "Проявленность"
+    skew = "Skew" if english else "Перекос"
+    practice = "Practice" if english else "Практика"
+    blocks = []
+    for card in cards:
+        title = _plain(card.get("title") or "")
+        subtitle = _plain(card.get("subtitle") or "")
+        heading = f"{title} — {subtitle}" if subtitle else title
+        items = []
+        for which, label, key in (("how", how, "manifestation"), ("risk", skew, "skew"), ("rec", practice, "practice")):
+            text = _plain(card.get(key) or "")
+            if text:
+                items.append({"kind": "callout", "which": which, "label": label, "text": text})
+        if items:
+            blocks.append({"kind": "sub", "title": heading, "items": items})
+    if not blocks:
+        return None
+    if english:
+        return {
+            "id": "s9",
+            "num": "09",
+            "title": "10 energies",
+            "sub": "ten short cards",
+            "toc_desc": "will, mind, voice, heart, body, work, ties, resources, shadow, and path",
+            "leads": ["Ten short cards: how each energy shows up, where it leans, and one practice."],
+            "blocks": blocks,
+            "color": "#3D4F8C",
+            "color_bg": "#E8EDF6",
+        }
+    return {
+        "id": "s9",
+        "num": "09",
+        "title": "10 энергий",
+        "sub": "десять коротких карточек",
+        "toc_desc": "воля, разум, голос, сердце, тело, дело, связи, ресурсы, тень и путь",
+        "leads": ["Десять коротких карточек: как энергия проявляется, где её перекашивает и какая практика её собирает."],
+        "blocks": blocks,
+        "color": "#3D4F8C",
+        "color_bg": "#E8EDF6",
+    }
+
+
 def _section(index: int, blocks: list, english: bool = False) -> dict:
     sid, num, title, sub, toc, leads = (SECTIONS_EN if english else SECTIONS)[index]
     return {
@@ -428,6 +472,9 @@ def passport_document(passport: dict, english: bool = False) -> dict:
     body_section["color"] = "#2E7D87"
     body_section["color_bg"] = "#E7F3F5"
     sections.append(body_section)
+    energies = _energy_section(passport, english)
+    if energies:
+        sections.append(energies)
 
     synthesis = passport.get("synthesis") or {}
     report_date = str(meta.get("today") or "")
@@ -440,11 +487,11 @@ def passport_document(passport: dict, english: bool = False) -> dict:
             "subtitle": "A personal map: character, strengths, talents, and the rhythms of life" if english else "Личная карта: характер, сильные стороны, таланты и ритмы жизни",
             "intro": (
                 "This document is a whole portrait of how you are built. "
-                "It holds eight themes: from character and strengths to feelings and thinking, "
+                "It holds eight themes and ten energies: from character and strengths to feelings and thinking, "
                 "what you want, where you can grow, work and relationships, the rhythms of life, and body signals."
             ) if english else (
                 "Этот документ — целостный портрет того, как ты устроен. "
-                "В нём собраны восемь тем: от характера и сильных сторон до эмоций и мышления, "
+                "В нём собраны восемь тем и десять энергий: от характера и сильных сторон до эмоций и мышления, "
                 "скрытых желаний, зон роста, реализации, ритмов жизни и телесных сигналов."
             ),
         },
