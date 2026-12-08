@@ -72,6 +72,21 @@ def load_last_snapshot(user_id: int) -> Optional[dict]:
         return None
 
 
+def list_snapshot_user_ids() -> list[int]:
+    """Все, у кого сохранён паспорт. Нужны, чтобы кнопка мини-приложения встала в их чат."""
+    if not _STORE_ENABLED:
+        return []
+    try:
+        with psycopg2.connect(_database_url(), connect_timeout=8) as conn:
+            with conn.cursor() as cur:
+                cur.execute("SELECT telegram_user_id FROM soul_last_snapshot")
+                rows = cur.fetchall()
+    except Exception as exc:
+        print(f"⚠️ snapshot_store: user id list failed ({exc})", flush=True)
+        return []
+    return [int(row[0]) for row in rows if row and row[0]]
+
+
 def list_notification_profiles() -> list[tuple[int, str, str, str, bool | None, str]]:
     """Короткие поля для утренней рассылки, без полного текста паспорта.
 

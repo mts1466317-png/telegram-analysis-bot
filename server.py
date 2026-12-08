@@ -28,8 +28,7 @@ from telegram.ext import (
 )
 
 from env_token import env_token_hint, resolve_bot_token
-from snapshot_store import init_snapshot_store
-from snapshot_store import save_last_snapshot
+from snapshot_store import init_snapshot_store, list_snapshot_user_ids, save_last_snapshot
 from practitioner_store import init_practitioner_store
 from telemetry import init_telemetry_store, track_event
 from site_pass import init_site_pass
@@ -82,6 +81,7 @@ from bot import (
     stars_successful_payment,
     register_retention_jobs,
     MINI_APP_URL,
+    ADMIN_ID,
     passport_star_price,
     build_user_narrative,
     visible_narrative,
@@ -176,17 +176,33 @@ try:
         ]),
         timeout=15.0,
     )
-    _menu_label = "Passport" if is_en() else "Паспорт"
-    _run_on_loop(
-        tg_app.bot.set_chat_menu_button(
-            menu_button=MenuButtonWebApp(
-                text=_menu_label,
-                web_app=WebAppInfo(url=MINI_APP_URL),
-            )
-        ),
-        timeout=15.0,
-    )
-    print("✅ меню: кнопка мини-приложения рядом с полем ввода")
+    async def _pin_mini_app_menu():
+        # «Открыть» в списке чатов — главное мини-приложение.
+        # Кнопка команд, сохранённая в отдельном чате, гасит это нажатие.
+        button = MenuButtonWebApp(
+            text="Passport" if is_en() else "Паспорт",
+            web_app=WebAppInfo(url=MINI_APP_URL),
+        )
+        await tg_app.bot.set_chat_menu_button(menu_button=button)
+        print("✅ меню: мини-приложение для всех чатов", flush=True)
+
+        async def _each_chat():
+            chat_ids = set(list_snapshot_user_ids())
+            if ADMIN_ID:
+                chat_ids.add(int(ADMIN_ID))
+            updated = 0
+            for user_id in chat_ids:
+                try:
+                    await tg_app.bot.set_chat_menu_button(chat_id=user_id, menu_button=button)
+                    updated += 1
+                except Exception as exc:
+                    print(f"⚠️ меню {user_id}: {exc}", flush=True)
+                await asyncio.sleep(0.04)
+            print(f"✅ меню: мини-приложение записано в {updated} чатов", flush=True)
+
+        asyncio.create_task(_each_chat())
+
+    _run_on_loop(_pin_mini_app_menu(), timeout=20.0)
 except Exception as _menu_exc:
     print(f"⚠️ меню команд не настроено ({_menu_exc})")
 
