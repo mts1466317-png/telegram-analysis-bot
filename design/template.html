@@ -86,7 +86,6 @@ p { margin:0 0 2.8mm; orphans:2; widows:2; }
   font-size:8pt; font-weight:700; letter-spacing:0.42em; text-transform:uppercase;
   color:#D3B25F; margin:7mm 0 0;
 }
-.cover-emblem { margin:9mm auto 0; }
 .cover-title {
   font-family:'Playfair Display','DejaVu Serif',serif; font-weight:700;
   font-size:31pt; letter-spacing:0.13em; margin:10mm 0 0; color:#FFFFFF;
@@ -287,9 +286,9 @@ td.vec { font-weight:700; color:#241E3D; }
                   ('#345E8C','#EBF1F8')] %}
 {% set LABELS = ui.labels %}
 
-{% macro callout(kind, text) -%}
+{% macro callout(kind, text, label=none) -%}
 <div class="callout co-{{ kind }}">
-  <div class="co-label">{{ LABELS[kind] }}</div>
+  <div class="co-label">{{ label or LABELS[kind] }}</div>
   {%- for para in text.split('\n') %}
   <p>{{ para }}</p>
   {%- endfor %}
@@ -357,33 +356,6 @@ td.vec { font-weight:700; color:#241E3D; }
   <div class="cover-frame2"></div>
   <div class="cover-inner">
     <div class="cover-kicker">{{ cover.kicker }}</div>
-    <div class="cover-emblem">
-      <svg width="36mm" height="36mm" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
-        <g fill="none" stroke="#D3B25F">
-          <circle cx="60" cy="60" r="56" stroke-width="0.6" opacity="0.75"/>
-          <circle cx="60" cy="60" r="46" stroke-width="1.3"/>
-          <circle cx="60" cy="60" r="30" stroke-width="0.6" opacity="0.85"/>
-          <g stroke-width="0.9" opacity="0.9">
-            <line x1="90" y1="60" x2="106" y2="60"/><line x1="85.98" y1="75" x2="99.84" y2="83"/>
-            <line x1="75" y1="85.98" x2="83" y2="99.84"/><line x1="60" y1="90" x2="60" y2="106"/>
-            <line x1="45" y1="85.98" x2="37" y2="99.84"/><line x1="34.02" y1="75" x2="20.16" y2="83"/>
-            <line x1="30" y1="60" x2="14" y2="60"/><line x1="34.02" y1="45" x2="20.16" y2="37"/>
-            <line x1="45" y1="34.02" x2="37" y2="20.16"/><line x1="60" y1="30" x2="60" y2="14"/>
-            <line x1="75" y1="34.02" x2="83" y2="20.16"/><line x1="85.98" y1="45" x2="99.84" y2="37"/>
-          </g>
-          <polygon points="60,38 82,60 60,82 38,60" stroke-width="1"/>
-          <polygon points="44.5,44.5 75.5,44.5 75.5,75.5 44.5,75.5" stroke-width="1" opacity="0.85"/>
-          <circle cx="60" cy="60" r="11" stroke-width="0.8"/>
-        </g>
-        <circle cx="60" cy="60" r="6" fill="#D3B25F"/>
-        <g fill="#D3B25F" opacity="0.9">
-          <circle cx="111" cy="60" r="1.1"/><circle cx="104.16" cy="85.5" r="1.1"/><circle cx="85.5" cy="104.16" r="1.1"/>
-          <circle cx="60" cy="111" r="1.1"/><circle cx="34.5" cy="104.16" r="1.1"/><circle cx="15.84" cy="85.5" r="1.1"/>
-          <circle cx="9" cy="60" r="1.1"/><circle cx="15.84" cy="34.5" r="1.1"/><circle cx="34.5" cy="15.84" r="1.1"/>
-          <circle cx="60" cy="9" r="1.1"/><circle cx="85.5" cy="15.84" r="1.1"/><circle cx="104.16" cy="34.5" r="1.1"/>
-        </g>
-      </svg>
-    </div>
     <h1 class="cover-title">{{ cover.title }}</h1>
     <div class="cover-sep"></div>
     <div class="cover-subtitle">{{ cover.subtitle }}</div>
@@ -453,7 +425,7 @@ td.vec { font-weight:700; color:#241E3D; }
   <div class="sub">
     <h3 class="sub-title">{{ b.title }}</h3>
     {%- for it in b['items'] %}
-    {%- if it.kind == 'callout' %}{{ callout(it['which'], it['text']) }}
+    {%- if it.kind == 'callout' %}{{ callout(it['which'], it['text'], it.label|default(none)) }}
     {%- elif it.kind == 'table' %}{{ datatable(it) }}
     {%- elif it.kind == 'prof' %}{{ profc(it) }}
     {%- elif it.kind == 'epochs' %}{{ epochs(it) }}
