@@ -87,7 +87,7 @@ def build_daily_push(calc: dict, is_paid: bool = False) -> dict:
 
     text = (
         f"✨ <b>Доброе утро, {first_name}!</b>\n"
-        f"<i>Твой ритм на {calc['today']}:</i>\n\n"
+        f"<i>Твой личный день на {calc['today']}:</i>\n\n"
         f"{day_focus}\n\n"
         "📖 <i>Это лишь один слой твоего «Паспорта души». Внутри — ещё 6 уровней о талантах, деньгах и твоих эпохах.</i>"
     )

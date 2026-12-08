@@ -145,6 +145,41 @@ def list_last_snapshots() -> list[tuple[int, dict]]:
     return found
 
 
+def claim_retention_day(day: str, locale: str = "ru") -> bool:
+    """True, если утренний ритм этой версии за этот день ещё никто не отправлял."""
+    locale = (locale or "ru").strip().lower()
+    if locale not in ("ru", "en"):
+        locale = "ru"
+    if not _STORE_ENABLED or not day:
+        return True
+    try:
+        with psycopg2.connect(_database_url(), connect_timeout=8) as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS soul_retention_day (
+                        day DATE NOT NULL,
+                        locale TEXT NOT NULL DEFAULT 'ru',
+                        sent_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                        PRIMARY KEY (day, locale)
+                    )
+                    """
+                )
+                cur.execute(
+                    """
+                    INSERT INTO soul_retention_day (day, locale)
+                    VALUES (%s, %s)
+                    ON CONFLICT (day, locale) DO NOTHING
+                    RETURNING day
+                    """,
+                    (day, locale),
+                )
+                return cur.fetchone() is not None
+    except Exception as exc:
+        print(f"⚠️ snapshot_store: retention claim failed ({exc})", flush=True)
+        return True
+
+
 def save_last_snapshot(user_id: int, payload: dict, last_level_selection: int | None = None) -> None:
     if not _STORE_ENABLED or not user_id or not payload:
         return

@@ -17,7 +17,7 @@ import io
 import tempfile
 from urllib.parse import quote
 
-from app_locale import is_en, planet_label
+from app_locale import get_locale, is_en, planet_label
 from env_token import resolve_bot_token
 import numerology_v2
 import content_v2
@@ -27,7 +27,7 @@ import pdf_v2
 import pdf_compatibility_v2
 import retention_v2
 from locales import t
-from snapshot_store import list_notification_profiles, load_last_snapshot, save_last_snapshot
+from snapshot_store import claim_retention_day, list_notification_profiles, load_last_snapshot, save_last_snapshot
 from site_pass import (
     bind_site_pass_user,
     load_site_pass,
@@ -2615,8 +2615,17 @@ async def _send_retention_message(context, user_id: int, push: dict) -> bool:
     return False
 
 
+_retention_sent_days: set[str] = set()
+
+
 async def send_retention_pushes(context: ContextTypes.DEFAULT_TYPE) -> None:
     today = datetime.now(MSK).date()
+    day_key = today.isoformat()
+    if day_key in _retention_sent_days or not claim_retention_day(day_key, get_locale()):
+        _retention_sent_days.add(day_key)
+        print(f"retention: {day_key} already sent", flush=True)
+        return
+    _retention_sent_days.add(day_key)
     audience = _retention_audience()
     sent = 0
     failed = 0
@@ -2657,6 +2666,14 @@ async def send_retention_pushes(context: ContextTypes.DEFAULT_TYPE) -> None:
     print(f"retention: sent {sent}, failed {failed}", flush=True)
 
 
+async def catch_up_retention(context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Если процесс поднялся после 09:00, утренний ритм всё равно уходит в этот же день."""
+    now = datetime.now(MSK)
+    if (now.hour, now.minute) < (9, 0):
+        return
+    await send_retention_pushes(context)
+
+
 def register_retention_jobs(application) -> None:
     queue = application.job_queue
     if queue is None:
@@ -2666,9 +2683,15 @@ def register_retention_jobs(application) -> None:
         send_retention_pushes,
         time=dt_time(hour=9, minute=0, tzinfo=MSK),
         name="retention_daily",
-        job_kwargs={"misfire_grace_time": 3 * 60 * 60, "coalesce": True},
+        job_kwargs={"misfire_grace_time": 20 * 60 * 60, "coalesce": True},
     )
-    print("✅ retention: ежедневный ритм в 09:00 МСК")
+    queue.run_once(
+        catch_up_retention,
+        when=timedelta(seconds=20),
+        name="retention_catchup",
+        job_kwargs={"misfire_grace_time": 60 * 60, "coalesce": True},
+    )
+    print("✅ retention: ежедневный ритм в 09:00 МСК, догон в тот же день")
 
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -4285,24 +4308,33 @@ async def main_menu_callback(update: Update, context: ContextTypes.DEFAULT_TYPE)
         )
 
     elif data == "donate_paid":
-        pending = context.user_data.pop("pending_pdf", None)
+        pending = context.user_data.get("pending_pdf") or user_storage.get(query.from_user.id) or {}
         user = query.from_user
+        user_id_str = str(user.id)
         username_display = f"@{user.username}" if user.username else "без username"
-        await query.message.reply_text(t("payment_confirmed"))
-        opened = await fulfill_passport_request(
-            context.bot,
-            query.message.chat_id,
-            user.id,
-            pending,
+        _payment_pending[user_id_str] = {
+            "kind": "passport",
+            "fio": pending.get("fio"),
+            "birth_date": pending.get("birth_date"),
+            "sections": pending.get("sections"),
+            "calc_snapshot": pending.get("calc_snapshot"),
+            "site_code": pending.get("site_code"),
+            "chat_id": query.message.chat_id,
+        }
+        review = get_cached_webapp_payload(user.id) or {}
+        if isinstance(review, dict):
+            review["payment_review"] = "pending"
+            WEBAPP_PAYLOAD_CACHE[user.id] = review
+            save_last_snapshot(user.id, review)
+        await query.message.reply_text(
+            "В ближайшее время платёж будет проверен и доступ будет подтверждён."
         )
-        if opened:
-            warm_keyboard = InlineKeyboardMarkup([
-                [InlineKeyboardButton(t("btn_new_calc"), callback_data="get_stats")],
-                [InlineKeyboardButton(t("btn_share"), callback_data="share_bot")],
-                [InlineKeyboardButton(t("btn_feedback"), callback_data="feedback_open")],
-                [InlineKeyboardButton(t("btn_consult"), callback_data="consult_higher_self")],
-            ])
-            await query.message.reply_text(t("after_pdf"), reply_markup=warm_keyboard)
+        admin_keyboard = InlineKeyboardMarkup([
+            [
+                InlineKeyboardButton("✅ Подтвердить", callback_data=f"approve_{user_id_str}"),
+                InlineKeyboardButton("❌ Отклонить", callback_data=f"reject_{user_id_str}"),
+            ]
+        ])
         await context.bot.send_message(
             chat_id=ADMIN_ID,
             text=(
@@ -4310,8 +4342,9 @@ async def main_menu_callback(update: Update, context: ContextTypes.DEFAULT_TYPE)
                 f"Имя: {user.full_name}\n"
                 f"Username: {username_display}\n"
                 f"ID: {user.id}\n"
-                "Доступ открыт, приложение и PDF отправлены."
+                "Оплата ещё не проверена. Доступ закрыт, пока не нажмёшь «Подтвердить»."
             ),
+            reply_markup=admin_keyboard,
         )
     elif data == "back_menu":
         warm_text = (
@@ -4490,7 +4523,9 @@ async def admin_payment_callback(update: Update, context: ContextTypes.DEFAULT_T
             )
             return
 
-        data = pending if (pending and pending.get("sections")) else user_storage.get(user_id)
+        data = pending if (pending and pending.get("kind") == "passport") else None
+        if not data:
+            data = user_storage.get(user_id) or passport_packet(user_id)
         if not data:
             print(f"⚠️ user_storage miss for {user_id}")
             await context.bot.send_message(
@@ -4509,6 +4544,10 @@ async def admin_payment_callback(update: Update, context: ContextTypes.DEFAULT_T
         )
         print(f"📄 SEND FORMAT TO: {user_id} (pdf)")
         await fulfill_passport_request(context.bot, user_id, user_id, data)
+        reviewed = get_cached_webapp_payload(user_id) or {}
+        if isinstance(reviewed, dict) and "payment_review" in reviewed:
+            reviewed.pop("payment_review", None)
+            save_last_snapshot(user_id, reviewed)
         warm_keyboard = InlineKeyboardMarkup([
             [InlineKeyboardButton(t("btn_new_calc"), callback_data="get_stats")],
             [InlineKeyboardButton(t("btn_share"), callback_data="share_bot")],
@@ -4539,6 +4578,10 @@ async def admin_payment_callback(update: Update, context: ContextTypes.DEFAULT_T
             )
         else:
             reject_text = t("payment_rejected")
+            reviewed = get_cached_webapp_payload(user_id) or {}
+            if isinstance(reviewed, dict) and "payment_review" in reviewed:
+                reviewed.pop("payment_review", None)
+                save_last_snapshot(user_id, reviewed)
         await context.bot.send_message(chat_id=user_id, text=reject_text)
         try:
             await query.edit_message_text("❌ Платёж отклонён")
