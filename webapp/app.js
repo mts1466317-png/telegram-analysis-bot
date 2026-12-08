@@ -462,30 +462,31 @@ function morningNotesRow() {
       <small>${escapeHtml(L.notifyWhy)}</small>
     </span>
     <span class="notify-side">
-      <button type="button" class="notify-switch" id="notify-toggle" role="switch" aria-checked="${on ? "true" : "false"}" aria-label="${escapeHtml(L.notifyTitle)}">
+      <button type="button" class="notify-switch" role="switch" aria-checked="${on ? "true" : "false"}" aria-label="${escapeHtml(L.notifyTitle)}">
         <span class="notify-knob"></span>
       </button>
-      <span class="notify-state" id="notify-state">${escapeHtml(on ? L.notifyOn : L.notifyOff)}</span>
+      <span class="notify-state">${escapeHtml(on ? L.notifyOn : L.notifyOff)}</span>
     </span>
   </section>`;
 }
 
-function paintMorningNotes(on) {
-  const button = document.getElementById("notify-toggle");
-  const state = document.getElementById("notify-state");
-  if (button) button.setAttribute("aria-checked", on ? "true" : "false");
-  if (state) state.textContent = on ? L.notifyOn : L.notifyOff;
+function paintMorningNotes(on, label) {
+  const word = label || (on ? L.notifyOn : L.notifyOff);
+  document.querySelectorAll(".notify-switch").forEach((button) => {
+    button.setAttribute("aria-checked", on ? "true" : "false");
+  });
+  document.querySelectorAll(".notify-state").forEach((state) => {
+    state.textContent = word;
+  });
 }
 
 async function setMorningNotes(enabled) {
   const previous = morningNotesOn();
   if (contentData) contentData.notifications_enabled = enabled;
   paintMorningNotes(enabled);
-  const state = document.getElementById("notify-state");
   if (!effectiveUid) {
     if (contentData) contentData.notifications_enabled = previous;
-    paintMorningNotes(previous);
-    if (state) state.textContent = L.notifyFail;
+    paintMorningNotes(previous, L.notifyFail);
     return;
   }
   try {
@@ -498,8 +499,7 @@ async function setMorningNotes(enabled) {
   } catch (err) {
     console.error(err);
     if (contentData) contentData.notifications_enabled = previous;
-    paintMorningNotes(previous);
-    if (state) state.textContent = L.notifyFail;
+    paintMorningNotes(previous, L.notifyFail);
   }
 }
 
@@ -610,7 +610,7 @@ function renderToday() {
       <p>${escapeHtml(row.focus || "")}</p>
     </article>`).join("");
   const cycle = moonCycle();
-  return `<div class="live-row">${moonSvg(cycle, 42)}<p>${escapeHtml(L.kicker)} · ${escapeHtml(moonPhaseName(cycle))}</p></div>
+  return `${morningNotesRow()}<div class="live-row">${moonSvg(cycle, 42)}<p>${escapeHtml(L.kicker)} · ${escapeHtml(moonPhaseName(cycle))}</p></div>
     <p class="today-date">${escapeHtml(today.date || "")}</p>
     <h2 class="pair-title">${escapeHtml(today.headline || "")}</h2>${cards}`;
 }
@@ -744,7 +744,7 @@ function renderPassport() {
   const legendHow = L.lang === "en" ? "the quality itself: what is built into your nature." : "суть качества: что встроено в твою природу.";
   const legendRisk = L.lang === "en" ? "what to watch, and what can get in the way." : "на что смотреть внимательно и что может мешать.";
   const legendRec = L.lang === "en" ? "what helps, and which steps work." : "что помогает и какие шаги работают.";
-  return `${morningNotesRow()}${identityCard()}
+  return `${identityCard()}
     <div class="toc-head">
       <p class="toc-kicker">${escapeHtml(kicker)}</p>
       <h2 class="toc-h">${escapeHtml(contentsLabel)}</h2>
@@ -762,10 +762,15 @@ function renderPassport() {
     ${renderEnergies(tab.energies)}`;
 }
 
-function bindPassport() {
-  document.getElementById("notify-toggle")?.addEventListener("click", () => {
-    setMorningNotes(!morningNotesOn());
+function bindMorningNotes(root) {
+  (root || document).querySelectorAll(".notify-switch").forEach((button) => {
+    if (button.dataset.bound) return;
+    button.dataset.bound = "1";
+    button.addEventListener("click", () => setMorningNotes(!morningNotesOn()));
   });
+}
+
+function bindPassport() {
   document.getElementById("toc-back")?.addEventListener("click", () => goBack());
   document.querySelectorAll("[data-chapter]").forEach((button) => {
     button.addEventListener("click", () => showTab("passport", { chapter: Number(button.dataset.chapter) }));
@@ -1538,6 +1543,7 @@ function showTab(id, options = {}) {
     btn.addEventListener("click", () => showTab(btn.dataset.tab));
   });
   tabPanel.innerHTML = renderTab(activeTab);
+  if (activeTab === "today") bindMorningNotes();
   if (activeTab === "passport") bindPassport();
   if (activeTab === "atlas") bindAtlas();
   if (activeTab === "pair") bindPairForm();
@@ -1566,6 +1572,11 @@ function renderCover() {
   const meta = reading?.meta || {};
   coverName.textContent = meta.full_fio || (profile.fio && profile.fio !== "—" ? profile.fio : L.fallbackName);
   coverDate.textContent = meta.dob || splitProfileDate(profile.birth_date);
+  const notes = document.getElementById("cover-notes");
+  if (notes) {
+    notes.innerHTML = morningNotesRow();
+    bindMorningNotes(notes);
+  }
   const menu = document.getElementById("cover-sections");
   if (!menu) return;
   const exploreIds = ["today", "atlas", "pair", "brand"].filter((id) => visibleTabs().includes(id));
