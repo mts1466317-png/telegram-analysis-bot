@@ -744,6 +744,74 @@ button:focus-visible, input:focus-visible, a:focus-visible {
   padding: 32px 16px;
 }
 
+.notify-row {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--card);
+}
+.notify-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.notify-icon svg { width: 22px; height: 22px; }
+.notify-copy b {
+  display: block;
+  font-family: var(--serif);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.15;
+}
+.notify-copy small {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.35;
+}
+.notify-side {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.notify-switch {
+  width: 52px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  position: relative;
+  cursor: pointer;
+}
+.notify-switch[aria-checked="true"] { background: #C9A24B; }
+.notify-knob {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #fff8e8;
+  transition: transform 0.18s ease;
+}
+.notify-switch[aria-checked="true"] .notify-knob { transform: translateX(20px); }
+.notify-state {
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  color: var(--muted);
+  white-space: nowrap;
+}
 .toc-head { margin-top: 22px; }
 .toc-kicker {
   margin: 0 0 6px;

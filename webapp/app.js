@@ -74,6 +74,11 @@ const UI = {
     promo: "Промокод",
     promoHint: "егор",
     promoOpen: "Открыть паспорт",
+    notifyTitle: "Утренние уведомления",
+    notifyWhy: "Каждый день в 9:00 по Москве придёт короткое сообщение о твоём дне.",
+    notifyOn: "Включены",
+    notifyOff: "Выключены",
+    notifyFail: "Не сохранилось. Нажми переключатель ещё раз.",
     promoNeed: "Откройте приложение из чата с ботом.",
     promoBad: "Этот код не открывает паспорт.",
     promoFail: "Код сейчас не проверился.",
@@ -142,6 +147,11 @@ const UI = {
     promo: "Promo code",
     promoHint: "egor",
     promoOpen: "Open the passport",
+    notifyTitle: "Morning notifications",
+    notifyWhy: "A short message about your day arrives every day at 9:00 Moscow time.",
+    notifyOn: "On",
+    notifyOff: "Off",
+    notifyFail: "It did not save. Tap the switch again.",
     promoNeed: "Open the app from the bot chat.",
     promoBad: "That code does not open the passport.",
     promoFail: "The code could not be checked.",
@@ -435,6 +445,64 @@ function documentSeries(name) {
   return `${prefix} ${String(value).padStart(6, "0")}`;
 }
 
+function morningNotesOn() {
+  return contentData?.notifications_enabled !== false;
+}
+
+function notifyBell() {
+  return `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.2 16.2h11.6c-.7-1-1.1-2.2-1.1-3.5V10a4.7 4.7 0 0 0-9.4 0v2.7c0 1.3-.4 2.5-1.1 3.5z" fill="currentColor" fill-opacity="0.28" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M10 16.4a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>`;
+}
+
+function morningNotesRow() {
+  const on = morningNotesOn();
+  return `<section class="notify-row">
+    <span class="notify-icon">${notifyBell()}</span>
+    <span class="notify-copy">
+      <b>${escapeHtml(L.notifyTitle)}</b>
+      <small>${escapeHtml(L.notifyWhy)}</small>
+    </span>
+    <span class="notify-side">
+      <button type="button" class="notify-switch" id="notify-toggle" role="switch" aria-checked="${on ? "true" : "false"}" aria-label="${escapeHtml(L.notifyTitle)}">
+        <span class="notify-knob"></span>
+      </button>
+      <span class="notify-state" id="notify-state">${escapeHtml(on ? L.notifyOn : L.notifyOff)}</span>
+    </span>
+  </section>`;
+}
+
+function paintMorningNotes(on) {
+  const button = document.getElementById("notify-toggle");
+  const state = document.getElementById("notify-state");
+  if (button) button.setAttribute("aria-checked", on ? "true" : "false");
+  if (state) state.textContent = on ? L.notifyOn : L.notifyOff;
+}
+
+async function setMorningNotes(enabled) {
+  const previous = morningNotesOn();
+  if (contentData) contentData.notifications_enabled = enabled;
+  paintMorningNotes(enabled);
+  const state = document.getElementById("notify-state");
+  if (!effectiveUid) {
+    if (contentData) contentData.notifications_enabled = previous;
+    paintMorningNotes(previous);
+    if (state) state.textContent = L.notifyFail;
+    return;
+  }
+  try {
+    const response = await fetch(`data/${effectiveUid}/notifications`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ enabled }),
+    });
+    if (!response.ok) throw new Error("save failed");
+  } catch (err) {
+    console.error(err);
+    if (contentData) contentData.notifications_enabled = previous;
+    paintMorningNotes(previous);
+    if (state) state.textContent = L.notifyFail;
+  }
+}
+
 function identityCard() {
   const meta = reading?.meta || {};
   const name = meta.full_fio || L.fallbackName;
@@ -676,7 +744,7 @@ function renderPassport() {
   const legendHow = L.lang === "en" ? "the quality itself: what is built into your nature." : "суть качества: что встроено в твою природу.";
   const legendRisk = L.lang === "en" ? "what to watch, and what can get in the way." : "на что смотреть внимательно и что может мешать.";
   const legendRec = L.lang === "en" ? "what helps, and which steps work." : "что помогает и какие шаги работают.";
-  return `${identityCard()}
+  return `${morningNotesRow()}${identityCard()}
     <div class="toc-head">
       <p class="toc-kicker">${escapeHtml(kicker)}</p>
       <h2 class="toc-h">${escapeHtml(contentsLabel)}</h2>
@@ -695,6 +763,9 @@ function renderPassport() {
 }
 
 function bindPassport() {
+  document.getElementById("notify-toggle")?.addEventListener("click", () => {
+    setMorningNotes(!morningNotesOn());
+  });
   document.getElementById("toc-back")?.addEventListener("click", () => goBack());
   document.querySelectorAll("[data-chapter]").forEach((button) => {
     button.addEventListener("click", () => showTab("passport", { chapter: Number(button.dataset.chapter) }));

@@ -2451,14 +2451,12 @@ def build_start_reply_keyboard() -> ReplyKeyboardMarkup:
     )
 
 
-def build_start_keyboard(user_id: int) -> InlineKeyboardMarkup:
-    rhythm = t("btn_rhythm_on") if notifications_enabled(user_id) else t("btn_rhythm_off")
+def build_start_keyboard(_user_id: int) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup([
         [InlineKeyboardButton(t("btn_get_passport"), callback_data="get_stats")],
         [InlineKeyboardButton(t("btn_compatibility"), callback_data="compat_start")],
         [InlineKeyboardButton(t("btn_brand"), callback_data="brand_start")],
         [InlineKeyboardButton(t("btn_partners"), callback_data="practitioner_entry")],
-        [InlineKeyboardButton(rhythm, callback_data="rhythm_toggle")],
     ])
 
 

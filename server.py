@@ -69,6 +69,7 @@ from bot import (
     admin_payment_callback,
     portal_callback_router,
     get_cached_webapp_payload,
+    set_notifications_enabled,
     has_practitioner_access,
     grant_passport_promo,
     owns_full_passport,
@@ -591,6 +592,17 @@ def webapp_payload(user_id: int):
     return jsonify(payload), 200
 
 
+@app.route("/webapp/data/<int:user_id>/notifications", methods=["POST"])
+def webapp_notifications(user_id: int):
+    payload = get_cached_webapp_payload(user_id)
+    if not payload:
+        return jsonify({"error": "payload_not_found"}), 404
+    data = request.get_json(silent=True) or {}
+    enabled = bool(data.get("enabled"))
+    set_notifications_enabled(user_id, enabled)
+    return jsonify({"ok": True, "enabled": enabled}), 200
+
+
 @app.route("/webapp/data/<int:user_id>/profile", methods=["POST"])
 def webapp_profile_update(user_id: int):
     payload = get_cached_webapp_payload(user_id)
@@ -624,6 +636,11 @@ def app_payload_alias(user_id: int):
         return jsonify({"error": "payload_not_found"}), 404
     track_event("miniapp_open", user_id, source_layer="server", props={"endpoint": "/app/data"})
     return jsonify(payload), 200
+
+
+@app.route("/app/data/<int:user_id>/notifications", methods=["POST"])
+def app_notifications_alias(user_id: int):
+    return webapp_notifications(user_id)
 
 
 @app.route("/app/data/<int:user_id>/profile", methods=["POST"])
