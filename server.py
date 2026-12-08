@@ -17,7 +17,7 @@ import pdf_compatibility_v2
 import pdf_v2
 
 from flask import Flask, Response, request, send_from_directory, jsonify
-from telegram import BotCommand, MenuButtonCommands, Update
+from telegram import BotCommand, MenuButtonWebApp, Update, WebAppInfo
 from telegram.ext import (
     ApplicationBuilder,
     CommandHandler,
@@ -81,6 +81,7 @@ from bot import (
     stars_precheckout,
     stars_successful_payment,
     register_retention_jobs,
+    MINI_APP_URL,
     passport_star_price,
     build_user_narrative,
     visible_narrative,
@@ -175,11 +176,17 @@ try:
         ]),
         timeout=15.0,
     )
+    _menu_label = "Passport" if is_en() else "Паспорт"
     _run_on_loop(
-        tg_app.bot.set_chat_menu_button(menu_button=MenuButtonCommands()),
+        tg_app.bot.set_chat_menu_button(
+            menu_button=MenuButtonWebApp(
+                text=_menu_label,
+                web_app=WebAppInfo(url=MINI_APP_URL),
+            )
+        ),
         timeout=15.0,
     )
-    print("✅ меню команд: /start снова открывается кнопкой")
+    print("✅ меню: кнопка мини-приложения рядом с полем ввода")
 except Exception as _menu_exc:
     print(f"⚠️ меню команд не настроено ({_menu_exc})")
 

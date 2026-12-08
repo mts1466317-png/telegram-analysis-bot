@@ -5314,34 +5314,9 @@ async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE, identi
                     reply_markup=menu_keyboard,
                 )
 
-                result = context.user_data.get("result")
-
-                if not result:
-                    await update.message.reply_text("Ошибка: результат не найден")
-                    return
-
-                # ⚠️ Сжимаем данные, иначе Telegram не пропустит
-                compact_result = {
-                    "spheres": result.get("spheres"),
-                    "summary": result.get("summary")
-                }
-
-                result_json = json.dumps(compact_result, ensure_ascii=False)
-
-                keyboard = InlineKeyboardMarkup([
-                    [
-                        InlineKeyboardButton(
-                            "🔮 Открыть разбор",
-                            web_app=WebAppInfo(
-                                url=MINI_APP_URL + "?data=" + result_json
-                            )
-                        )
-                    ]
-                ])
-
                 await update.message.reply_text(
                     "Твой разбор готов 👇",
-                    reply_markup=keyboard
+                    reply_markup=build_mini_app_keyboard(_uid),
                 )
                 closing_text = (
                     "Посылаем тебе свет нашей любви, прекрасная душа, что решила настроиться на своё божественное начало и изъявила чистое намерение стать счастливой версией себя.\n\n"
@@ -5430,34 +5405,9 @@ async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE, identi
                         )
 
                         # После последнего сообщения отправляем кнопку
-                        result = context.user_data.get("result")
-
-                        if not result:
-                            await update.message.reply_text("Ошибка: результат не найден")
-                            return
-
-                        # ⚠️ Сжимаем данные, иначе Telegram не пропустит
-                        compact_result = {
-                            "spheres": result.get("spheres"),
-                            "summary": result.get("summary")
-                        }
-
-                        result_json = json.dumps(compact_result, ensure_ascii=False)
-
-                        keyboard = InlineKeyboardMarkup([
-                            [
-                                InlineKeyboardButton(
-                                    "🔮 Открыть разбор",
-                                    web_app=WebAppInfo(
-                                        url=MINI_APP_URL + "?data=" + result_json
-                                    )
-                                )
-                            ]
-                        ])
-
                         await update.message.reply_text(
                             "Твой разбор готов 👇",
-                            reply_markup=keyboard
+                            reply_markup=build_mini_app_keyboard(_uid),
                         )
                         closing_text = (
                             "Посылаем тебе свет нашей любви, прекрасная душа, что решила настроиться на своё божественное начало и изъявила чистое намерение стать счастливой версией себя.\n\n"
