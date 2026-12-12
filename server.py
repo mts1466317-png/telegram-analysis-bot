@@ -28,6 +28,8 @@ from telegram.ext import (
 )
 
 from env_token import env_token_hint, resolve_bot_token
+from request_guard import allow, client_key, handoff_limit, webhook_authorized
+from telegram_webapp import signed_user_id
 from snapshot_store import init_snapshot_store, list_snapshot_user_ids, save_last_snapshot
 from practitioner_store import init_practitioner_store
 from telemetry import init_telemetry_store, track_event
@@ -153,16 +155,23 @@ def _resolve_public_webhook_url() -> str:
 
 
 _webhook_url = _resolve_public_webhook_url()
-if _webhook_url:
+_webhook_secret = os.getenv("WEBHOOK_SECRET", "").strip()
+if _webhook_url and _webhook_secret:
     _target = _webhook_url.rstrip("/") + "/"
     try:
         _run_on_loop(
-            tg_app.bot.set_webhook(url=_target, allowed_updates=Update.ALL_TYPES),
+            tg_app.bot.set_webhook(
+                url=_target,
+                allowed_updates=Update.ALL_TYPES,
+                secret_token=_webhook_secret,
+            ),
             timeout=15.0,
         )
         print(f"✅ webhook auto-set to {_target}")
     except Exception as _wh_exc:
         print(f"⚠️ webhook auto-setup failed ({_wh_exc}); set it manually via setWebhook")
+elif _webhook_url:
+    print("ℹ️ WEBHOOK_SECRET не задан, автоустановка вебхука пропущена")
 else:
     print(
         "ℹ️ webhook URL not configured (PUBLIC_WEBHOOK_URL / RAILWAY_PUBLIC_DOMAIN); "
@@ -221,9 +230,11 @@ PUBLIC_CHANNEL_URL = os.getenv("PUBLIC_CHANNEL_URL", "https://t.me/higherself_co
 
 @app.route("/", methods=["POST"])
 def webhook():
+    if not webhook_authorized(request.headers.get("X-Telegram-Bot-Api-Secret-Token"), _webhook_secret):
+        return "unauthorized", 401
     try:
         data = request.get_json(force=True)
-        print("🔥 UPDATE RECEIVED:", data)
+        print("🔥 UPDATE RECEIVED")
 
         update = Update.de_json(data, tg_app.bot)
 
@@ -231,9 +242,8 @@ def webhook():
 
         return "ok", 200
 
-    except Exception as e:
-        print("ERROR:", e)
-        traceback.print_exc()
+    except Exception:
+        print("ERROR: webhook")
         return "error", 500
 
 
@@ -606,8 +616,18 @@ def webapp_assets(filename: str):
     return send_from_directory(WEBAPP_DIR, filename)
 
 
+def _owner_or_deny(user_id: int):
+    signed = signed_user_id(request.headers.get("X-Telegram-Init-Data") or "", TOKEN)
+    if signed == int(user_id):
+        return None
+    return jsonify({"error": "unauthorized"}), 401
+
+
 @app.route("/webapp/data/<int:user_id>", methods=["GET"])
 def webapp_payload(user_id: int):
+    denied = _owner_or_deny(user_id)
+    if denied:
+        return denied
     payload = get_cached_webapp_payload(user_id)
     if not payload:
         return jsonify({"error": "payload_not_found"}), 404
@@ -617,6 +637,9 @@ def webapp_payload(user_id: int):
 
 @app.route("/webapp/data/<int:user_id>/notifications", methods=["POST"])
 def webapp_notifications(user_id: int):
+    denied = _owner_or_deny(user_id)
+    if denied:
+        return denied
     payload = get_cached_webapp_payload(user_id)
     if not payload:
         return jsonify({"error": "payload_not_found"}), 404
@@ -628,6 +651,9 @@ def webapp_notifications(user_id: int):
 
 @app.route("/webapp/data/<int:user_id>/profile", methods=["POST"])
 def webapp_profile_update(user_id: int):
+    denied = _owner_or_deny(user_id)
+    if denied:
+        return denied
     payload = get_cached_webapp_payload(user_id)
     if not payload:
         return jsonify({"error": "payload_not_found"}), 404
@@ -654,6 +680,9 @@ def app_assets_alias(filename: str):
 
 @app.route("/app/data/<int:user_id>", methods=["GET"])
 def app_payload_alias(user_id: int):
+    denied = _owner_or_deny(user_id)
+    if denied:
+        return denied
     payload = get_cached_webapp_payload(user_id)
     if not payload:
         return jsonify({"error": "payload_not_found"}), 404
@@ -775,6 +804,11 @@ def public_office_content():
 
 @app.route("/mysoulpassport/handoff", methods=["POST"])
 def office_handoff():
+    real_ip = request.headers.get("X-Real-IP")
+    key = client_key(request.remote_addr, real_ip)
+    if not allow(f"handoff:{key}", limit=handoff_limit(real_ip)):
+        message = "Too many requests" if is_en() else "Слишком много запросов"
+        return jsonify({"error": message}), 429
     payload = request.get_json(silent=True) or {}
     try:
         code = create_site_handoff(

@@ -1,4 +1,12 @@
 const tg = window.Telegram?.WebApp;
+
+function telegramHeaders(extra) {
+  const headers = extra ? Object.assign({}, extra) : {};
+  const initData = tg && tg.initData ? tg.initData : "";
+  if (initData) headers["X-Telegram-Init-Data"] = initData;
+  return headers;
+}
+
 if (tg) {
   tg.ready();
   tg.expand();
@@ -492,7 +500,7 @@ async function setMorningNotes(enabled) {
   try {
     const response = await fetch(`data/${effectiveUid}/notifications`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: telegramHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({ enabled }),
     });
     if (!response.ok) throw new Error("save failed");
@@ -1599,7 +1607,10 @@ async function loadIdentity() {
     showError(L.openFromChat);
     return false;
   }
-  const response = await fetch(`data/${effectiveUid}`, { method: "GET" });
+  const response = await fetch(`data/${effectiveUid}`, {
+    method: "GET",
+    headers: telegramHeaders(),
+  });
   if (!response.ok) {
     showError(L.noData);
     return false;

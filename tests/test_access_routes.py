@@ -1,0 +1,289 @@
+"""Чтение, уведомления и профиль на /webapp и /app. Боевая база не используется."""
+
+import asyncio
+import hashlib
+import hmac
+import json
+import os
+import time
+from urllib.parse import urlencode
+
+os.environ.pop("DATABASE_URL", None)
+os.environ.pop("PUBLIC_WEBHOOK_URL", None)
+os.environ.pop("RAILWAY_PUBLIC_DOMAIN", None)
+os.environ.pop("RAILWAY_STATIC_URL", None)
+for _name in ("TOKEN", "TELEGRAM_BOT_TOKEN", "TELEGRAM_TOKEN", "TG_BOT_TOKEN", "TG_TOKEN", "BOT_TOKEN_FILE"):
+    os.environ.pop(_name, None)
+os.environ["BOT_TOKEN"] = "123456:TESTTOKEN"
+os.environ["WEBHOOK_SECRET"] = "test-webhook-secret"
+os.environ.setdefault("APP_LOCALE", "ru")
+
+import telegram
+from telegram import User
+from telegram.ext import Application
+from telegram.request import BaseRequest
+
+
+async def _noop(self, *args, **kwargs):
+    return None
+
+
+async def _blocked(self, *args, **kwargs):
+    raise RuntimeError("telegram network blocked in local access test")
+
+
+async def _init_offline(self, *args, **kwargs):
+    self.bot._bot_user = User(id=1, is_bot=True, first_name="Test", username="test_bot")
+    return None
+
+
+BaseRequest.post = _blocked
+telegram.Bot.initialize = _noop
+telegram.Bot.get_me = _noop
+telegram.Bot.set_webhook = _noop
+telegram.Bot.set_my_commands = _noop
+telegram.Bot.set_chat_menu_button = _noop
+Application.initialize = _init_offline
+Application.start = _noop
+
+import server  # noqa: E402
+from app_locale import get_locale  # noqa: E402
+from request_guard import reset_limits  # noqa: E402
+
+FAKE_TOKEN = "123456:TESTTOKEN"
+OWNER = 424242
+OTHER = 111
+CALLS = []
+
+
+def _loader(user_id):
+    CALLS.append(("load", int(user_id)))
+    return {"passport_profile": {"birth_place": "", "spiritual_name": "", "spiritual_level": ""}, "marker": "stub"}
+
+
+def _notify(user_id, enabled):
+    CALLS.append(("notify", int(user_id), bool(enabled)))
+
+
+def _save(user_id, payload):
+    CALLS.append(("save", int(user_id)))
+
+
+def _track(*args, **kwargs):
+    CALLS.append(("track",))
+
+
+server.get_cached_webapp_payload = _loader
+server.set_notifications_enabled = _notify
+server.save_last_snapshot = _save
+server.track_event = _track
+def _close_update(coro, timeout=180.0):
+    if hasattr(coro, "close"):
+        coro.close()
+    return None
+
+
+server._run_on_loop = _close_update
+
+ROUTES = (
+    ("GET", "/data/{uid}", None),
+    ("POST", "/data/{uid}/notifications", {"enabled": True}),
+    ("POST", "/data/{uid}/profile", {"birth_place": "test", "spiritual_name": "test", "spiritual_level": "1"}),
+)
+
+
+def _sign(user_id, token=FAKE_TOKEN):
+    auth_date = str(int(time.time()))
+    user = json.dumps({"id": user_id, "first_name": "Test"}, separators=(",", ":"))
+    pairs = {"auth_date": auth_date, "query_id": "AAE", "user": user}
+    check = "\n".join(f"{key}={value}" for key, value in sorted(pairs.items()))
+    secret = hmac.new(b"WebAppData", token.encode(), hashlib.sha256).digest()
+    digest = hmac.new(secret, check.encode(), hashlib.sha256).hexdigest()
+    return urlencode({**pairs, "hash": digest})
+
+
+def _tamper(raw):
+    return raw.replace("query_id=AAE", "query_id=BBB", 1)
+
+
+GOOD = _sign(OWNER)
+
+
+def _hit(client, prefix, method, path, uid, header):
+    CALLS.clear()
+    headers = {"X-Telegram-Init-Data": header} if header is not None else {}
+    kwargs = {"headers": headers}
+    body = None
+    for route_method, route_path, route_body in ROUTES:
+        if route_method == method and route_path == path:
+            body = route_body
+    if body is not None:
+        kwargs["json"] = body
+    response = client.open(prefix + path.format(uid=uid), method=method, **kwargs)
+    touched = [item for item in CALLS if item[0] in {"load", "notify", "save"}]
+    return response.status_code, response.get_json(silent=True), touched
+
+
+def test_locale_is_explicit():
+    assert get_locale() == os.environ["APP_LOCALE"]
+
+
+def test_owner_routes_reject_before_storage():
+    client = server.app.test_client()
+    cases = (
+        ("good", GOOD, OWNER, 200, True),
+        ("missing", None, OWNER, 401, False),
+        ("tampered", _tamper(GOOD), OWNER, 401, False),
+        ("foreign", GOOD, OTHER, 401, False),
+    )
+    for prefix in ("/webapp", "/app"):
+        for method, path, _body in ROUTES:
+            for _name, header, uid, status, stored in cases:
+                code, payload, touched = _hit(client, prefix, method, path, uid, header)
+                assert code == status, (prefix, method, path, _name, code, payload)
+                if status == 401:
+                    assert payload == {"error": "unauthorized"}
+                    assert touched == []
+                else:
+                    assert touched
+
+
+def test_bad_init_data_is_401_not_500():
+    client = server.app.test_client()
+    for header in ("я" * 80, "a" * 9000, GOOD + "&auth_date=1", "%"):
+        response = client.get("/webapp/data/424242", headers={"X-Telegram-Init-Data": header})
+        assert response.status_code == 401
+        assert response.get_json() == {"error": "unauthorized"}
+
+
+def test_webhook_rejects_without_matching_secret():
+    client = server.app.test_client()
+    missing = client.post("/", json={"update_id": 1})
+    wrong = client.post("/", json={"update_id": 1}, headers={"X-Telegram-Bot-Api-Secret-Token": "other"})
+    assert missing.status_code == 401
+    assert wrong.status_code == 401
+    ok = client.post("/", json={"update_id": 1}, headers={"X-Telegram-Bot-Api-Secret-Token": "test-webhook-secret"})
+    assert ok.status_code == 200
+
+
+def test_form_stays_open_for_different_people_behind_one_proxy():
+    reset_limits()
+    client = server.app.test_client()
+    body = {"last": "Test", "first": "Ann", "middle": "", "d": 1, "m": 1, "y": 2000}
+    codes = []
+    for index in range(9):
+        response = client.post(
+            "/mysoulpassport/handoff",
+            json=body,
+            environ_base={"REMOTE_ADDR": "100.64.0.8"},
+            headers={
+                "X-Real-IP": f"203.0.113.{index + 1}",
+                "X-Forwarded-For": "198.51.100.9",
+            },
+        )
+        codes.append(response.status_code)
+    assert codes == [200] * 9
+
+
+def test_same_person_is_limited_and_forwarded_header_does_not_reset_it():
+    reset_limits()
+    client = server.app.test_client()
+    body = {"last": "Test", "first": "Ann", "middle": "", "d": 1, "m": 1, "y": 2000}
+    codes = []
+    for index in range(9):
+        response = client.post(
+            "/mysoulpassport/handoff",
+            json=body,
+            environ_base={"REMOTE_ADDR": "100.64.0.8"},
+            headers={
+                "X-Real-IP": "203.0.113.50",
+                "X-Forwarded-For": f"198.51.100.{index}",
+            },
+        )
+        codes.append(response.status_code)
+    assert codes[:8] == [200] * 8
+    assert codes[8] == 429
+    message = "Too many requests" if os.environ["APP_LOCALE"] == "en" else "Слишком много запросов"
+    assert client.post(
+        "/mysoulpassport/handoff",
+        json=body,
+        environ_base={"REMOTE_ADDR": "100.64.0.8"},
+        headers={"X-Real-IP": "203.0.113.50"},
+    ).get_json()["error"] == message
+
+
+def test_missing_client_ip_does_not_block_a_small_crowd():
+    reset_limits()
+    client = server.app.test_client()
+    body = {"last": "Test", "first": "Ann", "middle": "", "d": 1, "m": 1, "y": 2000}
+    codes = []
+    for index in range(9):
+        response = client.post(
+            "/mysoulpassport/handoff",
+            json=body,
+            environ_base={"REMOTE_ADDR": "100.64.0.8"},
+            headers={"X-Forwarded-For": f"203.0.113.{index}"},
+        )
+        codes.append(response.status_code)
+    assert codes == [200] * 9
+
+
+def test_site_form_then_paid_pdf():
+    reset_limits()
+    client = server.app.test_client()
+    opened = client.post(
+        "/mysoulpassport/handoff",
+        json={"last": "Sample", "first": "Ann", "middle": "", "d": 5, "m": 5, "y": 1995},
+        headers={"X-Real-IP": "203.0.113.77"},
+    )
+    assert opened.status_code == 200
+    code = opened.get_json()["code"]
+    unpaid = client.get(f"/mysoulpassport/pdf/{code}")
+    assert unpaid.status_code == 403
+    promo = "egor" if os.environ["APP_LOCALE"] == "en" else "егор"
+    paid = client.post("/mysoulpassport/promo", json={"code": code, "promo": promo})
+    assert paid.status_code == 200
+    pdf = client.get(f"/mysoulpassport/pdf/{code}")
+    assert pdf.status_code == 200
+    assert pdf.mimetype == "application/pdf"
+    assert pdf.data.startswith(b"%PDF")
+    assert len(pdf.data) > 1000
+
+
+def test_paid_miniapp_pdf_and_unpaid_refusal():
+    client = server.app.test_client()
+    previous = server.owns_full_passport
+
+    def paid(user):
+        try:
+            return int(getattr(user, "id", user)) == OWNER
+        except (TypeError, ValueError):
+            return False
+
+    server.owns_full_passport = paid
+    try:
+        query = {"fio": "Sample Ann", "date": "05.05.1995", "user_id": str(OWNER)}
+        pdf = client.get("/api/miniapp/pdf", query_string=query)
+        assert pdf.status_code == 200
+        assert pdf.mimetype == "application/pdf"
+        assert pdf.data.startswith(b"%PDF")
+        denied = client.get("/api/miniapp/pdf", query_string={**query, "user_id": str(OTHER)})
+        assert denied.status_code == 403
+    finally:
+        server.owns_full_passport = previous
+
+
+def test_non_admin_payment_click_does_not_continue():
+    class Query:
+        data = "approve_1"
+        answered = False
+
+        async def answer(self):
+            self.answered = True
+
+    class Update:
+        callback_query = Query()
+        effective_user = type("User", (), {"id": 1})()
+
+    asyncio.run(server.admin_payment_callback(Update(), None))
+    assert Update.callback_query.answered is True
