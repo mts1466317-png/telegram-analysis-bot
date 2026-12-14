@@ -1236,7 +1236,26 @@ button:focus-visible, input:focus-visible, a:focus-visible {
 }
 .codes-mark { color: var(--accent); font-size: 13px; }
 .codes-hint { margin-top: -6px; font-size: 13px; }
-.codes-task { white-space: pre-line; }
+.codes-task {
+  white-space: pre-line;
+  max-height: 11.5em;
+  overflow-y: auto;
+  padding-right: 8px;
+  scrollbar-width: thin;
+  scrollbar-color: #c13584 rgba(255, 255, 255, 0.08);
+}
+.codes-task::-webkit-scrollbar { width: 8px; }
+.codes-task::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 999px;
+}
+.codes-task::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: linear-gradient(180deg, #f777a8 0%, #e1306c 28%, #833ab4 62%, #5b8def 100%);
+}
+.codes-task::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(180deg, #ff8fbc 0%, #f04b86 28%, #9a56d4 62%, #78a6ff 100%);
+}
 
 .energy-cut { margin: 4px 0 18px; }
 .energy-cut h2 {
