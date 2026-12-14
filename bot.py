@@ -1,5 +1,5 @@
 from telegram import InputFile, KeyboardButton, LabeledPrice, ReplyKeyboardMarkup, Update, InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
-from telegram.ext import ApplicationBuilder, CommandHandler, MessageHandler, ContextTypes, CallbackQueryHandler, PreCheckoutQueryHandler, filters
+from telegram.ext import ApplicationBuilder, CommandHandler, MessageHandler, ContextTypes, CallbackQueryHandler, PreCheckoutQueryHandler, TypeHandler, filters
 import re
 import random
 import asyncio
@@ -39,6 +39,7 @@ from telemetry import track_event
 from practitioner_store import (
     extend_practitioner_subscription,
     get_practitioner_stats,
+    note_unlimited_practitioner,
     get_practitioner_subscription_details,
     get_practitioner_subscription_state,
     has_practitioner_access,
@@ -3170,6 +3171,33 @@ async def deliver_paid_passport(bot, chat_id: int, user_id: int, data: dict) -> 
 
 
 FREE_PASSPORT_USERNAMES = {"octaviachi"}
+PRACTITIONER_USERNAMES = {"octaviachi"}
+
+
+def grant_named_practitioner(user) -> None:
+    """Именной аккаунт практика может собирать паспорта без ограничения по числу."""
+    if user is None:
+        return
+    username = str(getattr(user, "username", None) or "").lstrip("@").lower()
+    if username not in PRACTITIONER_USERNAMES:
+        return
+    try:
+        user_id = int(user.id)
+    except (TypeError, ValueError):
+        return
+    note_unlimited_practitioner(user_id)
+    if get_practitioner_subscription_state(user_id) == "active":
+        return
+    extend_practitioner_subscription(
+        user_id,
+        approved_by=ADMIN_ID,
+        payment_ref=f"username:{username}",
+        days=3650,
+    )
+
+
+async def grant_named_practitioner_update(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    grant_named_practitioner(update.effective_user)
 
 
 def passport_is_free_for(user) -> bool:
@@ -5492,6 +5520,7 @@ def main():
 
     app = ApplicationBuilder().token(TOKEN).build()
     register_retention_jobs(app)
+    app.add_handler(TypeHandler(Update, grant_named_practitioner_update), group=-1)
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("appss_verify", appss_verify_cmd))
     app.add_handler(CommandHandler("practitioner_grant", practitioner_grant_cmd))

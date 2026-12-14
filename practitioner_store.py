@@ -20,6 +20,13 @@ except Exception as exc:  # pragma: no cover
     _PSYCOPG_IMPORT_ERROR = exc
 
 PLAN_PRACTITIONER_MONTHLY = "practitioner_monthly"
+_UNLIMITED_IDS: set[int] = set()
+
+
+def note_unlimited_practitioner(user_id: int) -> None:
+    """Этот процесс сразу считает id практиком, даже до записи в базу."""
+    if user_id:
+        _UNLIMITED_IDS.add(int(user_id))
 
 
 def _database_url() -> str:
@@ -79,6 +86,11 @@ def init_practitioner_store() -> None:
 
 
 def has_practitioner_access(user_id: int) -> bool:
+    try:
+        if int(user_id) in _UNLIMITED_IDS:
+            return True
+    except (TypeError, ValueError):
+        return False
     if not _STORE_ENABLED or not user_id:
         return False
     try:

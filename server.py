@@ -24,6 +24,7 @@ from telegram.ext import (
     MessageHandler,
     CallbackQueryHandler,
     PreCheckoutQueryHandler,
+    TypeHandler,
     filters,
 )
 
@@ -82,6 +83,7 @@ from bot import (
     stars_precheckout,
     stars_successful_payment,
     register_retention_jobs,
+    grant_named_practitioner_update,
     MINI_APP_URL,
     ADMIN_ID,
     passport_star_price,
@@ -114,6 +116,7 @@ if _app_loop is None:
 
 tg_app = ApplicationBuilder().token(TOKEN).build()
 register_retention_jobs(tg_app)
+tg_app.add_handler(TypeHandler(Update, grant_named_practitioner_update), group=-1)
 tg_app.add_handler(CommandHandler("start", start))
 tg_app.add_handler(CommandHandler("appss_verify", appss_verify_cmd))
 tg_app.add_handler(CommandHandler("practitioner_grant", practitioner_grant_cmd))
