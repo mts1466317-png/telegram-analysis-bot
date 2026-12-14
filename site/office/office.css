@@ -392,6 +392,7 @@ option{background:#0a0d22;color:var(--parchment)}
 .reading-price{font-family:var(--serif);font-size:clamp(36px,4vw,52px);line-height:1;color:var(--gold);margin:6px 0 10px}
 .reading-form{display:grid;gap:14px}
 .codes-code{font-family:var(--serif);font-size:42px;letter-spacing:.08em;margin:6px 0 10px}
+.codes-task{white-space:pre-line}
 .codes-group{font-family:var(--serif);font-size:32px;letter-spacing:.12em;color:var(--gold);margin:4px 0}
 .reading-people{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 @media(max-width:760px){.reading-people{grid-template-columns:1fr}}
