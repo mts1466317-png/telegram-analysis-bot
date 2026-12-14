@@ -1210,6 +1210,33 @@ button:focus-visible, input:focus-visible, a:focus-visible {
   .id-foil { animation: none; }
 }
 
+#codes-result { display: flex; flex-direction: column; gap: 12px; }
+.codes-code {
+  font-family: var(--serif);
+  font-size: 2.2rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--white);
+  margin: 4px 0 8px;
+}
+.codes-group {
+  font-family: var(--serif);
+  font-size: 1.6rem;
+  letter-spacing: 0.12em;
+  color: var(--accent);
+  margin: 4px 0 8px;
+}
+.codes-stage { display: flex; flex-direction: column; gap: 10px; }
+.codes-digit {
+  display: inline-grid;
+  place-items: center;
+  min-width: 28px;
+  color: var(--accent);
+  font-family: var(--serif);
+}
+.codes-mark { color: var(--accent); font-size: 13px; }
+.codes-hint { margin-top: -6px; font-size: 13px; }
+
 .energy-cut { margin: 4px 0 18px; }
 .energy-cut h2 {
   font-family: var(--serif);

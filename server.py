@@ -11,6 +11,7 @@ from urllib.parse import quote
 import brand_v2
 import compatibility_v2
 import numerology_v2
+import soul_codes
 import psychosomatics_atlas
 import miniapp_api_v2
 import pdf_compatibility_v2
@@ -399,6 +400,34 @@ def api_atlas_symptom(symptom_id):
         message = "This card was not found" if is_en() else "Такой карточки нет"
         return jsonify({"error": message}), 404
     return jsonify(detail)
+
+
+_CODES_ERRORS = {
+    "name": "Введите фамилию и имя",
+    "last": "Введите фамилию",
+    "first": "Введите имя",
+    "middle": "Проверьте отчество",
+    "father": "Если отчества нет, пишется имя отца.",
+    "date": "Проверьте дату рождения",
+    "reduce": "Расчёт сейчас не собрался",
+}
+
+
+@app.route("/api/codes", methods=["POST"])
+def api_codes():
+    """Личный код по трём этапам. Выдачу паспорта этот маршрут не меняет."""
+    payload = request.get_json(silent=True) or {}
+    try:
+        result = soul_codes.calculate_from_payload(payload)
+    except soul_codes.CodesError as err:
+        message = _CODES_ERRORS.get(str(err), "Проверьте имя и дату")
+        if is_en() and str(err) != "father":
+            message = "Check the name and the date"
+        return jsonify({"error": message}), 400
+    except (TypeError, ValueError, KeyError):
+        message = "Check the name and the date" if is_en() else "Проверьте имя и дату"
+        return jsonify({"error": message}), 400
+    return jsonify(result)
 
 
 @app.route("/api/compatibility", methods=["POST"])
