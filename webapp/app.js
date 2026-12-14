@@ -369,7 +369,7 @@ function splitProfileDate(value) {
 function block(label, text) {
   const value = String(text || "").trim();
   if (!value) return "";
-  return `<p class="pair-k">${escapeHtml(label)}</p><p>${escapeHtml(value)}</p>`;
+  return `<p class="pair-k">${escapeHtml(label)}</p><p class="story-copy">${escapeHtml(value)}</p>`;
 }
 
 function lockedCard(title, teaser) {
@@ -382,8 +382,9 @@ function lockedCard(title, teaser) {
 }
 
 function openCard(card) {
+  const heading = card.title ? `<h3>${escapeHtml(card.title)}</h3>` : "";
   return `<article class="story-card">
-    <h3>${escapeHtml(card.title || "")}</h3>
+    ${heading}
     ${block(L.how, card.manifestation)}
     ${block(L.risks, card.risks)}
     ${block(L.advice, card.recommendations)}
@@ -694,7 +695,7 @@ function tocDescription(section, id) {
     return `сильные стороны и их уровень по ${SPHERE_PREP[section.lines.length]}`;
   }
   const pack = L.lang === "en" ? TOC_DESC.en : TOC_DESC.ru;
-  return pack[id] || "";
+  return pack[id] || String(section?.lead || "");
 }
 
 function tocLine(index, title, desc, locked) {
@@ -745,6 +746,8 @@ function renderPassport() {
     tocDescription(section, section.id),
     section.locked,
   )).join("");
+  const synthesisBody = String(synthesis.manifestation || synthesis.recommendations || synthesis.teaser || "").trim();
+  const showSynthesis = Boolean(synthesisBody);
   const closingIndex = sections.length;
   const closingTitle = chapterTitle(synthesis.title) || (L.lang === "en" ? "Summary" : "Итог");
   const kicker = L.lang === "en" ? "Soul Passport" : "Паспорт души";
@@ -759,7 +762,7 @@ function renderPassport() {
       <div class="toc-rule"></div>
     </div>
     <nav class="toc" aria-label="${escapeHtml(contentsLabel)}">${rows}
-      ${tocLine(closingIndex, closingTitle, tocDescription(synthesis, "synthesis"), synthesis.locked)}
+      ${showSynthesis ? tocLine(closingIndex, closingTitle, tocDescription(synthesis, "synthesis"), synthesis.locked) : ""}
     </nav>
     <aside class="toc-legend">
       <h3>${escapeHtml(legendTitle)}</h3>
@@ -1524,6 +1527,13 @@ function atlasClick(event) {
 }
 
 function renderTab(id) {
+  if (reading?.foundation_only && id !== "passport") {
+    const title = L.tabs[id] || "";
+    const note = L.lang === "en"
+      ? "This section is off for now. The passport is the basis."
+      : "Этот раздел пока выключен. Основа сейчас — паспорт.";
+    return `<article class="story-card"><h2 class="pair-title">${escapeHtml(title)}</h2><p>${escapeHtml(note)}</p></article>`;
+  }
   if (id === "today") return renderToday();
   if (id === "passport") return renderPassport();
   if (id === "atlas") return renderAtlas();

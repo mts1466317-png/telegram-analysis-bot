@@ -44,8 +44,19 @@ def _ages(text: str) -> str:
     return raw
 
 
+def _foundation_quiet(calc: dict) -> dict:
+    first_name = _first_name(calc)
+    if is_en():
+        text = f"Good morning, {first_name}. Today's rhythm is not calculated in this mode."
+    else:
+        text = f"Доброе утро, {first_name}. Ритм на сегодня в этом режиме не считается."
+    return {"text": text, "cta": None}
+
+
 def build_daily_push(calc: dict, is_paid: bool = False) -> dict:
     """Утреннее сообщение: короткий персональный ритм на день + мягкий CTA."""
+    if calc.get("foundation_only"):
+        return _foundation_quiet(calc)
     day_focus = _line(TIME_FOCUS.get(calc["personal_day"], TIME_FOCUS[1])["day"])
     first_name = _first_name(calc)
 
@@ -96,6 +107,8 @@ def build_daily_push(calc: dict, is_paid: bool = False) -> dict:
 
 def build_monthly_push(calc: dict) -> dict:
     """Сообщение 1-го числа месяца: фокус нового личного месяца."""
+    if calc.get("foundation_only"):
+        return _foundation_quiet(calc)
     month_focus = _line(TIME_FOCUS.get(calc["personal_month"], TIME_FOCUS[1])["month"])
     first_name = _first_name(calc)
 
@@ -118,6 +131,8 @@ def build_monthly_push(calc: dict) -> dict:
 
 def build_birthday_push(calc: dict) -> dict:
     """Особое сообщение в день рождения: новый личный год (+ проверка смены 7-летнего цикла)."""
+    if calc.get("foundation_only"):
+        return _foundation_quiet(calc)
     year_focus = _line(TIME_FOCUS.get(calc["personal_year"], TIME_FOCUS[1])["year"])
     cycle_focus = _line(TIME_FOCUS.get(calc["cycle_energy"], TIME_FOCUS[1])["cycle"])
     first_name = _first_name(calc)
@@ -156,6 +171,7 @@ def build_birthday_push(calc: dict) -> dict:
 
 if __name__ == "__main__":
     import numerology_v2
+    numerology_v2.FOUNDATION_ONLY = False
     c = numerology_v2.calculate_passport("Малеев", "Егор", "Олегович", 16, 7, 2000, datetime.date(2026, 11, 30))
     d = build_daily_push(c, is_paid=False)
     m = build_monthly_push(c)

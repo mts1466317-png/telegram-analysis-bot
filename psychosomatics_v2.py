@@ -165,6 +165,14 @@ def _describe_stress_type(matrix: dict) -> dict:
 
 def build_psychosomatics_report(calc: dict) -> dict:
     """Собирает полный повествовательный разбор психосоматики для PDF, Mini App и сайта."""
+    if calc.get("foundation_only"):
+        return {
+            "foundation_only": True,
+            "layer_title": "Телесные сигналы",
+            "title": "Телесные сигналы",
+            "disclaimer": "",
+            "cards": [],
+        }
     from app_locale import is_en
     if is_en():
         from psychosomatics_en import english_report
@@ -203,6 +211,7 @@ def build_psychosomatics_report(calc: dict) -> dict:
 
 if __name__ == "__main__":
     import datetime, numerology_v2
+    numerology_v2.FOUNDATION_ONLY = False
     c = numerology_v2.calculate_passport("Малеев", "Егор", "Олегович", 16, 7, 2000, datetime.date(2026, 12, 4))
     rep = build_psychosomatics_report(c)
     assert len(rep["cards"]) == 3

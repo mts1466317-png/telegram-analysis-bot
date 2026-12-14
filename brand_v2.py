@@ -117,7 +117,8 @@ def analyze_brand(
             "focus": TIME_FOCUS.get(ld_code, TIME_FOCUS[1])["year"],
         }
 
-    if founder_calc is not None:
+    synergy_code = None
+    if founder_calc is not None and not founder_calc.get("foundation_only"):
         synergy_code = reduce_num(brand_code + founder_calc["finance"])
         result["founder_synergy"] = {
             "founder": founder_calc["full_fio"],
@@ -136,6 +137,7 @@ def analyze_brand(
 
 if __name__ == "__main__":
     import numerology_v2
+    numerology_v2.FOUNDATION_ONLY = False
     founder = numerology_v2.calculate_passport("Малеев", "Егор", "Олегович", 16, 7, 2000, datetime.date(2026, 11, 30))
     rep = analyze_brand("Паспорт души", launch_date=datetime.date(2026, 12, 1), founder_calc=founder)
     assert rep["positioning"] and rep["launch"] and rep["founder_synergy"]

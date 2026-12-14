@@ -1688,7 +1688,7 @@ def build_user_narrative(last, first, middle, day, month, year, today=None) -> t
 
 def visible_narrative(passport: dict, paid: bool) -> dict:
     """Бесплатный экран: слой 1, слой 4 и личные год/день. Полный разбор — все 7 слоёв."""
-    if paid:
+    if paid or passport.get("foundation_only"):
         return passport
     layers = []
     for layer in passport.get("layers") or []:

@@ -267,7 +267,8 @@ def _compatibility_person(payload: dict) -> dict:
         if is_en() and len(parts) == 2 and not payload.get("last"):
             last, first = parts
         elif not last and not first and not is_en() and len(parts) == 2:
-            first, last = parts
+            # Сохранённая строка уже «Фамилия Имя», не «Имя Фамилия».
+            last, first = parts
         else:
             last = last or parts[0]
             first = first or parts[1]

@@ -72,11 +72,22 @@ def build_energy_slice(calc: dict) -> dict:
     from app_locale import is_en
     import numerology_v2
 
+    if calc.get("foundation_only"):
+        title = "Foundation" if is_en() else "Фундамент"
+        return {"title": title, "cards": []}
+
+    english = is_en()
     indices = numerology_v2.energy_indices(calc)
-    catalog = {row["id"]: row for row in _energy_catalog(is_en())}
+    catalog = {row["id"]: row for row in _energy_catalog(english)}
     cards = []
     for key in _ENERGY_ORDER:
         row = catalog[key]
+        if key == "shadow" and calc.get("main_challenge") == 0:
+            cards.append(_shadow_zero_card(row, english))
+            continue
+        if key not in indices:
+            cards.append(_energy_gap_card(row, english))
+            continue
         index = indices[key]
         cards.append({
             "id": key,
@@ -87,8 +98,50 @@ def build_energy_slice(calc: dict) -> dict:
             "skew": row["r"][index],
             "practice": row["p"][index],
         })
-    title = "10 energies" if is_en() else "10 энергий"
+    title = "10 energies" if english else "10 энергий"
     return {"title": title, "cards": cards}
+
+
+def _shadow_zero_card(row: dict, english: bool) -> dict:
+    if english:
+        manifestation = "There is no single hidden script here. Several paths are open, and strength shows up where you choose to place it."
+        skew = "The difficulty is hesitation while more than one path is still open."
+        practice = "Choose one focus for the next step and test it by doing it."
+    else:
+        manifestation = "Здесь нет одного скрытого сценария. Перед тобой открыты разные пути, и сила проявляется там, куда ты её направляешь."
+        skew = "Сложность — колебание, пока ни один путь ещё не выбран."
+        practice = "Выбери один фокус на ближайший шаг и проверь его делом."
+    return {
+        "id": "shadow",
+        "title": row["t"],
+        "subtitle": row["s"],
+        "color": row["c"],
+        "manifestation": manifestation,
+        "skew": skew,
+        "practice": practice,
+        "status": "choice",
+    }
+
+
+def _energy_gap_card(row: dict, english: bool) -> dict:
+    if english:
+        manifestation = "This part does not have enough letters in the name for a description. The name itself stays valid."
+        skew = "Nothing here is filled in by a substitute line."
+        practice = "You can write the name the way it is spoken if you want this card."
+    else:
+        manifestation = "Для этой карточки в имени недостаточно букв. Само имя остаётся действительным."
+        skew = "Подменная строка сюда не подставляется."
+        practice = "Если хочешь увидеть карточку, можно записать имя так, как его произносят."
+    return {
+        "id": row["id"],
+        "title": row["t"],
+        "subtitle": row["s"],
+        "color": row["c"],
+        "manifestation": manifestation,
+        "skew": skew,
+        "practice": practice,
+        "status": "insufficient",
+    }
 
 
 def build_miniapp_payload(passport: dict, is_paid: bool = False) -> dict:
@@ -115,6 +168,9 @@ def build_miniapp_payload(passport: dict, is_paid: bool = False) -> dict:
     passport_sections = []
     for layer in passport.get("layers", []):
         lid = layer["id"]
+        if str(lid).startswith("drevo_"):
+            passport_sections.append({**layer, "locked": False})
+            continue
         if lid == "layer_2":
             passport_sections.append(_resource_section(layer, is_paid))
             continue
@@ -198,6 +254,7 @@ def build_miniapp_payload(passport: dict, is_paid: bool = False) -> dict:
 
     return {
         "meta": passport["meta"],
+        "foundation_only": bool(passport.get("foundation_only")),
         "is_paid": is_paid,
         "tabs": {
             "today": today_tab,

@@ -10,6 +10,11 @@
 import datetime
 from typing import Optional
 
+import foundation
+
+# True: наружу только 9 слотов фундамента. False: прежний расчёт со своими мастер-числами.
+FOUNDATION_ONLY = True
+
 RU_MAP = {}
 for _num, _letters in {
     1: "АИСЪ", 2: "БЙТЫ", 3: "ВКУЬ", 4: "ГЛФЭ",
@@ -57,9 +62,31 @@ def _char_map(lang: str) -> dict:
     return RU_MAP if lang == "ru" else EN_MAP
 
 
+def fold_yo(text: str) -> str:
+    """Копия для расчёта: Е/е + U+0308 становится Ё/ё. Исходная строка не меняется."""
+    if not text:
+        return ""
+    out = []
+    i = 0
+    while i < len(text):
+        ch = text[i]
+        if i + 1 < len(text) and text[i + 1] == "\u0308" and ch in "Ее":
+            out.append("Ё" if ch == "Е" else "ё")
+            i += 2
+            continue
+        out.append(ch)
+        i += 1
+    return "".join(out)
+
+
 def word_sum(word: str, lang: str = "ru") -> int:
     cmap = _char_map(lang)
-    return sum(cmap.get(ch.upper(), 0) for ch in word if ch.isalpha())
+    total = 0
+    for ch in fold_yo(word):
+        if not ch.isalpha():
+            continue
+        total += cmap.get(ch.upper(), 0)
+    return total
 
 
 def _is_vowel(ch: str, word: str, lang: str) -> bool:
@@ -76,7 +103,7 @@ def _is_vowel(ch: str, word: str, lang: str) -> bool:
 def vowels_and_consonants_sum(full_name: str, lang: str = "ru") -> tuple[int, int]:
     cmap = _char_map(lang)
     v_sum, c_sum = 0, 0
-    for word in full_name.split():
+    for word in fold_yo(full_name).split():
         for ch in word:
             val = cmap.get(ch.upper(), 0)
             if not val:
@@ -120,6 +147,22 @@ def calculate_passport(
     today = today or datetime.date.today()
     full_fio = " ".join(p.strip() for p in (last, first, middle) if p and p.strip())
     lang = lang or detect_lang(full_fio)
+    drevo = foundation.calculate_foundation(last, first, middle, day, month, year)
+    if FOUNDATION_ONLY:
+        age = today.year - int(year) - ((today.month, today.day) < (int(month), int(day)))
+        return {
+            "foundation_only": True,
+            "full_fio": full_fio,
+            "dob": f"{int(day):02d}.{int(month):02d}.{int(year)}",
+            "today": today.strftime("%d.%m.%Y"),
+            "today_year": today.year,
+            "today_month": today.month,
+            "age": age,
+            "lang": lang,
+            "method": "foundation-cassiopeia",
+            "drevo": drevo,
+            **drevo,
+        }
     cmap = _char_map(lang)
 
     d_r, m_r, y_r = reduce_num(day), reduce_num(month), reduce_num(year)
@@ -164,7 +207,15 @@ def calculate_passport(
     if fio_raw in KARMIC_NUMBERS:
         karmic_debts.append((fio_raw, reduce_single(fio_raw), "fio"))
 
-    present = {cmap[ch.upper()] for ch in full_fio if ch.upper() in cmap}
+    present = {cmap[ch.upper()] for ch in fold_yo(full_fio) if ch.upper() in cmap}
+    gaps = []
+    if v_sum == 0:
+        gaps.append("soul_urge")
+        gaps.append("partnership")
+    if c_sum == 0:
+        gaps.append("personality")
+    if fio_raw == 0:
+        gaps.append("expression")
     karmic_lessons = sorted(set(range(1, 10)) - present)
 
     ch1 = abs(reduce_single(month) - reduce_single(day))
@@ -201,6 +252,7 @@ def calculate_passport(
 
     return {
         "full_fio": full_fio,
+        "method": "passport-2026-12-07",
         "dob": f"{day:02d}.{month:02d}.{year}",
         "today": today.strftime("%d.%m.%Y"),
         "today_year": today.year,
@@ -223,6 +275,7 @@ def calculate_passport(
         "ancestral_program": ancestral_program,
         "karmic_debts": karmic_debts,
         "karmic_lessons": karmic_lessons,
+        "gaps": gaps,
         "main_challenge": main_challenge,
         "social": social,
         "finance": finance,
@@ -234,6 +287,8 @@ def calculate_passport(
         "personal_year": personal_year,
         "personal_month": personal_month,
         "personal_day": personal_day,
+        "drevo": drevo,
+        "foundation_only": False,
     }
 
 
@@ -254,16 +309,36 @@ _ENERGY_FIELDS = (
 def energy_indices(calc: dict) -> dict:
     """Индекс 0..8 для «10 энергий»: reduce_single(числа паспорта) - 1.
 
-    Тень берёт main_challenge, а если его нет (0), жизненную задачу.
+    Нулевой вызов и разделы без буквенной суммы сюда не входят:
+    для них карточка строится отдельно, без индекса −1 и без подмены.
     """
+    if calc.get("foundation_only"):
+        return {}
+    gaps = set(calc.get("gaps") or [])
+    skip = set()
+    if calc.get("main_challenge") == 0:
+        skip.add("shadow")
+    if "soul_urge" in gaps:
+        skip.add("heart")
+    if "expression" in gaps:
+        skip.add("voice")
+    if "partnership" in gaps:
+        skip.add("ties")
     indices = {}
     for key, field in _ENERGY_FIELDS:
-        raw = calc.get("main_challenge") or calc.get("life_task") if key == "shadow" else calc[field]
-        indices[key] = reduce_single(raw) - 1
+        if key in skip:
+            continue
+        raw = calc[field]
+        index = reduce_single(raw) - 1
+        if index < 0 or index > 8:
+            continue
+        indices[key] = index
     return indices
 
 
 def calculate_compatibility(p1: dict, p2: dict) -> dict:
+    if p1.get("foundation_only") or p2.get("foundation_only"):
+        return {"foundation_only": True}
     return {
         "path_sync": reduce_num(p1["life_task"] + p2["life_task"]),
         "emotional_sync": reduce_num(p1["astral"] + p2["astral"]),
@@ -272,6 +347,7 @@ def calculate_compatibility(p1: dict, p2: dict) -> dict:
 
 
 if __name__ == "__main__":
+    FOUNDATION_ONLY = False
     res = calculate_passport("Малеев", "Егор", "Олегович", 16, 7, 2000, datetime.date(2026, 11, 30))
     assert res["consciousness"] == 7
     assert res["life_task"] == 7
@@ -294,4 +370,5 @@ if __name__ == "__main__":
     assert res["personal_day"] == 11
     assert RU_MAP["Ё"] == 7 and RU_MAP["Е"] == 6
     assert word_sum("Пётр") == word_sum("Петр") + 1
+    assert word_sum("Е\u0308лка") == word_sum("Ёлка")
     print("ALL NUMEROLOGY_V2 ASSERTS PASSED!")

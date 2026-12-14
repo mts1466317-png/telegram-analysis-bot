@@ -217,6 +217,8 @@ def search_atlas(query: str = "", category: str = "", group_id: str = "") -> lis
 
 def get_personal_focus(user_calc: dict, limit: int = 10) -> list[dict]:
     """Возвращает подборку карточек Атласа, наиболее резонирующих с Паспортом души пользователя."""
+    if user_calc.get("foundation_only"):
+        return []
     phys = user_calc.get("physical")
     matched = [
         {
@@ -238,6 +240,8 @@ def get_symptom_detail(symptom_id: str, user_calc: Optional[dict] = None) -> Opt
         return None
 
     personal_link = None
+    if user_calc is not None and user_calc.get("foundation_only"):
+        user_calc = None
     if user_calc is not None:
         psycho = build_psychosomatics_report(user_calc)
         is_native_zone = user_calc.get("physical") in item.get("body_zone_ids", [])

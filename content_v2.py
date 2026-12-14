@@ -59,6 +59,35 @@ def clean_narrative_text(text: str) -> str:
     return cleaned.strip()
 
 
+def _insufficient_card(title: str) -> dict:
+    from app_locale import is_en
+    if is_en():
+        text = (
+            "This part of the name does not give enough letters for a description. "
+            "The name itself stays valid. You can write it the way it is spoken if you want this section."
+        )
+    else:
+        text = (
+            "Для этого раздела в имени недостаточно букв. "
+            "Само имя при этом остаётся действительным. "
+            "Если хочешь увидеть раздел, можно записать имя так, как его произносят."
+        )
+    return {
+        "title": title,
+        "manifestation": text,
+        "risks": "",
+        "recommendations": "",
+        "professions": "",
+        "status": "insufficient",
+    }
+
+
+def _card_or_gap(title: str, source_dict: dict, key: int, field: str, calc: dict) -> dict:
+    if field in (calc.get("gaps") or []):
+        return _insufficient_card(title)
+    return _card_from_dict(title, source_dict, key)
+
+
 def _card_from_dict(title: str, source_dict: dict, key: int) -> dict:
     item = source_dict.get(key) or source_dict.get(1)
     return {
@@ -111,6 +140,94 @@ def _energy_slice(calc: dict) -> dict:
     return build_energy_slice(calc)
 
 
+_FOUNDATION_TITLES = (
+    ("physical", "Физическое тело", "Physical body"),
+    ("astral", "Астральное тело", "Astral body"),
+    ("mental", "Ментальное тело", "Mental body"),
+    ("life_task", "Жизненная задача", "Life task"),
+    ("egregor", "Родовой эгрегор", "Family field"),
+    ("higher_self", "Вибрация Высшего Я", "Higher self"),
+    ("ancestral_program", "Родовая программа", "Ancestral program"),
+    ("social", "Социальная задача", "Social task"),
+    ("spiritual_task", "Задача духовного развития", "Spiritual task"),
+)
+
+
+def _foundation_meta(calc: dict) -> dict:
+    return {
+        "full_fio": calc.get("full_fio") or "",
+        "dob": calc.get("dob") or "",
+        "today": calc.get("today") or "",
+        "age": calc.get("age"),
+    }
+
+
+def _foundation_passport(calc: dict) -> dict:
+    """Девять разделов Древа. Старые слои сюда не подставляются."""
+    from app_locale import is_en
+
+    if is_en():
+        return _foundation_passport_numbers(calc)
+    return _foundation_passport_drevo(calc)
+
+
+def _foundation_passport_numbers(calc: dict) -> dict:
+    cards = []
+    for key, _title_ru, title_en in _FOUNDATION_TITLES:
+        value = calc.get(key)
+        cards.append({
+            "title": title_en,
+            "manifestation": "Not enough data." if value is None else str(value),
+            "risks": "",
+            "recommendations": "",
+            "professions": "",
+        })
+    return {
+        "foundation_only": True,
+        "meta": _foundation_meta(calc),
+        "layers": [{"id": "layer_1", "title": "Foundation", "cards": cards}],
+        "synthesis": {},
+        "energies": {"title": "Foundation", "cards": []},
+    }
+
+
+def _foundation_passport_drevo(calc: dict) -> dict:
+    import drevo_library
+
+    layers = []
+    for index, row in enumerate(drevo_library.SECTIONS, start=1):
+        text = drevo_library.block(row["key"], calc.get(row["key"]))
+        if text is None:
+            card = {
+                "title": "",
+                "manifestation": "Недостаточно данных.",
+                "risks": "",
+                "recommendations": "",
+                "professions": "",
+            }
+        else:
+            card = {
+                "title": "",
+                "manifestation": text["manifestation"],
+                "risks": text["risks"],
+                "recommendations": text["recommendations"],
+                "professions": "",
+            }
+        layers.append({
+            "id": f"drevo_{index}",
+            "title": row["title"],
+            "lead": row["lead"],
+            "cards": [card],
+        })
+    return {
+        "foundation_only": True,
+        "meta": _foundation_meta(calc),
+        "layers": layers,
+        "synthesis": {},
+        "energies": {"title": "Паспорт", "cards": []},
+    }
+
+
 def build_narrative_passport(calc: dict, legacy_dicts: dict = None) -> dict:
     """
     Собирает полный повествовательный «Паспорт души 2.0» (все 7 слоёв + синтез).
@@ -120,6 +237,8 @@ def build_narrative_passport(calc: dict, legacy_dicts: dict = None) -> dict:
        "ancestral_program": ROD_PROGRAM, "social": SOCIAL_TASK}
     Если `legacy_dicts` не передан, используются встроенные фолбэки из новых словарей.
     """
+    if calc.get("foundation_only"):
+        return _foundation_passport(calc)
     legacy = legacy_dicts or {}
 
     def _legacy_or(name: str, title: str, num: int, fallback_dict: dict) -> dict:
@@ -161,9 +280,9 @@ def build_narrative_passport(calc: dict, legacy_dicts: dict = None) -> dict:
                 "id": "layer_3",
                 "title": "3. Твоё звучание в мире — таланты, желания и образ",
                 "cards": [
-                    _card_from_dict("Природные таланты и инструменты реализации", EXPRESSION, calc["expression"]),
-                    _card_from_dict("Истинные желания — чего на самом деле хочет душа", SOUL_URGE, calc["soul_urge"]),
-                    _card_from_dict("Первое впечатление — как тебя считывают окружающие", PERSONALITY, calc["personality"]),
+                    _card_or_gap("Природные таланты и инструменты реализации", EXPRESSION, calc["expression"], "expression", calc),
+                    _card_or_gap("Истинные желания — чего на самом деле хочет душа", SOUL_URGE, calc["soul_urge"], "soul_urge", calc),
+                    _card_or_gap("Первое впечатление — как тебя считывают окружающие", PERSONALITY, calc["personality"], "personality", calc),
                     _legacy_or("egregor", "Сила и поддержка рода", calc["egregor"], EXPRESSION),
                 ],
             },
@@ -193,7 +312,7 @@ def build_narrative_passport(calc: dict, legacy_dicts: dict = None) -> dict:
                 "cards": [
                     _legacy_or("social", "Социальная задача — чего от тебя ждёт мир", calc["social"], EXPRESSION),
                     _card_from_dict("Финансовый поток — как к тебе приходят деньги", FINANCE, calc["finance"]),
-                    _card_from_dict("Код партнёрства — как ты строишь близость", PARTNERSHIP, calc["partnership"]),
+                    _card_or_gap("Код партнёрства — как ты строишь близость", PARTNERSHIP, calc["partnership"], "partnership", calc),
                 ],
             },
             {

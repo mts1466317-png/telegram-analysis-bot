@@ -204,6 +204,16 @@ DAILY_SYNC = {
 
 def build_compatibility_report(p1_calc: dict, p2_calc: dict) -> dict:
     """Собирает готовый повествовательный разбор совместимости для PDF, Mini App и сайта."""
+    if p1_calc.get("foundation_only") or p2_calc.get("foundation_only"):
+        return {
+            "foundation_only": True,
+            "pair": {
+                "person_1": {"full_fio": p1_calc.get("full_fio") or "", "dob": p1_calc.get("dob") or ""},
+                "person_2": {"full_fio": p2_calc.get("full_fio") or "", "dob": p2_calc.get("dob") or ""},
+            },
+            "axes": [],
+            "share_summary": "",
+        }
     sync = calculate_compatibility(p1_calc, p2_calc)
     path_card = PATH_SYNC.get(sync["path_sync"], PATH_SYNC[1])
     emo_card = EMOTIONAL_SYNC.get(sync["emotional_sync"], EMOTIONAL_SYNC[1])
