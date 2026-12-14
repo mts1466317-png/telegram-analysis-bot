@@ -159,8 +159,11 @@ let readingTab = "today";
 let passportChapter = null;
 let bookOpening = false;
 const READING_TABS = EN
-  ? ["today", "passport", "pair", "brand", "pdf"]
-  : ["today", "passport", "atlas", "pair", "brand", "pdf"];
+  ? ["today", "passport", "codes", "pair", "brand", "pdf"]
+  : ["today", "passport", "codes", "atlas", "pair", "brand", "pdf"];
+const codesForm = { last: "", first: "", middle: "", father: "", date: "", prevLast: "", prevFirst: "", prevMiddle: "", filled: false };
+let codesResult = null;
+let codesError = "";
 const atlas = { q: "", pane: "mine", group: "", category: "", detailId: "", focus: null, focusKey: "", groups: null };
 let atlasTimer = 0;
 let atlasRequest = 0;
@@ -835,8 +838,142 @@ async function openAtlasCard(id) {
   }
 }
 
+function fillCodesFromProfile() {
+  if (codesForm.filled) return;
+  const p = state.profile || {};
+  codesForm.last = p.last || "";
+  codesForm.first = p.first || "";
+  codesForm.middle = p.middle || "";
+  codesForm.date = profileDate();
+  codesForm.filled = true;
+}
+
+function codesField(id, label, value, placeholder) {
+  return `<div class="field"><label for="${id}">${esc(label)}</label>
+      <input id="${id}" type="text" value="${esc(value)}" placeholder="${esc(placeholder || "")}" autocomplete="off" spellcheck="false">
+    </div>`;
+}
+
+function renderCodesResult(result) {
+  if (!result) return "";
+  const stages = (result.stages || []).map((stage) => {
+    const rows = (stage.positions || []).map((row) => {
+      const marks = [];
+      if (row.repeated) marks.push(tr("Повтор задачи, особая важность", "Repeated task, especially important"));
+      if (row.matches_personal) marks.push(tr("Совпадает с главной задачей", "Matches the main task"));
+      const ageNote = row.age_note ? `, ${row.age_note}` : "";
+      return `<article class="pair-card">
+        <p class="pair-k">${esc(row.age || "")}${esc(ageNote)} · ${esc(row.block || "")}</p>
+        <h3>${esc(row.digit)} · ${esc(row.task_title || "")}</h3>
+        <p>${esc(row.origin || "")}</p>
+        <p>${esc(row.task_brief || "")}</p>
+        ${marks.length ? `<p>${esc(marks.join(". "))}</p>` : ""}
+      </article>`;
+    }).join("");
+    return `<section class="reading-stack">
+      <h3 class="reading-h">${esc(stage.title || "")}</h3>
+      <p class="pair-k">${esc(stage.ages || "")} · ${esc(stage.block || "")}</p>
+      <p>${esc(stage.curator || "")}</p>
+      <p class="codes-group">${esc(stage.group || "")}</p>
+      ${rows}
+    </section>`;
+  }).join("");
+  const previous = result.previous
+    ? `<article class="pair-card"><p class="pair-k">${tr("Прежние фамилия или имя", "Previous last name or first name")}</p><h3>${esc(result.previous.code || "")}</h3><p>${tr("Личное число", "Personal number")} ${esc(result.previous.personal_number)} · ${esc(result.previous.personal_title || "")}</p></article>`
+    : "";
+  const rule = String(result.surname_change_rule || "").split(/\n\n+/).map((part) => `<p>${esc(part)}</p>`).join("");
+  return `<article class="pair-card">
+      <p class="pair-k">${esc(result.last || "")} ${esc(result.first || "")} ${esc(result.middle || result.patronymic_used || "")}</p>
+      <p class="codes-code">${esc(result.code || "")}</p>
+      <p class="pair-k">${tr("Личное число", "Personal number")}</p>
+      <h3>${esc(result.personal_number)} · ${esc(result.personal_title || "")}</h3>
+      <p>${esc(result.personal_brief || "")}</p>
+    </article>
+    ${stages}
+    ${previous}
+    <article class="pair-card"><p class="pair-k">${tr("Смена фамилии", "Name change")}</p>${rule}</article>`;
+}
+
+function renderCodesReading() {
+  fillCodesFromProfile();
+  return `<form id="docCodesForm" class="reading-form">
+      <h2 class="reading-h">${tr("Личный код", "Personal codes")}</h2>
+      <p>${tr("Фамилия, имя, отчество и дата рождения дают личный код из девяти цифр по трём этапам.", "Last name, first name, patronymic, and date of birth give a personal code of nine digits.")}</p>
+      ${codesField("doc-codes-last", tr("Фамилия", "Surname"), codesForm.last, "")}
+      ${codesField("doc-codes-first", tr("Имя", "First name"), codesForm.first, "")}
+      ${codesField("doc-codes-middle", tr("Отчество", "Middle name"), codesForm.middle, "")}
+      ${codesField("doc-codes-father", tr("Имя отца", "Father's name"), codesForm.father, "")}
+      <p>${esc(tr("если у человека нет отчества, пишется имя отца.", "if a person has no patronymic, the father's name is written."))}</p>
+      ${codesField("doc-codes-date", tr("Дата рождения", "Date of birth"), codesForm.date, "16.07.2000")}
+      <p class="pair-k">${tr("Прежние фамилия или имя", "Previous last name or first name")}</p>
+      <p>${tr("При официальной смене расчёт делается отдельно на каждый вариант ФИО.", "If personal data changed officially, the calculation is made separately for each name.")}</p>
+      ${codesField("doc-codes-prev-last", tr("Фамилия", "Surname"), codesForm.prevLast, "")}
+      ${codesField("doc-codes-prev-first", tr("Имя", "First name"), codesForm.prevFirst, "")}
+      ${codesField("doc-codes-prev-middle", tr("Отчество", "Middle name"), codesForm.prevMiddle, "")}
+      <button class="btn solid" type="submit">${tr("Рассчитать код", "Calculate the code")}</button>
+      <p id="doc-codes-status" class="reading-date">${esc(codesError)}</p>
+      <div id="doc-codes-result" class="reading-stack">${renderCodesResult(codesResult)}</div>
+    </form>`;
+}
+
+function readCodesForm() {
+  const read = (id) => $(id)?.value.trim() || "";
+  codesForm.last = read("#doc-codes-last");
+  codesForm.first = read("#doc-codes-first");
+  codesForm.middle = read("#doc-codes-middle");
+  codesForm.father = read("#doc-codes-father");
+  codesForm.date = read("#doc-codes-date");
+  codesForm.prevLast = read("#doc-codes-prev-last");
+  codesForm.prevFirst = read("#doc-codes-prev-first");
+  codesForm.prevMiddle = read("#doc-codes-prev-middle");
+}
+
+function bindCodesForm() {
+  $("#docCodesForm")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    readCodesForm();
+    const status = $("#doc-codes-status");
+    if (status) status.textContent = tr("Считаем код…", "Calculating the code…");
+    const body = {
+      last: codesForm.last,
+      first: codesForm.first,
+      middle: codesForm.middle,
+      father_name: codesForm.father,
+      date: codesForm.date,
+    };
+    if (codesForm.prevLast || codesForm.prevFirst || codesForm.prevMiddle) {
+      body.previous = { last: codesForm.prevLast, first: codesForm.prevFirst, middle: codesForm.prevMiddle };
+    }
+    try {
+      const response = await fetch("/api/codes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const data = await response.json();
+      if (!response.ok || !data.code) {
+        codesResult = null;
+        codesError = data.error || tr("Проверьте имя и дату.", "Check the name and the date.");
+        if (status) status.textContent = codesError;
+        const root = $("#doc-codes-result");
+        if (root) root.innerHTML = "";
+        return;
+      }
+      codesResult = data;
+      codesError = "";
+      if (status) status.textContent = "";
+      const root = $("#doc-codes-result");
+      if (root) root.innerHTML = renderCodesResult(data);
+    } catch (err) {
+      codesError = tr("Проверьте имя и дату.", "Check the name and the date.");
+      if (status) status.textContent = codesError;
+    }
+  });
+}
+
 function renderReading(id) {
   const todayReady = id === "today" && (reading?.tabs?.today?.cards || []).length > 0;
+  if (id === "codes") return renderCodesReading();
   if (reading?.foundation_only && id !== "passport" && !todayReady) {
     const names = {
       today: tr("Сегодня", "Today"),
@@ -849,6 +986,7 @@ function renderReading(id) {
   }
   if (id === "today") return renderTodayReading();
   if (id === "passport") return renderPassportReading();
+  if (id === "codes") return renderCodesReading();
   if (id === "atlas") return renderAtlas();
   if (id === "pair") return renderPairReading();
   if (id === "brand") return renderBrandReading();
@@ -861,6 +999,10 @@ function docPerson(prefix) {
 }
 
 function bindReading(id) {
+  if (id === "codes") {
+    bindCodesForm();
+    return;
+  }
   if (id === "atlas") {
     const root = $("#p-reading");
     if (atlas.detailId) {
@@ -2225,7 +2367,7 @@ function applyEnglishPage() {
   setText("#passport .eyebrow", "Issue of the document");
   const passH = $("#passport h2");
   if (passH) passH.innerHTML = "Your <em>Soul Passport</em>";
-  const tabNames = { today: "Today", passport: "Passport", pair: "Pair", brand: "Brand", pdf: "PDF" };
+  const tabNames = { today: "Today", passport: "Passport", codes: "Codes", pair: "Pair", brand: "Brand", pdf: "PDF" };
   $$("#passport .tab").forEach((tab) => {
     if (tabNames[tab.dataset.tab]) tab.textContent = tabNames[tab.dataset.tab];
   });

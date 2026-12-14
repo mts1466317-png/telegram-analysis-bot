@@ -32,7 +32,7 @@ const UI = {
     loadError: "Ошибка загрузки данных.",
     genericError: "Разбор сейчас не собрался.",
     fallbackName: "Ваш паспорт",
-    tabs: { today: "Сегодня", passport: "Паспорт", atlas: "Атлас", pair: "Пара", brand: "Бренд", pdf: "PDF", chancellery: "Канцелярия", chronicle: "Летопись", sky: "Небо" },
+    tabs: { today: "Сегодня", passport: "Паспорт", codes: "Коды", atlas: "Атлас", pair: "Пара", brand: "Бренд", pdf: "PDF", chancellery: "Канцелярия", chronicle: "Летопись", sky: "Небо" },
     how: "Как проявляется",
     risks: "Риски",
     advice: "Рекомендации",
@@ -105,7 +105,7 @@ const UI = {
     loadError: "Could not load the data.",
     genericError: "The reading could not be assembled.",
     fallbackName: "Your passport",
-    tabs: { today: "Today", passport: "Passport", atlas: "Atlas", pair: "Pair", brand: "Brand", pdf: "PDF", chancellery: "Office", chronicle: "Chronicle", sky: "Sky" },
+    tabs: { today: "Today", passport: "Passport", codes: "Codes", atlas: "Atlas", pair: "Pair", brand: "Brand", pdf: "PDF", chancellery: "Office", chronicle: "Chronicle", sky: "Sky" },
     how: "How it shows up",
     risks: "Risks",
     advice: "Recommendations",
@@ -180,10 +180,11 @@ const tabPanel = document.getElementById("tab-panel");
 const openPassportBtn = document.getElementById("open-passport-btn");
 const backCoverBtn = document.getElementById("back-cover-btn");
 
-const TAB_IDS = ["today", "passport", "atlas", "pair", "brand", "pdf", "chronicle"];
+const TAB_IDS = ["today", "passport", "codes", "atlas", "pair", "brand", "pdf", "chronicle"];
 const TAB_COLOR = {
   today: "#F6C15B",
   passport: "#E23D4A",
+  codes: "#E9C97B",
   atlas: "#3CB8C4",
   pair: "#FF7A1A",
   brand: "#C9A4FF",
@@ -195,6 +196,7 @@ const TAB_COLOR = {
 const TAB_ICON = {
   today: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="currentColor" fill-opacity="0.28" stroke="currentColor" stroke-width="1.7"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
   passport: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3.5" width="16" height="17" rx="2" fill="currentColor" fill-opacity="0.22" stroke="currentColor" stroke-width="1.7"/><path d="M8 8h8M8 12h8M8 16h5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
+  codes: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2" fill="currentColor" fill-opacity="0.22" stroke="currentColor" stroke-width="1.7"/><path d="M7 10h2M11 10h2M15 10h2M7 14h2M11 14h2M15 14h2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
   atlas: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="currentColor" fill-opacity="0.2" stroke="currentColor" stroke-width="1.7"/><path d="M12 4.5c2.2 2.4 3.3 4.8 3.3 7.5s-1.1 5.1-3.3 7.5c-2.2-2.4-3.3-4.8-3.3-7.5s1.1-5.1 3.3-7.5zM4.5 12h15" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>',
   pair: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="9" r="2.4" fill="currentColor" fill-opacity="0.28" stroke="currentColor" stroke-width="1.7"/><circle cx="16" cy="9" r="2.4" fill="currentColor" fill-opacity="0.28" stroke="currentColor" stroke-width="1.7"/><path d="M4.5 18c.6-2.4 2.2-3.6 3.5-3.6s2.9 1.2 3.5 3.6M12.5 18c.6-2.4 2.2-3.6 3.5-3.6s2.9 1.2 3.5 3.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
   brand: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 14.2 9l5.8.4-4.5 3.7 1.4 5.6L12 15.8 7.1 18.7 8.5 13 4 9.4 9.8 9z" fill="currentColor" fill-opacity="0.28" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>',
@@ -214,6 +216,9 @@ let effectiveUid = "";
 const atlas = { q: "", pane: "mine", group: "", category: "", detailId: "", focus: null, focusKey: "", groups: null };
 let atlasTimer = 0;
 let atlasRequest = 0;
+const codesForm = { last: "", first: "", middle: "", father: "", date: "", prevLast: "", prevFirst: "", prevMiddle: "", filled: false };
+let codesResult = null;
+let codesError = "";
 
 function visibleTabs() {
   if (L.lang === "en") return TAB_IDS.filter((id) => id !== "atlas");
@@ -1534,8 +1539,199 @@ function atlasClick(event) {
   showTab("atlas", { remember: false });
 }
 
+function codesCopy() {
+  if (L.lang === "en") {
+    return {
+      title: "Personal codes",
+      lead: "Last name, first name, patronymic, and date of birth give a personal code of nine digits.",
+      last: "Last name",
+      first: "First name",
+      middle: "Patronymic",
+      father: "Father's name",
+      fatherHint: "if a person has no patronymic, the father's name is written.",
+      date: "Date of birth",
+      submit: "Calculate the code",
+      wait: "Calculating the code…",
+      fail: "Check the name and the date.",
+      personal: "Personal number",
+      previous: "Previous last name or first name",
+      previousLead: "If personal data changed officially, the calculation is made separately for each name.",
+      changeRule: "Name change",
+      repeated: "Repeated task, especially important",
+      matches: "Matches the main task",
+      main: "Main task for the whole life",
+    };
+  }
+  return {
+    title: "Личный код",
+    lead: "Фамилия, имя, отчество и дата рождения дают личный код из девяти цифр по трём этапам.",
+    last: "Фамилия",
+    first: "Имя",
+    middle: "Отчество",
+    father: "Имя отца",
+    fatherHint: "если у человека нет отчества, пишется имя отца.",
+    date: "Дата рождения",
+    submit: "Рассчитать код",
+    wait: "Считаем код…",
+    fail: "Проверьте имя и дату.",
+    personal: "Личное число",
+    previous: "Прежние фамилия или имя",
+    previousLead: "При официальной смене расчёт делается отдельно на каждый вариант ФИО.",
+    changeRule: "Смена фамилии",
+    repeated: "Повтор задачи, особая важность",
+    matches: "Совпадает с главной задачей",
+    main: "Главная задача на всю жизнь",
+  };
+}
+
+function fillCodesFromProfile() {
+  if (codesForm.filled) return;
+  const profile = contentData?.profile || {};
+  const name = splitProfileName(profile.fio);
+  codesForm.last = name.last;
+  codesForm.first = name.first;
+  codesForm.middle = name.middle;
+  codesForm.date = splitProfileDate(profile.birth_date);
+  codesForm.filled = true;
+}
+
+function codesField(id, label, value, placeholder) {
+  return `<label class="pair-field">${escapeHtml(label)}
+      <input id="${id}" type="text" value="${escapeHtml(value)}" placeholder="${escapeHtml(placeholder || "")}" autocomplete="off" spellcheck="false">
+    </label>`;
+}
+
+function renderCodesResult(result) {
+  if (!result) return "";
+  const copy = codesCopy();
+  const stages = (result.stages || []).map((stage) => {
+    const rows = (stage.positions || []).map((row) => {
+      const marks = [];
+      if (row.repeated) marks.push(copy.repeated);
+      if (row.matches_personal) marks.push(copy.matches);
+      const ageNote = row.age_note ? `, ${row.age_note}` : "";
+      return `<article class="story-card codes-row">
+        <p class="pair-k">${escapeHtml(row.age || "")}${escapeHtml(ageNote)} · ${escapeHtml(row.block || "")}</p>
+        <h3><span class="codes-digit">${escapeHtml(row.digit)}</span> ${escapeHtml(row.task_title || "")}</h3>
+        <p class="muted">${escapeHtml(row.origin || "")}</p>
+        <p>${escapeHtml(row.task_brief || "")}</p>
+        ${marks.length ? `<p class="codes-mark">${escapeHtml(marks.join(". "))}</p>` : ""}
+      </article>`;
+    }).join("");
+    return `<section class="codes-stage">
+      <h3 class="pair-title">${escapeHtml(stage.title || "")}</h3>
+      <p class="pair-k">${escapeHtml(stage.ages || "")} · ${escapeHtml(stage.block || "")}</p>
+      <p class="muted">${escapeHtml(stage.curator || "")}</p>
+      <p class="codes-group">${escapeHtml(stage.group || "")}</p>
+      ${rows}
+    </section>`;
+  }).join("");
+  const previous = result.previous
+    ? `<article class="story-card"><p class="pair-k">${escapeHtml(copy.previous)}</p><h3>${escapeHtml(result.previous.code || "")}</h3><p>${escapeHtml(copy.personal)} ${escapeHtml(result.previous.personal_number)} · ${escapeHtml(result.previous.personal_title || "")}</p></article>`
+    : "";
+  const rule = String(result.surname_change_rule || "").split(/\n\n+/).map((part) => `<p>${escapeHtml(part)}</p>`).join("");
+  return `<article class="story-card codes-summary">
+      <p class="pair-k">${escapeHtml(result.last || "")} ${escapeHtml(result.first || "")} ${escapeHtml(result.middle || result.patronymic_used || "")}</p>
+      <p class="codes-code">${escapeHtml(result.code || "")}</p>
+      <p class="pair-k">${escapeHtml(copy.personal)}</p>
+      <h3>${escapeHtml(result.personal_number)} · ${escapeHtml(result.personal_title || "")}</h3>
+      <p class="pair-k">${escapeHtml(copy.main)}</p>
+      <p>${escapeHtml(result.personal_brief || "")}</p>
+    </article>
+    ${stages}
+    ${previous}
+    <article class="story-card"><p class="pair-k">${escapeHtml(copy.changeRule)}</p>${rule}</article>`;
+}
+
+function renderCodesTab() {
+  fillCodesFromProfile();
+  const copy = codesCopy();
+  return `<form id="codes-form" class="pair-form">
+      <h2 class="pair-title">${escapeHtml(copy.title)}</h2>
+      <p class="muted">${escapeHtml(copy.lead)}</p>
+      ${codesField("codes-last", copy.last, codesForm.last, "")}
+      ${codesField("codes-first", copy.first, codesForm.first, "")}
+      ${codesField("codes-middle", copy.middle, codesForm.middle, "")}
+      ${codesField("codes-father", copy.father, codesForm.father, "")}
+      <p class="muted codes-hint">${escapeHtml(copy.fatherHint)}</p>
+      ${codesField("codes-date", copy.date, codesForm.date, "16.07.2000")}
+      <p class="pair-k">${escapeHtml(copy.previous)}</p>
+      <p class="muted">${escapeHtml(copy.previousLead)}</p>
+      ${codesField("codes-prev-last", copy.last, codesForm.prevLast, "")}
+      ${codesField("codes-prev-first", copy.first, codesForm.prevFirst, "")}
+      ${codesField("codes-prev-middle", copy.middle, codesForm.prevMiddle, "")}
+      <button type="submit" class="btn-primary">${escapeHtml(copy.submit)}</button>
+      <p id="codes-status" class="muted">${escapeHtml(codesError)}</p>
+      <div id="codes-result">${renderCodesResult(codesResult)}</div>
+    </form>`;
+}
+
+function readCodesForm() {
+  const read = (id) => document.getElementById(id)?.value.trim() || "";
+  codesForm.last = read("codes-last");
+  codesForm.first = read("codes-first");
+  codesForm.middle = read("codes-middle");
+  codesForm.father = read("codes-father");
+  codesForm.date = read("codes-date");
+  codesForm.prevLast = read("codes-prev-last");
+  codesForm.prevFirst = read("codes-prev-first");
+  codesForm.prevMiddle = read("codes-prev-middle");
+}
+
+function bindCodesForm() {
+  const form = document.getElementById("codes-form");
+  if (!form) return;
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    readCodesForm();
+    const copy = codesCopy();
+    const status = document.getElementById("codes-status");
+    if (status) status.textContent = copy.wait;
+    const body = {
+      last: codesForm.last,
+      first: codesForm.first,
+      middle: codesForm.middle,
+      father_name: codesForm.father,
+      date: codesForm.date,
+    };
+    if (codesForm.prevLast || codesForm.prevFirst || codesForm.prevMiddle) {
+      body.previous = {
+        last: codesForm.prevLast,
+        first: codesForm.prevFirst,
+        middle: codesForm.prevMiddle,
+      };
+    }
+    try {
+      const response = await fetch("/api/codes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const data = await response.json();
+      if (!response.ok || !data.code) {
+        codesResult = null;
+        codesError = data.error || copy.fail;
+        if (status) status.textContent = codesError;
+        const root = document.getElementById("codes-result");
+        if (root) root.innerHTML = "";
+        return;
+      }
+      codesResult = data;
+      codesError = "";
+      if (status) status.textContent = "";
+      const root = document.getElementById("codes-result");
+      if (root) root.innerHTML = renderCodesResult(data);
+    } catch (err) {
+      console.error(err);
+      codesError = copy.fail;
+      if (status) status.textContent = copy.fail;
+    }
+  });
+}
+
 function renderTab(id) {
   const todayReady = id === "today" && (reading?.tabs?.today?.cards || []).length > 0;
+  if (id === "codes") return renderCodesTab();
   if (reading?.foundation_only && id !== "passport" && !todayReady) {
     const title = L.tabs[id] || "";
     const note = L.lang === "en"
@@ -1545,6 +1741,7 @@ function renderTab(id) {
   }
   if (id === "today") return renderToday();
   if (id === "passport") return renderPassport();
+  if (id === "codes") return renderCodesTab();
   if (id === "atlas") return renderAtlas();
   if (id === "pair") return renderPairTab();
   if (id === "brand") return renderBrandTab();
@@ -1572,6 +1769,7 @@ function showTab(id, options = {}) {
   tabPanel.innerHTML = renderTab(activeTab);
   if (activeTab === "today") bindMorningNotes();
   if (activeTab === "passport") bindPassport();
+  if (activeTab === "codes") bindCodesForm();
   if (activeTab === "atlas") bindAtlas();
   if (activeTab === "pair") bindPairForm();
   if (activeTab === "brand") bindBrandForm();
@@ -1588,8 +1786,8 @@ function showTab(id, options = {}) {
 
 function coverCard(id) {
   const hints = L.lang === "en"
-    ? { today: "Your focus for the day", atlas: "Psychosomatics", pair: "About your relationship", brand: "About your project" }
-    : { today: "Твой фокус дня", atlas: "психосоматика", pair: "О ваших отношениях", brand: "О твоём проекте" };
+    ? { today: "Your focus for the day", codes: "Personal code", atlas: "Psychosomatics", pair: "About your relationship", brand: "About your project" }
+    : { today: "Твой фокус дня", codes: "Личный код и число", atlas: "психосоматика", pair: "О ваших отношениях", brand: "О твоём проекте" };
   const hint = hints[id] ? `<small>${escapeHtml(hints[id])}</small>` : "";
   return `<button type="button" class="cover-section" data-open="${id}" style="--mark:${TAB_COLOR[id]}"><span class="tab-icon">${TAB_ICON[id]}</span><span class="cover-copy"><b>${escapeHtml(L.tabs[id])}</b>${hint}</span></button>`;
 }
@@ -1606,7 +1804,7 @@ function renderCover() {
   }
   const menu = document.getElementById("cover-sections");
   if (!menu) return;
-  const exploreIds = ["today", "atlas", "pair", "brand"].filter((id) => visibleTabs().includes(id));
+  const exploreIds = ["today", "codes", "atlas", "pair", "brand"].filter((id) => visibleTabs().includes(id));
   const restIds = visibleTabs().filter((id) => id !== "passport" && !exploreIds.includes(id));
   const explore = exploreIds.map(coverCard).join("");
   const rest = restIds.map(coverCard).join("");
