@@ -950,7 +950,222 @@ function renderPairTab() {
       <button type="submit" class="btn-primary">${escapeHtml(L.pairSubmit)}</button>
       <p id="pair-status" class="muted"></p>
       <div id="pair-cards"></div>
+    </form>
+    ${renderClosenessForm(name, date)}`;
+}
+
+const closenessForm = {
+  leftLast: "",
+  leftFirst: "",
+  leftMiddle: "",
+  leftFather: "",
+  leftDate: "",
+  rightLast: "",
+  rightFirst: "",
+  rightMiddle: "",
+  rightFather: "",
+  rightDate: "",
+  filled: false,
+};
+let closenessResult = null;
+let closenessError = "";
+
+function closenessCopy() {
+  if (L.lang === "en") {
+    return {
+      title: "Spiritual closeness",
+      lead: "Last name, first name, patronymic, and date of birth of two people give their personal codes.",
+      you: "You",
+      them: "The other person",
+      father: "Father's name",
+      submit: "Compare the codes",
+      wait: "Comparing the codes…",
+      fail: "Check both names and both dates.",
+      personal: "Personal numbers",
+      periods: "Matching digits in the same life periods",
+      shared: "Shared digits and repeats",
+      conclusion: "Conclusion",
+      proposal: "Proposal, not the document text",
+      none: "No matching digits in the same period.",
+      repeats: "repeats",
+    };
+  }
+  return {
+    title: "Духовная близость",
+    lead: "Фамилия, имя, отчество и дата рождения двух людей дают их личные коды.",
+    you: "Вы",
+    them: "Второй человек",
+    father: "Имя отца",
+    submit: "Сравнить коды",
+    wait: "Сравниваем коды…",
+    fail: "Проверьте оба имени и обе даты.",
+    personal: "Личные числа",
+    periods: "Совпадающие цифры в одинаковых периодах жизни",
+    shared: "Общие цифры и число повторов",
+    conclusion: "Итоговый вывод",
+    proposal: "Предложение, не текст документа",
+    none: "Совпадающих цифр в одном периоде нет.",
+    repeats: "повторов",
+  };
+}
+
+function fillClosenessFromProfile(name, date) {
+  if (closenessForm.filled) return;
+  closenessForm.leftLast = name.last || "";
+  closenessForm.leftFirst = name.first || "";
+  closenessForm.leftMiddle = name.middle || "";
+  closenessForm.leftDate = date || "";
+  closenessForm.filled = true;
+}
+
+function renderClosenessForm(name, date) {
+  fillClosenessFromProfile(name, date);
+  const copy = closenessCopy();
+  const field = (id, label, value, placeholder) => `
+    <label class="pair-field">${escapeHtml(label)}
+      <input id="${id}" type="text" value="${escapeHtml(value)}" placeholder="${escapeHtml(placeholder || "")}" autocomplete="off" spellcheck="false">
+    </label>`;
+  return `<form id="closeness-form" class="pair-form">
+      <h2 class="pair-title">${escapeHtml(copy.title)}</h2>
+      <p class="muted">${escapeHtml(copy.lead)}</p>
+      <div class="pair-people">
+        <fieldset>
+          <legend>${escapeHtml(copy.you)}</legend>
+          ${field("c1-last", L.pairLast, closenessForm.leftLast, "")}
+          ${field("c1-first", L.pairFirst, closenessForm.leftFirst, "")}
+          ${field("c1-middle", L.pairMiddle, closenessForm.leftMiddle, "")}
+          ${field("c1-father", copy.father, closenessForm.leftFather, "")}
+          ${field("c1-date", L.pairDate, closenessForm.leftDate, "16.07.2000")}
+        </fieldset>
+        <fieldset>
+          <legend>${escapeHtml(copy.them)}</legend>
+          ${field("c2-last", L.pairLast, closenessForm.rightLast, "")}
+          ${field("c2-first", L.pairFirst, closenessForm.rightFirst, "")}
+          ${field("c2-middle", L.pairMiddle, closenessForm.rightMiddle, "")}
+          ${field("c2-father", copy.father, closenessForm.rightFather, "")}
+          ${field("c2-date", L.pairDate, closenessForm.rightDate, "16.07.2000")}
+        </fieldset>
+      </div>
+      <button type="submit" class="btn-primary">${escapeHtml(copy.submit)}</button>
+      <p id="closeness-status" class="muted">${escapeHtml(closenessError)}</p>
+      <div id="closeness-result">${renderClosenessResult(closenessResult)}</div>
     </form>`;
+}
+
+function renderClosenessResult(result) {
+  if (!result) return "";
+  const copy = closenessCopy();
+  const left = result.left_person || {};
+  const right = result.right_person || {};
+  const personal = result.personal || {};
+  const periods = (result.same_period || []).map((row) => `<article class="pair-card">
+      <p class="pair-k">${escapeHtml(row.age || "")} · позиция ${escapeHtml(row.position)}</p>
+      <h3>${escapeHtml(row.digit)} · ${escapeHtml(row.task_title || "")}</h3>
+      <p>${escapeHtml(copy.repeats)}: ${escapeHtml(row.left_repeats)} и ${escapeHtml(row.right_repeats)}</p>
+    </article>`).join("") || `<p class="muted">${escapeHtml(copy.none)}</p>`;
+  const shared = (result.shared_digits || []).map((row) => `<p>${escapeHtml(row.digit)} · ${escapeHtml(row.task_title || "")}: ${escapeHtml(row.left_repeats)} и ${escapeHtml(row.right_repeats)}, ${escapeHtml(row.match_kind)}</p>`).join("");
+  const scores = result.proposed_scores || {};
+  const weights = scores.weights || {};
+  return `<article class="story-card">
+      <p class="pair-k">${escapeHtml(left.last || "")} ${escapeHtml(left.first || "")} ${escapeHtml(left.middle || "")}</p>
+      <p class="codes-code">${escapeHtml(left.code || result.left_code || "")}</p>
+      <p>${escapeHtml(copy.personal)}: ${escapeHtml(left.personal_number || result.left_personal)} · ${escapeHtml(left.personal_title || "")}</p>
+      <p class="pair-k">${escapeHtml(right.last || "")} ${escapeHtml(right.first || "")} ${escapeHtml(right.middle || "")}</p>
+      <p class="codes-code">${escapeHtml(right.code || result.right_code || "")}</p>
+      <p>${escapeHtml(copy.personal)}: ${escapeHtml(right.personal_number || result.right_personal)} · ${escapeHtml(right.personal_title || "")}</p>
+    </article>
+    <article class="story-card">
+      <p class="pair-k">${escapeHtml(copy.personal)}</p>
+      <h3>${escapeHtml(personal.left)} и ${escapeHtml(personal.right)}</h3>
+      <p>${escapeHtml(personal.degree || "")}: ${escapeHtml(personal.level || "")}</p>
+      <p class="muted">${escapeHtml(result.caption_note || "")}</p>
+    </article>
+    <article class="story-card">
+      <p class="pair-k">${escapeHtml(copy.periods)}</p>
+      ${periods}
+    </article>
+    <article class="story-card">
+      <p class="pair-k">${escapeHtml(copy.shared)}</p>
+      ${shared}
+    </article>
+    <article class="story-card">
+      <p class="pair-k">${escapeHtml(copy.proposal)}</p>
+      <p>${escapeHtml(result.proposal_note || "")}</p>
+      <p>Полное совпадение: одна и та же цифра на одной позиции, то есть в одном периоде жизни. Частичное совпадение: цифра есть у обоих, но не на одной позиции.</p>
+      <p>Предложенные веса: личное число ${escapeHtml(weights.personal)}%, совпадения в одинаковых периодах ${escapeHtml(weights.same_period)}%, общие цифры и повторы ${escapeHtml(weights.shared_digits)}%.</p>
+      <p>Предложенный итог: ${escapeHtml(scores.level || "")}, ${escapeHtml(scores.percent)} из 100.</p>
+    </article>
+    <article class="story-card">
+      <p class="pair-k">${escapeHtml(copy.conclusion)}</p>
+      <p>${escapeHtml(result.conclusion || "")}</p>
+      <p>${escapeHtml(result.disclaimer || "")}</p>
+    </article>`;
+}
+
+function readClosenessForm() {
+  const read = (id) => document.getElementById(id)?.value.trim() || "";
+  closenessForm.leftLast = read("c1-last");
+  closenessForm.leftFirst = read("c1-first");
+  closenessForm.leftMiddle = read("c1-middle");
+  closenessForm.leftFather = read("c1-father");
+  closenessForm.leftDate = read("c1-date");
+  closenessForm.rightLast = read("c2-last");
+  closenessForm.rightFirst = read("c2-first");
+  closenessForm.rightMiddle = read("c2-middle");
+  closenessForm.rightFather = read("c2-father");
+  closenessForm.rightDate = read("c2-date");
+}
+
+function bindClosenessForm() {
+  const form = document.getElementById("closeness-form");
+  if (!form) return;
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    readClosenessForm();
+    const copy = closenessCopy();
+    const status = document.getElementById("closeness-status");
+    if (status) status.textContent = copy.wait;
+    try {
+      const response = await fetch("/api/pair-closeness", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          person_1: {
+            last: closenessForm.leftLast,
+            first: closenessForm.leftFirst,
+            middle: closenessForm.leftMiddle,
+            father_name: closenessForm.leftFather,
+            date: closenessForm.leftDate,
+          },
+          person_2: {
+            last: closenessForm.rightLast,
+            first: closenessForm.rightFirst,
+            middle: closenessForm.rightMiddle,
+            father_name: closenessForm.rightFather,
+            date: closenessForm.rightDate,
+          },
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok || !data.personal) {
+        closenessResult = null;
+        closenessError = data.error || copy.fail;
+        if (status) status.textContent = closenessError;
+        const root = document.getElementById("closeness-result");
+        if (root) root.innerHTML = "";
+        return;
+      }
+      closenessResult = data;
+      closenessError = "";
+      if (status) status.textContent = "";
+      const root = document.getElementById("closeness-result");
+      if (root) root.innerHTML = renderClosenessResult(data);
+    } catch (err) {
+      closenessResult = null;
+      closenessError = copy.fail;
+      if (status) status.textContent = copy.fail;
+    }
+  });
 }
 
 function renderPairCards(report) {
@@ -1732,6 +1947,7 @@ function bindCodesForm() {
 function renderTab(id) {
   const todayReady = id === "today" && (reading?.tabs?.today?.cards || []).length > 0;
   if (id === "codes") return renderCodesTab();
+  if (id === "pair") return renderPairTab();
   if (reading?.foundation_only && id !== "passport" && !todayReady) {
     const title = L.tabs[id] || "";
     const note = L.lang === "en"
@@ -1771,7 +1987,10 @@ function showTab(id, options = {}) {
   if (activeTab === "passport") bindPassport();
   if (activeTab === "codes") bindCodesForm();
   if (activeTab === "atlas") bindAtlas();
-  if (activeTab === "pair") bindPairForm();
+  if (activeTab === "pair") {
+    bindPairForm();
+    bindClosenessForm();
+  }
   if (activeTab === "brand") bindBrandForm();
   if (activeTab === "pdf") bindPdfActions();
   if (activeTab === "chancellery") bindChancellery();

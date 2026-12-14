@@ -614,7 +614,177 @@ function renderPairReading() {
       <button class="btn solid" type="submit">${tr("Собрать разбор", "Assemble the reading")}</button>
       <p id="doc-pair-status" class="reading-date"></p>
       <div id="doc-pair-cards" class="reading-stack"></div>
+    </form>
+    ${renderClosenessReading(p)}`;
+}
+
+const closenessForm = {
+  leftLast: "",
+  leftFirst: "",
+  leftMiddle: "",
+  leftFather: "",
+  leftDate: "",
+  rightLast: "",
+  rightFirst: "",
+  rightMiddle: "",
+  rightFather: "",
+  rightDate: "",
+  filled: false,
+};
+let closenessResult = null;
+let closenessError = "";
+
+function fillClosenessFromProfile(p) {
+  if (closenessForm.filled) return;
+  closenessForm.leftLast = p.last || "";
+  closenessForm.leftFirst = p.first || "";
+  closenessForm.leftMiddle = p.middle || "";
+  closenessForm.leftDate = profileDate();
+  closenessForm.filled = true;
+}
+
+function renderClosenessResult(result) {
+  if (!result) return "";
+  const left = result.left_person || {};
+  const right = result.right_person || {};
+  const personal = result.personal || {};
+  const periods = (result.same_period || []).map((row) => `<article class="pair-card">
+      <p class="pair-k">${esc(row.age || "")} · позиция ${esc(row.position)}</p>
+      <h3>${esc(row.digit)} · ${esc(row.task_title || "")}</h3>
+      <p>${tr("повторов", "repeats")}: ${esc(row.left_repeats)} и ${esc(row.right_repeats)}</p>
+    </article>`).join("") || `<p>${tr("Совпадающих цифр в одном периоде нет.", "No matching digits in the same period.")}</p>`;
+  const shared = (result.shared_digits || []).map((row) => `<p>${esc(row.digit)} · ${esc(row.task_title || "")}: ${esc(row.left_repeats)} и ${esc(row.right_repeats)}, ${esc(row.match_kind)}</p>`).join("");
+  const scores = result.proposed_scores || {};
+  const weights = scores.weights || {};
+  return `<article class="pair-card">
+      <p class="pair-k">${esc(left.last || "")} ${esc(left.first || "")} ${esc(left.middle || "")}</p>
+      <p class="codes-code">${esc(left.code || "")}</p>
+      <p>${tr("Личное число", "Personal number")} ${esc(left.personal_number)} · ${esc(left.personal_title || "")}</p>
+      <p class="pair-k">${esc(right.last || "")} ${esc(right.first || "")} ${esc(right.middle || "")}</p>
+      <p class="codes-code">${esc(right.code || "")}</p>
+      <p>${tr("Личное число", "Personal number")} ${esc(right.personal_number)} · ${esc(right.personal_title || "")}</p>
+    </article>
+    <article class="pair-card">
+      <p class="pair-k">${tr("Личные числа", "Personal numbers")}</p>
+      <h3>${esc(personal.left)} и ${esc(personal.right)}</h3>
+      <p>${esc(personal.degree || "")}: ${esc(personal.level || "")}</p>
+      <p>${esc(result.caption_note || "")}</p>
+    </article>
+    <article class="pair-card">
+      <p class="pair-k">${tr("Совпадающие цифры в одинаковых периодах жизни", "Matching digits in the same life periods")}</p>
+      ${periods}
+    </article>
+    <article class="pair-card">
+      <p class="pair-k">${tr("Общие цифры и число повторов", "Shared digits and repeats")}</p>
+      ${shared}
+    </article>
+    <article class="pair-card">
+      <p class="pair-k">${tr("Предложение, не текст документа", "Proposal, not the document text")}</p>
+      <p>${esc(result.proposal_note || "")}</p>
+      <p>Полное совпадение: одна и та же цифра на одной позиции, то есть в одном периоде жизни. Частичное совпадение: цифра есть у обоих, но не на одной позиции.</p>
+      <p>Предложенные веса: личное число ${esc(weights.personal)}%, совпадения в одинаковых периодах ${esc(weights.same_period)}%, общие цифры и повторы ${esc(weights.shared_digits)}%.</p>
+      <p>Предложенный итог: ${esc(scores.level || "")}, ${esc(scores.percent)} из 100.</p>
+    </article>
+    <article class="pair-card">
+      <p class="pair-k">${tr("Итоговый вывод", "Conclusion")}</p>
+      <p>${esc(result.conclusion || "")}</p>
+      <p>${esc(result.disclaimer || "")}</p>
+    </article>`;
+}
+
+function renderClosenessReading(p) {
+  fillClosenessFromProfile(p || {});
+  const field = (id, label, value, placeholder) => `
+    <div class="field"><label for="${id}">${esc(label)}</label>
+      <input id="${id}" type="text" value="${esc(value)}" placeholder="${esc(placeholder || "")}" autocomplete="off" spellcheck="false">
+    </div>`;
+  return `<form id="docClosenessForm" class="reading-form">
+      <h2 class="reading-h">${tr("Духовная близость", "Spiritual closeness")}</h2>
+      <p>${tr("Фамилия, имя, отчество и дата рождения двух людей дают их личные коды.", "Last name, first name, patronymic, and date of birth of two people give their personal codes.")}</p>
+      <div class="reading-people">
+        <div>
+          <h3>${tr("Вы", "You")}</h3>
+          ${field("doc-c1-last", tr("Фамилия", "Surname"), closenessForm.leftLast, "")}
+          ${field("doc-c1-first", tr("Имя", "First name"), closenessForm.leftFirst, "")}
+          ${field("doc-c1-middle", tr("Отчество", "Middle name"), closenessForm.leftMiddle, "")}
+          ${field("doc-c1-father", tr("Имя отца", "Father's name"), closenessForm.leftFather, "")}
+          ${field("doc-c1-date", tr("Дата рождения", "Date of birth"), closenessForm.leftDate, "16.07.2000")}
+        </div>
+        <div>
+          <h3>${tr("Второй человек", "The other person")}</h3>
+          ${field("doc-c2-last", tr("Фамилия", "Surname"), closenessForm.rightLast, "")}
+          ${field("doc-c2-first", tr("Имя", "First name"), closenessForm.rightFirst, "")}
+          ${field("doc-c2-middle", tr("Отчество", "Middle name"), closenessForm.rightMiddle, "")}
+          ${field("doc-c2-father", tr("Имя отца", "Father's name"), closenessForm.rightFather, "")}
+          ${field("doc-c2-date", tr("Дата рождения", "Date of birth"), closenessForm.rightDate, "16.07.2000")}
+        </div>
+      </div>
+      <button class="btn solid" type="submit">${tr("Сравнить коды", "Compare the codes")}</button>
+      <p id="doc-closeness-status" class="reading-date">${esc(closenessError)}</p>
+      <div id="doc-closeness-result" class="reading-stack">${renderClosenessResult(closenessResult)}</div>
     </form>`;
+}
+
+function readClosenessForm() {
+  const read = (id) => $(id)?.value.trim() || "";
+  closenessForm.leftLast = read("#doc-c1-last");
+  closenessForm.leftFirst = read("#doc-c1-first");
+  closenessForm.leftMiddle = read("#doc-c1-middle");
+  closenessForm.leftFather = read("#doc-c1-father");
+  closenessForm.leftDate = read("#doc-c1-date");
+  closenessForm.rightLast = read("#doc-c2-last");
+  closenessForm.rightFirst = read("#doc-c2-first");
+  closenessForm.rightMiddle = read("#doc-c2-middle");
+  closenessForm.rightFather = read("#doc-c2-father");
+  closenessForm.rightDate = read("#doc-c2-date");
+}
+
+function bindClosenessForm() {
+  $("#docClosenessForm")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    readClosenessForm();
+    const status = $("#doc-closeness-status");
+    if (status) status.textContent = tr("Сравниваем коды…", "Comparing the codes…");
+    try {
+      const response = await fetch("/api/pair-closeness", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          person_1: {
+            last: closenessForm.leftLast,
+            first: closenessForm.leftFirst,
+            middle: closenessForm.leftMiddle,
+            father_name: closenessForm.leftFather,
+            date: closenessForm.leftDate,
+          },
+          person_2: {
+            last: closenessForm.rightLast,
+            first: closenessForm.rightFirst,
+            middle: closenessForm.rightMiddle,
+            father_name: closenessForm.rightFather,
+            date: closenessForm.rightDate,
+          },
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok || !data.personal) {
+        closenessResult = null;
+        closenessError = data.error || tr("Проверьте оба имени и обе даты.", "Check both names and both dates.");
+        if (status) status.textContent = closenessError;
+        const root = $("#doc-closeness-result");
+        if (root) root.innerHTML = "";
+        return;
+      }
+      closenessResult = data;
+      closenessError = "";
+      if (status) status.textContent = "";
+      const root = $("#doc-closeness-result");
+      if (root) root.innerHTML = renderClosenessResult(data);
+    } catch (err) {
+      closenessError = tr("Проверьте оба имени и обе даты.", "Check both names and both dates.");
+      if (status) status.textContent = closenessError;
+    }
+  });
 }
 
 function renderBrandReading() {
@@ -974,6 +1144,7 @@ function bindCodesForm() {
 function renderReading(id) {
   const todayReady = id === "today" && (reading?.tabs?.today?.cards || []).length > 0;
   if (id === "codes") return renderCodesReading();
+  if (id === "pair") return renderPairReading();
   if (reading?.foundation_only && id !== "passport" && !todayReady) {
     const names = {
       today: tr("Сегодня", "Today"),
@@ -1078,6 +1249,7 @@ function bindReading(id) {
     });
   }
   if (id === "pair") {
+    bindClosenessForm();
     $("#docPairForm")?.addEventListener("submit", async (event) => {
       event.preventDefault();
       const status = $("#doc-pair-status");
