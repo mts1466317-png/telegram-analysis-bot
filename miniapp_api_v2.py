@@ -158,10 +158,11 @@ def build_miniapp_payload(passport: dict, is_paid: bool = False) -> dict:
     timeline = layer_7.get("timeline", [])
 
     # Вкладка 1: «Сегодня» (Retention)
+    today_cards = passport.get("timeline") if passport.get("foundation_only") else timeline
     today_tab = {
         "date": passport["meta"]["today"],
         "headline": "Твой ритм на сегодня",
-        "cards": timeline,  # Семилетний этап, Личный год, Личный месяц, Личный день
+        "cards": today_cards or [],
     }
 
     # Вкладка 2: «Паспорт» (Free vs Paid)

@@ -162,6 +162,13 @@ def calculate_passport(
             "method": "foundation-cassiopeia",
             "drevo": drevo,
             **drevo,
+            **foundation.calculate_rhythms(
+                {
+                    "birth_day": int(day),
+                    "birth_month": int(month),
+                },
+                today,
+            ),
         }
     cmap = _char_map(lang)
 

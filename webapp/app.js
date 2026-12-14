@@ -1535,7 +1535,8 @@ function atlasClick(event) {
 }
 
 function renderTab(id) {
-  if (reading?.foundation_only && id !== "passport") {
+  const todayReady = id === "today" && (reading?.tabs?.today?.cards || []).length > 0;
+  if (reading?.foundation_only && id !== "passport" && !todayReady) {
     const title = L.tabs[id] || "";
     const note = L.lang === "en"
       ? "This section is off for now. The passport is the basis."

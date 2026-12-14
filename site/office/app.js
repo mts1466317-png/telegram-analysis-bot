@@ -836,6 +836,17 @@ async function openAtlasCard(id) {
 }
 
 function renderReading(id) {
+  const todayReady = id === "today" && (reading?.tabs?.today?.cards || []).length > 0;
+  if (reading?.foundation_only && id !== "passport" && !todayReady) {
+    const names = {
+      today: tr("Сегодня", "Today"),
+      atlas: tr("Атлас", "Atlas"),
+      pair: tr("Пара", "Pair"),
+      brand: tr("Бренд", "Brand"),
+      pdf: "PDF",
+    };
+    return `<article class="pair-card"><h2>${esc(names[id] || "")}</h2><p>${esc(tr("Этот раздел пока выключен. Основа сейчас — паспорт.", "This section is off for now. The passport is the basis."))}</p></article>`;
+  }
   if (id === "today") return renderTodayReading();
   if (id === "passport") return renderPassportReading();
   if (id === "atlas") return renderAtlas();

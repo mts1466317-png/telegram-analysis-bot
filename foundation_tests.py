@@ -1,7 +1,9 @@
 # -*- coding: utf-8 -*-
 """Приёмка фундамента. Вложенные карты планет не являются числами слотов."""
 
-from foundation import SLOT_KEYS, calculate_foundation, reduce_strict, word_sum
+import datetime
+
+from foundation import SLOT_KEYS, calculate_foundation, calculate_rhythms, reduce_strict, word_sum
 
 f = calculate_foundation("Малеев", "Егор", "Олегович", 16, 7, 2000)
 assert [f[k] for k in (
@@ -79,4 +81,11 @@ for person in people:
     want = _expect(*person)
     assert {key: got[key] for key in want} == want, person
     assert len({value for value in want.values() if isinstance(value, int)}) >= 1
+egor_day = calculate_rhythms({"birth_day": 16, "birth_month": 7}, datetime.date(2026, 11, 30))
+assert (egor_day["personal_year"], egor_day["personal_month"], egor_day["personal_day"]) == (6, 8, 2)
+chain = calculate_rhythms({"birth_day": 9, "birth_month": 1}, datetime.date(2026, 11, 11))
+assert (chain["personal_year"], chain["personal_month"], chain["personal_day"]) == (2, 4, 6)
+assert all(1 <= chain[key] <= 9 for key in ("personal_year", "personal_month", "personal_day"))
+olga = calculate_rhythms({"birth_day": 5, "birth_month": 7}, datetime.date(2026, 12, 14))
+assert (olga["personal_year"], olga["personal_month"], olga["personal_day"]) == (4, 7, 3)
 print("FOUNDATION TESTS OK")

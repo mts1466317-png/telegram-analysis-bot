@@ -138,3 +138,44 @@ def calculate_foundation(last: str, first: str, middle: str, day: int, month: in
         "planets": planets,
         "numbers": dict(numbers),
     }
+
+
+def _ready(value) -> bool:
+    return isinstance(value, int) and 1 <= value <= 9
+
+
+def _digit_sum(number: int) -> int:
+    return sum(int(char) for char in str(abs(int(number))))
+
+
+def calculate_rhythms(calc: dict, today=None) -> dict:
+    """Личный год, месяц и день. Каждый шаг сводится к 1–9, без 11, 22 и 33.
+
+    Личный год — цифры дня рождения, цифры месяца рождения и цифры выбранного года.
+    Личный месяц — личный год плюс номер календарного месяца.
+    Личный день — личный месяц плюс число календарного дня.
+    """
+    import datetime
+
+    if today is None:
+        raw = calc.get("today")
+        if isinstance(raw, str) and raw:
+            today = datetime.datetime.strptime(raw, "%d.%m.%Y").date()
+        else:
+            today = datetime.date.today()
+    elif isinstance(today, str):
+        today = datetime.datetime.strptime(today, "%d.%m.%Y").date()
+
+    personal_year = personal_month = personal_day = None
+    birth_day = calc.get("birth_day")
+    birth_month = calc.get("birth_month")
+    if isinstance(birth_day, int) and isinstance(birth_month, int) and birth_day > 0 and birth_month > 0:
+        personal_year = reduce_strict(_digit_sum(birth_day) + _digit_sum(birth_month) + _digit_sum(today.year))
+        personal_month = reduce_strict(personal_year + int(today.month))
+        personal_day = reduce_strict(personal_month + int(today.day))
+
+    return {
+        "personal_year": personal_year,
+        "personal_month": personal_month,
+        "personal_day": personal_day,
+    }

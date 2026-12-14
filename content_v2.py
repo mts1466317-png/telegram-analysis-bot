@@ -186,6 +186,7 @@ def _foundation_passport_numbers(calc: dict) -> dict:
         "foundation_only": True,
         "meta": _foundation_meta(calc),
         "layers": [{"id": "layer_1", "title": "Foundation", "cards": cards}],
+        "timeline": foundation_today_cards(calc),
         "synthesis": {},
         "energies": {"title": "Foundation", "cards": []},
     }
@@ -223,9 +224,33 @@ def _foundation_passport_drevo(calc: dict) -> dict:
         "foundation_only": True,
         "meta": _foundation_meta(calc),
         "layers": layers,
+        "timeline": foundation_today_cards(calc),
         "synthesis": {},
         "energies": {"title": "Паспорт", "cards": []},
     }
+
+
+def foundation_today_cards(calc: dict) -> list:
+    """Три карточки «Сегодня»: личный год, месяц и день, каждое число от 1 до 9."""
+    cards = []
+    year = calc.get("today_year")
+    month = MONTH_NAMES_RU.get(calc.get("today_month"), "")
+    month_label = f"{month} {year}".strip() if year else month
+    rows = (
+        ("personal_year", "year", "Личный год", f"{year} год" if year else ""),
+        ("personal_month", "month", "Личный месяц", month_label),
+        ("personal_day", "day", "Личный день", calc.get("today") or ""),
+    )
+    for field, kind, horizon, period in rows:
+        number = calc.get(field)
+        if not isinstance(number, int) or number not in TIME_FOCUS:
+            continue
+        cards.append({
+            "horizon": horizon,
+            "period": period,
+            "focus": TIME_FOCUS[number][kind],
+        })
+    return cards
 
 
 def build_narrative_passport(calc: dict, legacy_dicts: dict = None) -> dict:
