@@ -729,6 +729,13 @@ function renderEnergies(slice) {
   return `<section class="energy-cut"><h2>${escapeHtml(slice.title || "")}</h2><div class="energy-list">${rows}</div></section>`;
 }
 
+function renderPortrait(portrait) {
+  const text = String(portrait?.text || "").trim();
+  if (!text) return "";
+  const title = portrait.title || (L.lang === "en" ? "Portrait" : "Портрет");
+  return `<article class="story-card"><h2>${escapeHtml(title)}</h2><p class="story-copy">${escapeHtml(text)}</p></article>`;
+}
+
 function renderPassport() {
   const tab = reading?.tabs?.passport || {};
   const sections = tab.sections || [];
@@ -770,7 +777,8 @@ function renderPassport() {
       <p><span class="lg-chip lg-risk"></span><b>${escapeHtml(L.risks)}</b> — ${escapeHtml(legendRisk)}</p>
       <p><span class="lg-chip lg-rec"></span><b>${escapeHtml(L.advice)}</b> — ${escapeHtml(legendRec)}</p>
     </aside>
-    ${renderEnergies(tab.energies)}`;
+    ${renderEnergies(tab.energies)}
+    ${renderPortrait(tab.portrait)}`;
 }
 
 function bindMorningNotes(root) {

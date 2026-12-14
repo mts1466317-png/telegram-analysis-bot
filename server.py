@@ -543,6 +543,11 @@ def _reading_payload(passport: dict, paid: bool, calc: dict | None = None) -> di
         result = apply_english(result)
     if calc:
         result["tabs"]["passport"]["energies"] = miniapp_api_v2.build_energy_slice(calc)
+        if not is_en():
+            from portrait_narrative import portrait_from_calc
+            portrait = portrait_from_calc(calc)
+            if portrait and portrait.get("text"):
+                result["tabs"]["passport"]["portrait"] = portrait
     result["pay"] = _public_pay()
     return result
 

@@ -542,6 +542,14 @@ function renderEnergies(block) {
   return `<section class="energy-cut"><h2>${esc(block.title || "")}</h2><div class="energy-list">${rows}</div></section>`;
 }
 
+function renderPortrait(portrait) {
+  const text = String(portrait?.text || "").trim();
+  if (!text) return "";
+  const title = portrait.title || tr("Портрет", "Portrait");
+  const paragraphs = text.split(/\n\n+/).map((part) => `<p>${esc(part)}</p>`).join("");
+  return `<article class="pair-card"><h2>${esc(title)}</h2>${paragraphs}</article>`;
+}
+
 function renderPassportReading() {
   const tab = reading?.tabs?.passport || {};
   const sections = tab.sections || [];
@@ -572,7 +580,8 @@ function renderPassportReading() {
         <span class="toc-mark">${synthesis.locked ? "·" : ""}</span>
       </button>
     </nav>
-    ${renderEnergies(tab.energies)}`;
+    ${renderEnergies(tab.energies)}
+    ${renderPortrait(tab.portrait)}`;
 }
 
 function renderPairReading() {
