@@ -866,7 +866,7 @@ function renderCodesResult(result) {
         <p class="pair-k">${esc(row.age || "")}${esc(ageNote)} · ${esc(row.block || "")}</p>
         <h3>${esc(row.digit)} · ${esc(row.task_title || "")}</h3>
         <p>${esc(row.origin || "")}</p>
-        <p>${esc(row.task_brief || "")}</p>
+        <p class="codes-task">${esc(row.task_full || row.task_brief || "")}</p>
         ${marks.length ? `<p>${esc(marks.join(". "))}</p>` : ""}
       </article>`;
     }).join("");
@@ -887,7 +887,7 @@ function renderCodesResult(result) {
       <p class="codes-code">${esc(result.code || "")}</p>
       <p class="pair-k">${tr("Личное число", "Personal number")}</p>
       <h3>${esc(result.personal_number)} · ${esc(result.personal_title || "")}</h3>
-      <p>${esc(result.personal_brief || "")}</p>
+      <p class="codes-task">${esc(result.personal_full || result.personal_brief || "")}</p>
     </article>
     ${stages}
     ${previous}

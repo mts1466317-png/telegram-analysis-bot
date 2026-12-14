@@ -1614,7 +1614,7 @@ function renderCodesResult(result) {
         <p class="pair-k">${escapeHtml(row.age || "")}${escapeHtml(ageNote)} · ${escapeHtml(row.block || "")}</p>
         <h3><span class="codes-digit">${escapeHtml(row.digit)}</span> ${escapeHtml(row.task_title || "")}</h3>
         <p class="muted">${escapeHtml(row.origin || "")}</p>
-        <p>${escapeHtml(row.task_brief || "")}</p>
+        <p class="codes-task">${escapeHtml(row.task_full || row.task_brief || "")}</p>
         ${marks.length ? `<p class="codes-mark">${escapeHtml(marks.join(". "))}</p>` : ""}
       </article>`;
     }).join("");
@@ -1636,7 +1636,7 @@ function renderCodesResult(result) {
       <p class="pair-k">${escapeHtml(copy.personal)}</p>
       <h3>${escapeHtml(result.personal_number)} · ${escapeHtml(result.personal_title || "")}</h3>
       <p class="pair-k">${escapeHtml(copy.main)}</p>
-      <p>${escapeHtml(result.personal_brief || "")}</p>
+      <p class="codes-task">${escapeHtml(result.personal_full || result.personal_brief || "")}</p>
     </article>
     ${stages}
     ${previous}

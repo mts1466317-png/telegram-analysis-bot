@@ -1236,6 +1236,7 @@ button:focus-visible, input:focus-visible, a:focus-visible {
 }
 .codes-mark { color: var(--accent); font-size: 13px; }
 .codes-hint { margin-top: -6px; font-size: 13px; }
+.codes-task { white-space: pre-line; }
 
 .energy-cut { margin: 4px 0 18px; }
 .energy-cut h2 {

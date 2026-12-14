@@ -29,6 +29,13 @@ def test_control_example():
     assert result["positions"][6]["matches_personal"] is True
     assert all(1 <= digit <= 9 for digit in result["digits"])
     assert result["code"] != "772778397"
+    assert result["positions"][0]["digit"] == 3
+    assert result["positions"][0]["task_full"].startswith("Что такое смелость?")
+    assert result["personal_full"].startswith("Для познания мира не обязательно путешествовать!")
+    assert "фильтр Христосознания" in __import__("soul_codes").TASK_FULL[2]
+    assert len(result["personal_full"]) > len(result["personal_brief"])
+    assert all(row["task_full"] and row["task_full"] != row["task_brief"] for row in result["positions"])
+    assert all(row["task_full"] == __import__("soul_codes").TASK_FULL[row["digit"]] for row in result["positions"])
 
 
 def test_payload_date_text():
