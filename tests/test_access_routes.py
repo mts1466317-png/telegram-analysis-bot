@@ -455,3 +455,29 @@ def test_today_stage_reuses_codes_text_and_works_without_a_patronymic(monkeypatc
     fallback = client.post("/api/miniapp/passport", json={**fields, "middle": ""}).get_json()
     stage = fallback["tabs"]["today"]["life_stage"]
     assert stage["title"] == "Созидание" and stage["positions"] == []
+
+
+def test_atlas_library_is_public_but_never_calculates_personal_cards(monkeypatch):
+    monkeypatch.setenv("APP_LOCALE", "ru")
+    monkeypatch.setattr(server.numerology_v2, "FOUNDATION_ONLY", False)
+
+    def unexpected_calc(*args, **kwargs):
+        raise AssertionError("Public atlas must not calculate a personal profile")
+
+    monkeypatch.setattr(server.numerology_v2, "calculate_passport", unexpected_calc)
+    client = server.app.test_client()
+    groups = client.get("/api/atlas/groups")
+    assert groups.status_code == 200 and groups.get_json()
+    search = client.get("/api/atlas/search", query_string={"q": "спина"})
+    assert search.status_code == 200 and search.get_json()
+    item = search.get_json()[0]
+    url = f"/api/atlas/symptom/{item['id']}"
+    details = client.get(url)
+    assert details.status_code == 200
+    data = details.get_json()
+    assert data["title"] == item["title"] and data["personal_link"] is None
+    assert data["disclaimer"]
+    profile = {"fio": "Тестова Мария Алексеевна", "date": "21.04.1993"}
+    assert client.post(url, json=profile).get_json() == data
+    assert client.post("/api/atlas/personal-focus", json=profile).get_json() == []
+    assert client.get("/api/atlas/symptom/unknown-test-id").status_code == 404

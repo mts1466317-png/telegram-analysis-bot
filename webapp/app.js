@@ -221,7 +221,7 @@ let passportChapter = null;
 let navStack = [];
 let bookOpening = false;
 let effectiveUid = "";
-const atlas = { q: "", pane: "mine", group: "", category: "", detailId: "", focus: null, focusKey: "", groups: null };
+const atlas = { q: "", group: "", category: "", detailId: "", groups: null };
 let atlasTimer = 0;
 let atlasRequest = 0;
 const codesForm = { last: "", first: "", middle: "", father: "", date: "", prevLast: "", prevFirst: "", prevMiddle: "", filled: false };
@@ -1312,11 +1312,6 @@ function bindSky() {
   });
 }
 
-function atlasPerson() {
-  const profile = contentData?.profile || {};
-  return { fio: profile.fio, date: profile.birth_date };
-}
-
 function atlasRows(items) {
   return `<div class="atlas-rows">${items.map((item) => `<button type="button" class="atlas-row" data-symptom="${escapeHtml(item.id)}">
       <strong>${escapeHtml(item.title || "")}</strong>
@@ -1340,14 +1335,11 @@ function atlasGroupTiles(groups) {
 
 function atlasCard(detail) {
   const questions = (detail.reflection_questions || []).map((q) => `<li>${escapeHtml(q)}</li>`).join("");
-  const link = detail.personal_link
-    ? `<article class="atlas-link"><h3>${escapeHtml(detail.personal_link.headline || "")}</h3><p>${escapeHtml(detail.personal_link.text || "")}</p></article>`
-    : "";
   return `<button type="button" class="btn-ghost atlas-back" id="atlas-back">← Назад</button>
     <p class="pair-k">${escapeHtml(detail.category || "")}</p>
     <h2 class="atlas-card-title">${escapeHtml(detail.title || "")}</h2>
-    ${link}
-    <article class="story-card"><h3>Эмоциональный корень</h3><p>${escapeHtml(detail.emotional_root || "")}</p></article>
+    <p class="muted atlas-note">Материал для самонаблюдения, не диагноз. При внезапной боли или сдавлении в груди, которые не проходят, или при сильной одышке обратись за экстренной помощью.</p>
+    <article class="story-card"><h3>Эмоциональная тема для размышления</h3><p>${escapeHtml(detail.emotional_root || "")}</p></article>
     <article class="story-card"><h3>Внутренний конфликт</h3><p>${escapeHtml(detail.inner_conflict || "")}</p></article>
     <article class="story-card"><h3>Защитный смысл</h3><p>${escapeHtml(detail.protective_meaning || "")}</p></article>
     <article class="story-card"><h3>3 вопроса для саморефлексии</h3><ol class="atlas-questions">${questions}</ol></article>
@@ -1359,39 +1351,12 @@ function renderAtlas() {
   if (atlas.detailId) return `<div id="atlas-detail"><p class="muted">Открываем карточку…</p></div>`;
   const clearHidden = atlas.q.trim() ? "" : " hidden";
   return `<h2 class="atlas-title">Атлас психосоматики</h2>
+    <p class="muted atlas-note">Общая библиотека для самонаблюдения, не инструмент диагностики.</p>
     <div class="atlas-search">
       <input id="atlas-q" type="text" enterkeyhint="search" autocomplete="off" placeholder="Поясница, бессонница, прокрастинация…" value="${escapeHtml(atlas.q)}">
       <button type="button" id="atlas-clear" class="atlas-clear" aria-label="Очистить"${clearHidden}>×</button>
     </div>
     <div id="atlas-stage"></div>`;
-}
-
-async function paintAtlasMine(ticket) {
-  const pane = document.getElementById("atlas-pane");
-  if (!pane) return;
-  const key = `${atlasPerson().fio}|${atlasPerson().date}`;
-  try {
-    if (!atlas.focus || atlas.focusKey !== key) {
-      const response = await fetch("/api/atlas/personal-focus", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(atlasPerson()),
-      });
-      const data = await response.json();
-      if (ticket !== atlasRequest) return;
-      atlas.focus = Array.isArray(data) ? data : [];
-      atlas.focusKey = key;
-    }
-    const host = document.getElementById("atlas-pane");
-    if (ticket !== atlasRequest || !host) return;
-    host.innerHTML = atlas.focus.length
-      ? atlasRows(atlas.focus)
-      : `<p class="atlas-empty">Для этого паспорта отдельные зоны не выделились.</p>`;
-  } catch (err) {
-    if (ticket !== atlasRequest) return;
-    const host = document.getElementById("atlas-pane");
-    if (host) host.innerHTML = `<p class="atlas-empty">Подборка сейчас не открылась.</p>`;
-  }
 }
 
 function atlasCurrentGroup() {
@@ -1455,25 +1420,15 @@ async function paintAtlas() {
     }
     return;
   }
-  const mineOn = atlas.pane !== "all";
-  stage.innerHTML = `<div class="atlas-switch" role="tablist">
-      <button type="button" data-pane="mine" class="${mineOn ? "on" : ""}" role="tab" aria-selected="${mineOn}">Мои зоны</button>
-      <button type="button" data-pane="all" class="${mineOn ? "" : "on"}" role="tab" aria-selected="${!mineOn}">Весь атлас</button>
-    </div>
-    <div id="atlas-pane"></div>`;
-  if (mineOn) await paintAtlasMine(ticket);
-  else await paintAtlasAll(ticket);
+  stage.innerHTML = '<div id="atlas-pane"></div>';
+  await paintAtlasAll(ticket);
 }
 
 async function openAtlasCard(id) {
   const root = document.getElementById("atlas-detail");
   if (!root) return;
   try {
-    const response = await fetch("/api/atlas/symptom/" + encodeURIComponent(id), {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(atlasPerson()),
-    });
+    const response = await fetch("/api/atlas/symptom/" + encodeURIComponent(id));
     const detail = await response.json();
     if (!response.ok || !detail.title) {
       root.innerHTML = `<button type="button" class="btn-ghost atlas-back" id="atlas-back">← Назад</button><p class="muted">${escapeHtml(detail.error || "Карточка не открылась.")}</p>`;
@@ -1516,14 +1471,6 @@ function atlasClick(event) {
     const clear = document.getElementById("atlas-clear");
     if (clear) clear.hidden = true;
     window.clearTimeout(atlasTimer);
-    paintAtlas();
-    return;
-  }
-  const pane = event.target.closest("[data-pane]");
-  if (pane) {
-    atlas.pane = pane.dataset.pane === "all" ? "all" : "mine";
-    atlas.group = "";
-    atlas.category = "";
     paintAtlas();
     return;
   }
@@ -1774,6 +1721,7 @@ function renderTab(id) {
   const today = reading?.tabs?.today;
   const todayReady = id === "today" && (today?.life_stage || (today?.cards || []).length > 0);
   if (id === "codes") return renderCodesTab();
+  if (id === "atlas") return renderAtlas();
   if (reading?.foundation_only && id !== "passport" && !todayReady) {
     const title = L.tabs[id] || "";
     const note = L.lang === "en"
@@ -1783,8 +1731,6 @@ function renderTab(id) {
   }
   if (id === "today") return renderToday();
   if (id === "passport") return renderPassport();
-  if (id === "codes") return renderCodesTab();
-  if (id === "atlas") return renderAtlas();
   if (id === "pair") return renderPairTab();
   if (id === "brand") return renderBrandTab();
   if (id === "chancellery") return renderChancellery();
