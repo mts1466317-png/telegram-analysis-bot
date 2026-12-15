@@ -24,7 +24,11 @@ const UI = {
     loading: "Загружаем ваш паспорт…",
     errorTitle: "Разбор недоступен",
     open: "Открыть мой паспорт",
-    explore: "Исследовать",
+    explore: "Все разделы",
+    coverSummary: "Личный портрет для самопознания: эмоции, мышление и жизненные этапы.",
+    coverToday: "Твой ритм на сегодня",
+    coverTodayFallback: "Личный день, месяц и год",
+    coverMore: "Читать о своём дне",
     back: "Назад",
     sections: "Разделы",
     openFromChat: "Откройте мини-приложение из чата с ботом после расчёта.",
@@ -97,7 +101,11 @@ const UI = {
     loading: "Loading your passport…",
     errorTitle: "Reading unavailable",
     open: "Open my passport",
-    explore: "Explore",
+    explore: "All sections",
+    coverSummary: "A space to reflect on how you think and feel, and where you want to go.",
+    coverToday: "Your rhythm for today",
+    coverTodayFallback: "Your personal day, month, and year",
+    coverMore: "Read about your day",
     back: "Back",
     sections: "Sections",
     openFromChat: "Open the mini app from the bot chat after your calculation.",
@@ -348,8 +356,6 @@ function applyLocale(locale) {
   document.querySelectorAll(".shell-kicker").forEach((node) => {
     node.textContent = L.kicker;
   });
-  const coverLabel = document.querySelector(".cover-label");
-  if (coverLabel) coverLabel.textContent = L.title;
   const headerTitle = document.querySelector(".app-header-title");
   if (headerTitle) headerTitle.textContent = L.title;
   if (openPassportBtn) openPassportBtn.textContent = L.open;
@@ -517,15 +523,16 @@ async function setMorningNotes(enabled) {
   }
 }
 
-function identityCard() {
+function identityCard({ isCover = false } = {}) {
   const meta = reading?.meta || {};
-  const name = meta.full_fio || L.fallbackName;
-  const date = meta.dob || "";
+  const name = meta.full_fio || (isCover ? coverName.textContent : "") || L.fallbackName;
+  const date = meta.dob || (isCover ? coverDate.textContent : "") || "";
   const access = (reading?.is_paid || reading?.free_reading) ? (L.lang === "en" ? "Full" : "Полный") : (L.lang === "en" ? "Basic" : "Базовый");
+  const heading = isCover ? "h1" : "h2";
   return `<article class="id-card">
       <div class="id-foil" aria-hidden="true"></div>
       <div class="id-top">
-        <div><p class="id-authority">${escapeHtml(L.kicker)}</p><h2>${escapeHtml(L.lang === "en" ? "Soul passport" : "Паспорт души")}</h2></div>
+        <div><p class="id-authority">${escapeHtml(L.kicker)}</p><${heading}>${escapeHtml(L.lang === "en" ? "Soul passport" : "Паспорт души")}</${heading}></div>
         <p class="id-series"><span>${L.lang === "en" ? "SERIES" : "СЕРИЯ · №"}</span>${escapeHtml(documentSeries(name))}</p>
       </div>
       <div class="id-fields">
@@ -609,6 +616,7 @@ function scheduleAppDay() {
       if (ready && app && !app.classList.contains("hidden")) {
         showTab(activeTab, { remember: false, chapter: passportChapter });
       }
+      if (ready) renderCoverToday();
     } catch (err) {
       console.error(err);
     }
@@ -1798,11 +1806,31 @@ function coverCard(id) {
   return `<button type="button" class="cover-section" data-open="${id}" style="--mark:${TAB_COLOR[id]}"><span class="tab-icon">${TAB_ICON[id]}</span><span class="cover-copy"><b>${escapeHtml(L.tabs[id])}</b>${hint}</span></button>`;
 }
 
+function renderCoverToday() {
+  const panel = document.getElementById("cover-today");
+  if (!panel) return;
+  const today = reading?.tabs?.today || {};
+  const day = (today.cards || []).find((row) => row.horizon === "Личный день" || row.horizon === "Day");
+  panel.innerHTML = `<button type="button" class="cover-today-card">
+    <span class="cover-today-symbol" aria-hidden="true">${TAB_ICON.today}</span>
+    <span class="cover-today-copy">
+      <span class="cover-eyebrow">${escapeHtml(L.coverToday)}</span>
+      ${day?.period ? `<span class="cover-today-date">${escapeHtml(day.period)}</span>` : ""}
+      <span class="cover-today-focus">${escapeHtml(day?.focus || L.coverTodayFallback)}</span>
+      <span class="cover-today-link">${escapeHtml(L.coverMore)}</span>
+    </span>
+  </button>`;
+  panel.querySelector("button")?.addEventListener("click", () => enterSection("today"));
+}
+
 function renderCover() {
   const profile = contentData?.profile || {};
   const meta = reading?.meta || {};
   coverName.textContent = meta.full_fio || (profile.fio && profile.fio !== "—" ? profile.fio : L.fallbackName);
   coverDate.textContent = meta.dob || splitProfileDate(profile.birth_date);
+  document.getElementById("cover-document").innerHTML = identityCard({ isCover: true });
+  document.getElementById("cover-summary").textContent = L.coverSummary;
+  renderCoverToday();
   const notes = document.getElementById("cover-notes");
   if (notes) {
     notes.innerHTML = morningNotesRow();
@@ -1810,11 +1838,8 @@ function renderCover() {
   }
   const menu = document.getElementById("cover-sections");
   if (!menu) return;
-  const exploreIds = ["today", "codes", "atlas", "pair", "brand"].filter((id) => visibleTabs().includes(id));
-  const restIds = visibleTabs().filter((id) => id !== "passport" && !exploreIds.includes(id));
-  const explore = exploreIds.map(coverCard).join("");
-  const rest = restIds.map(coverCard).join("");
-  menu.innerHTML = `<p class="cover-group">${escapeHtml(L.explore)}</p><div class="cover-grid">${explore}</div>${rest ? `<div class="cover-grid cover-rest">${rest}</div>` : ""}`;
+  const sections = visibleTabs().filter((id) => id !== "passport" && id !== "today");
+  menu.innerHTML = `<p class="cover-group">${escapeHtml(L.explore)}</p><div class="cover-grid">${sections.map(coverCard).join("")}</div>`;
   menu.querySelectorAll("[data-open]").forEach((button) => {
     button.addEventListener("click", () => enterSection(button.dataset.open));
   });
