@@ -1280,9 +1280,3 @@ button:focus-visible, input:focus-visible, a:focus-visible {
 }
 .cover-copy b { font-size: .85rem; overflow-wrap: anywhere; }
 .cover-copy small { font-size: .72rem; }
-
-.cover-passport .id-card { border-color: #82c9f4; }
-.cover-inner #open-passport-btn {
-  background: linear-gradient(135deg, #d8f4ff 0%, #96d9ff 52%, #75c4f2 100%);
-  color: #0e2741;
-}
