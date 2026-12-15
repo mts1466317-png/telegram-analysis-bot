@@ -600,9 +600,13 @@ def _miniapp_passport(payload: dict) -> dict:
             person["day"], person["month"], person["year"],
         )
     except soul_codes.CodesError:
-        pass
-    else:
+        code = None
+    if code:
         result["meta"] = {**result["meta"], "personal_code": code["code"]}
+    born = datetime(person["year"], person["month"], person["day"]).date()
+    active = soul_codes.current_life_stage(born, code)
+    if active:
+        result["tabs"]["today"] = {**result["tabs"]["today"], "life_stage": active}
     return result
 
 

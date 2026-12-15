@@ -634,9 +634,10 @@ function renderToday() {
       <p>${escapeHtml(row.focus || "")}</p>
     </article>`).join("");
   const cycle = moonCycle();
+  const stage = today.life_stage ? renderCodeStage(today.life_stage, { today: true, activePosition: today.life_stage.active_position }) : "";
   return `${morningNotesRow()}<div class="live-row">${moonSvg(cycle, 42)}<p>${escapeHtml(L.kicker)} · ${escapeHtml(moonPhaseName(cycle))}</p></div>
     <p class="today-date">${escapeHtml(today.date || "")}</p>
-    <h2 class="pair-title">${escapeHtml(today.headline || "")}</h2>${cards}`;
+    <h2 class="pair-title">${escapeHtml(today.headline || "")}</h2>${stage}${cards}`;
 }
 
 function resourceLevel(line) {
@@ -1617,30 +1618,50 @@ function codesField(id, label, value, placeholder) {
     </label>`;
 }
 
-function renderCodesResult(result) {
-  if (!result) return "";
+function renderCodeStage(stage, { activePosition = null, expanded = false, today = false } = {}) {
   const copy = codesCopy();
-  const stages = (result.stages || []).map((stage) => {
-    const rows = (stage.positions || []).map((row) => {
-      const marks = [];
-      if (row.repeated) marks.push(copy.repeated);
-      if (row.matches_personal) marks.push(copy.matches);
-      const ageNote = row.age_note ? `, ${row.age_note}` : "";
-      return `<article class="story-card codes-row">
-        <p class="pair-k">${escapeHtml(row.age || "")}${escapeHtml(ageNote)} · ${escapeHtml(row.block || "")}</p>
-        <h3><span class="codes-digit">${escapeHtml(row.digit)}</span> ${escapeHtml(row.task_title || "")}</h3>
+  const en = L.lang === "en";
+  const label = today ? "Текущий этап по «Кодам»" : (en ? `Stage ${stage.stage}` : `Этап ${stage.stage}`);
+  const rows = (stage.positions || []).map((row) => {
+    const current = row.position === activePosition;
+    const marks = [];
+    if (row.repeated) marks.push(copy.repeated);
+    if (row.matches_personal) marks.push(copy.matches);
+    const ageNote = row.age_note ? `, ${row.age_note}` : "";
+    return `<details class="code-period${current ? " is-current" : ""}"${current ? " open" : ""}>
+      <summary>
+        <span class="code-period-age">${escapeHtml(row.age || "")}${escapeHtml(ageNote)}${current ? ` · ${en ? "Now" : "Сейчас"}` : ""}</span>
+        <span class="code-period-title"><span class="codes-digit">${escapeHtml(row.digit)}</span> ${escapeHtml(row.task_title || "")}</span>
+      </summary>
+      <div class="code-period-body">
+        <p class="pair-k">${escapeHtml(row.block || "")}</p>
         <p class="muted">${escapeHtml(row.origin || "")}</p>
         <p class="codes-task">${escapeHtml(row.task_full || row.task_brief || "")}</p>
         ${marks.length ? `<p class="codes-mark">${escapeHtml(marks.join(". "))}</p>` : ""}
-      </article>`;
-    }).join("");
-    return `<section class="codes-stage">
-      <h3 class="pair-title">${escapeHtml(stage.title || "")}</h3>
-      <p class="pair-k">${escapeHtml(stage.ages || "")} · ${escapeHtml(stage.block || "")}</p>
+      </div>
+    </details>`;
+  }).join("");
+  return `<details class="code-stage-details${activePosition ? " is-current" : ""}"${expanded ? " open" : ""}>
+    <summary class="code-stage-summary">
+      <span class="pair-k">${escapeHtml(label)}</span>
+      <span class="code-stage-title">${escapeHtml(stage.title || "")}${stage.group && !today ? `<span class="codes-group">${escapeHtml(stage.group)}</span>` : ""}</span>
+      <span class="code-stage-range">${escapeHtml(stage.ages || "")}${today ? ` · Сейчас: ${escapeHtml(stage.active_period || "")}` : ""}</span>
+    </summary>
+    <div class="code-stage-body">
+      <p class="pair-k">${escapeHtml(stage.block || "")}</p>
       <p class="muted">${escapeHtml(stage.curator || "")}</p>
-      <p class="codes-group">${escapeHtml(stage.group || "")}</p>
-      ${rows}
-    </section>`;
+      ${rows || '<p class="muted">Чтобы прочитать личные задачи этапа, рассчитай личный код в разделе «Коды».</p>'}
+    </div>
+  </details>`;
+}
+
+function renderCodesResult(result) {
+  if (!result) return "";
+  const copy = codesCopy();
+  const current = result.current_stage;
+  const stages = (result.stages || []).map((stage) => {
+    const active = stage.stage === current?.stage;
+    return renderCodeStage(stage, { expanded: active, activePosition: active ? current.active_position : null });
   }).join("");
   const previous = result.previous
     ? `<article class="story-card"><p class="pair-k">${escapeHtml(copy.previous)}</p><h3>${escapeHtml(result.previous.code || "")}</h3><p>${escapeHtml(copy.personal)} ${escapeHtml(result.previous.personal_number)} · ${escapeHtml(result.previous.personal_title || "")}</p></article>`
@@ -1671,11 +1692,15 @@ function renderCodesTab() {
       ${codesField("codes-father", copy.father, codesForm.father, "")}
       <p class="muted codes-hint">${escapeHtml(copy.fatherHint)}</p>
       ${codesField("codes-date", copy.date, codesForm.date, "16.07.2000")}
-      <p class="pair-k">${escapeHtml(copy.previous)}</p>
-      <p class="muted">${escapeHtml(copy.previousLead)}</p>
-      ${codesField("codes-prev-last", copy.last, codesForm.prevLast, "")}
-      ${codesField("codes-prev-first", copy.first, codesForm.prevFirst, "")}
-      ${codesField("codes-prev-middle", copy.middle, codesForm.prevMiddle, "")}
+      <details class="codes-previous"${codesForm.prevLast || codesForm.prevFirst || codesForm.prevMiddle ? " open" : ""}>
+        <summary>${escapeHtml(copy.previous)}</summary>
+        <div class="codes-previous-fields">
+          <p class="muted">${escapeHtml(copy.previousLead)}</p>
+          ${codesField("codes-prev-last", copy.last, codesForm.prevLast, "")}
+          ${codesField("codes-prev-first", copy.first, codesForm.prevFirst, "")}
+          ${codesField("codes-prev-middle", copy.middle, codesForm.prevMiddle, "")}
+        </div>
+      </details>
       <button type="submit" class="btn-primary">${escapeHtml(copy.submit)}</button>
       <p id="codes-status" class="muted">${escapeHtml(codesError)}</p>
       <div id="codes-result">${renderCodesResult(codesResult)}</div>
@@ -1746,7 +1771,8 @@ function bindCodesForm() {
 }
 
 function renderTab(id) {
-  const todayReady = id === "today" && (reading?.tabs?.today?.cards || []).length > 0;
+  const today = reading?.tabs?.today;
+  const todayReady = id === "today" && (today?.life_stage || (today?.cards || []).length > 0);
   if (id === "codes") return renderCodesTab();
   if (reading?.foundation_only && id !== "passport" && !todayReady) {
     const title = L.tabs[id] || "";

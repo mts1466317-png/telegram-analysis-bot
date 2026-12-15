@@ -410,3 +410,48 @@ def test_passport_still_opens_when_personal_code_needs_fathers_name(monkeypatch)
     assert "personal_code" not in passport.get_json()["meta"]
     code = client.post("/api/codes", json={"last": "Тестова", "first": "Мария", "date": "21.04.1993"})
     assert code.status_code == 400
+
+
+def test_codes_life_stage_respects_completed_birthdays_and_period_limits():
+    from datetime import date
+
+    born = date(2000, 7, 16)
+    assert server.soul_codes.current_life_stage(born, as_of=date(2000, 7, 15)) is None
+    for age, expected_stage, expected_period in (
+        (0, 1, 1), (8, 1, 1), (9, 1, 2), (16, 1, 2), (17, 1, 3),
+        (24, 1, 3), (25, 2, 4), (26, 2, 4), (32, 2, 4), (33, 2, 5),
+        (40, 2, 5), (41, 2, 6), (48, 2, 6), (49, 3, 7), (56, 3, 7),
+        (57, 3, 8), (64, 3, 8), (65, 3, 9), (72, 3, 9),
+    ):
+        stage = server.soul_codes.current_life_stage(born, as_of=date(2000 + age, 7, 16))
+        assert (stage["completed_years"], stage["stage"], stage["active_position"]) == (age, expected_stage, expected_period)
+    assert server.soul_codes.current_life_stage(born, as_of=date(2025, 7, 15))["stage"] == 1
+    assert server.soul_codes.current_life_stage(born, as_of=date(2049, 7, 15))["stage"] == 2
+    assert server.soul_codes.current_life_stage(born, as_of=date(2073, 7, 16)) is None
+
+
+def test_today_stage_reuses_codes_text_and_works_without_a_patronymic(monkeypatch):
+    from datetime import date
+
+    monkeypatch.setenv("APP_LOCALE", "ru")
+    original = server.soul_codes.current_life_stage
+    monkeypatch.setattr(server.soul_codes, "current_life_stage", lambda born, codes=None: original(born, codes, as_of=date(2026, 12, 16)))
+    client = server.app.test_client()
+    fields = {"last": "Тестова", "first": "Мария", "middle": "Алексеевна", "date": "16.07.2000"}
+
+    response = client.post("/api/codes", json=fields)
+    passport = client.post("/api/miniapp/passport", json=fields)
+    assert response.status_code == passport.status_code == 200
+    codes = response.get_json()
+    current = passport.get_json()["tabs"]["today"]["life_stage"]
+    assert current["title"] == "Созидание"
+    assert current["ages"] == "25–48 лет"
+    assert current["active_period"] == "25–32 года"
+    assert current["completed_years"] == 26
+    assert current["active_position"] == codes["current_stage"]["active_position"] == 4
+    assert current["positions"] == codes["stages"][1]["positions"]
+    assert current["positions"][0]["task_full"]
+
+    fallback = client.post("/api/miniapp/passport", json={**fields, "middle": ""}).get_json()
+    stage = fallback["tabs"]["today"]["life_stage"]
+    assert stage["title"] == "Созидание" and stage["positions"] == []

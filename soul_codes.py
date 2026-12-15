@@ -9,21 +9,22 @@
 считалась как 7 в каждом расчёте проекта.
 """
 
-from datetime import datetime
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
 
 import foundation
 
 # Этап 3 берёт месяц уже сведённым, а день — самим числом дня, как в контрольном примере.
 POSITIONS = (
-    {"position": 1, "stage": 1, "age": "0–8 лет", "age_note": "включая 8-й год", "source": "Отчество"},
-    {"position": 2, "stage": 1, "age": "9–16 лет", "age_note": "", "source": "Фамилия"},
-    {"position": 3, "stage": 1, "age": "17–24 года", "age_note": "", "source": "Имя"},
-    {"position": 4, "stage": 2, "age": "25–32 года", "age_note": "", "source": "Год рождения"},
-    {"position": 5, "stage": 2, "age": "33–40 лет", "age_note": "", "source": "День рождения"},
-    {"position": 6, "stage": 2, "age": "41–48 лет", "age_note": "", "source": "Месяц рождения"},
-    {"position": 7, "stage": 3, "age": "49–56 лет", "age_note": "", "source": "Отчество + год рождения"},
-    {"position": 8, "stage": 3, "age": "57–64 года", "age_note": "", "source": "Фамилия + месяц рождения"},
-    {"position": 9, "stage": 3, "age": "65–72 года", "age_note": "", "source": "Имя + день рождения"},
+    {"position": 1, "stage": 1, "age_range": (0, 8), "age": "0–8 лет", "age_note": "включая 8-й год", "source": "Отчество"},
+    {"position": 2, "stage": 1, "age_range": (9, 16), "age": "9–16 лет", "age_note": "", "source": "Фамилия"},
+    {"position": 3, "stage": 1, "age_range": (17, 24), "age": "17–24 года", "age_note": "", "source": "Имя"},
+    {"position": 4, "stage": 2, "age_range": (25, 32), "age": "25–32 года", "age_note": "", "source": "Год рождения"},
+    {"position": 5, "stage": 2, "age_range": (33, 40), "age": "33–40 лет", "age_note": "", "source": "День рождения"},
+    {"position": 6, "stage": 2, "age_range": (41, 48), "age": "41–48 лет", "age_note": "", "source": "Месяц рождения"},
+    {"position": 7, "stage": 3, "age_range": (49, 56), "age": "49–56 лет", "age_note": "", "source": "Отчество + год рождения"},
+    {"position": 8, "stage": 3, "age_range": (57, 64), "age": "57–64 года", "age_note": "", "source": "Фамилия + месяц рождения"},
+    {"position": 9, "stage": 3, "age_range": (65, 72), "age": "65–72 года", "age_note": "", "source": "Имя + день рождения"},
 )
 
 STAGES = (
@@ -52,6 +53,23 @@ STAGES = (
         "curator": "Курируются родовыми эгрегорами",
     },
 )
+
+def current_life_stage(born: date, codes: dict | None = None, *, as_of: date | None = None) -> dict | None:
+    """Select the canonical Codes interval using age in completed years."""
+    today = as_of if as_of is not None else datetime.now(ZoneInfo("Europe/Moscow")).date()
+    age = today.year - born.year - ((today.month, today.day) < (born.month, born.day))
+    position = next((row for row in POSITIONS if row["age_range"][0] <= age <= row["age_range"][1]), None)
+    if position is None:
+        return None  # The existing Codes model defines no stage beyond age 72.
+    base = next(stage for stage in STAGES if stage["stage"] == position["stage"])
+    computed = next((stage for stage in (codes or {}).get("stages", []) if stage["stage"] == base["stage"]), None)
+    return {
+        **(computed or {**base, "positions": []}),
+        "completed_years": age,
+        "active_position": position["position"],
+        "active_period": position["age"],
+    }
+
 
 # Происхождение задачи по позиции личного кода.
 ORIGINS = {
@@ -441,6 +459,12 @@ def calculate_from_payload(payload: dict) -> dict:
         if day is None and payload.get("day") is not None:
             day, month, year = payload.get("day"), payload.get("month"), payload.get("year")
     result = calculate_codes(last, first, middle, day, month, year, father_name=father_name)
+    born = date(result["year"], result["month"], result["day"])
+    active = current_life_stage(born)
+    result["current_stage"] = (
+        {key: active[key] for key in ("stage", "active_position", "completed_years")}
+        if active else None
+    )
 
     previous = payload.get("previous")
     if isinstance(previous, dict) and any(_clean(previous.get(key)) for key in ("last", "first", "middle")):
