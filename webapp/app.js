@@ -953,7 +953,7 @@ function bindBrandForm() {
     const body = { brand_name: read("brand-name"), launch_date: read("brand-launch") };
     if (founder.last && founder.first && founder.date) body.founder = founder;
     try {
-      const response = await fetch("/api/brand", {
+      const response = await fetch(reading?.free_reading ? "/api/miniapp/brand" : "/api/brand", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
@@ -982,6 +982,7 @@ function renderPairTab() {
     </label>`;
   return `<form id="pair-form" class="pair-form">
       <h2 class="pair-title">${escapeHtml(L.pairTitle)}</h2>
+      ${reading?.free_reading ? '<p class="muted">Разбор для размышления об отношениях, не оценка совместимости. Вводи данные другого человека только с его согласия.</p>' : ""}
       <div class="pair-people">
         <fieldset>
           <legend>${escapeHtml(L.pairYou)}</legend>
@@ -1014,8 +1015,8 @@ function renderPairCards(report) {
       ${block(L.advice, axis.recommendations)}
     </article>`).join("");
   root.innerHTML = `${cards}
-    <button type="button" id="pair-pdf" class="btn-primary">${escapeHtml(L.pairPdf)}</button>
-    <button type="button" id="pair-share" class="btn-primary">${escapeHtml(L.pairShare)}</button>`;
+    ${reading?.free_reading ? "" : `<button type="button" id="pair-pdf" class="btn-primary">${escapeHtml(L.pairPdf)}</button>`}
+    <button type="button" id="pair-share" class="btn-primary">${escapeHtml(reading?.free_reading ? "Поделиться ссылкой на бот" : L.pairShare)}</button>`;
   document.getElementById("pair-pdf")?.addEventListener("click", downloadPairPdf);
   document.getElementById("pair-share")?.addEventListener("click", () => sharePairReport(report));
 }
@@ -1124,7 +1125,7 @@ function bindPairForm() {
     const status = document.getElementById("pair-status");
     if (status) status.textContent = L.pairWait;
     try {
-      const response = await fetch("/api/compatibility", {
+      const response = await fetch(reading?.free_reading ? "/api/miniapp/pair" : "/api/compatibility", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ person_1: personFrom("p1"), person_2: personFrom("p2") }),
@@ -1244,12 +1245,14 @@ function renderChronicle() {
     return `<article class="paper" data-type="${escapeHtml(entry.type)}"><p class="paper-k">${escapeHtml(kind.stamp)} · ${escapeHtml(entry.moon || "")}</p><p>${escapeHtml(entry.text)}</p></article>`;
   }).join("");
   return `<h2 class="pair-title">${escapeHtml(L.tabs.chronicle)}</h2>
+    ${reading?.free_reading ? '<p class="muted">Записи остаются на этом устройстве и не переносятся между устройствами.</p>' : ""}
     <form id="chronicle-form" class="pair-form">
       <div class="filter-row" id="entry-types">${types.map((item, index) => `<button type="button" class="filter-chip${index === 0 ? " on" : ""}" data-type="${item.key}">${escapeHtml(item.label)}</button>`).join("")}</div>
       <label class="pair-field">${L.lang === "en" ? "Entry" : "Запись"}
         <textarea id="entry-text" maxlength="600" placeholder="${L.lang === "en" ? "A thought, a vow, or gratitude" : "Мысль, обет или благодарность"}"></textarea>
       </label>
       <button type="submit" class="btn-primary">${L.lang === "en" ? "Write it down" : "Записать"}</button>
+      <p id="chronicle-save-status" class="muted" role="status"></p>
     </form>
     <div class="filter-row" id="entry-filters">${filters}</div>
     <div id="entry-list" class="paper-list">${entries || `<p class="muted">${L.lang === "en" ? "The chronicle is still empty." : "Летопись пока пуста."}</p>`}</div>`;
@@ -1305,7 +1308,13 @@ function bindChronicle() {
     if (text.length < 2) return;
     const desk = loadDesk();
     desk.entries.unshift({ id: String(Date.now()), type, text, moon: moonPhaseName(moonCycle()) });
-    saveDesk(desk);
+    try {
+      saveDesk(desk);
+    } catch {
+      const warning = document.getElementById("chronicle-save-status");
+      if (warning) warning.textContent = L.lang === "en" ? "Could not save on this device." : "Не удалось сохранить на этом устройстве.";
+      return;
+    }
     showTab("chronicle");
   });
   const applyFilter = (filter) => {
@@ -1756,7 +1765,8 @@ function renderTab(id) {
   const todayReady = id === "today" && (today?.life_stage || (today?.cards || []).length > 0);
   if (id === "codes") return renderCodesTab();
   if (id === "atlas") return renderAtlas();
-  if (reading?.foundation_only && id !== "passport" && !todayReady) {
+  const freeTab = reading?.free_reading && ["pair", "brand", "chronicle"].includes(id);
+  if (reading?.foundation_only && id !== "passport" && !todayReady && !freeTab) {
     const title = L.tabs[id] || "";
     const note = L.lang === "en"
       ? "This section is off for now. The passport is the basis."

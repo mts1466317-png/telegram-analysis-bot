@@ -481,3 +481,31 @@ def test_atlas_library_is_public_but_never_calculates_personal_cards(monkeypatch
     assert client.post(url, json=profile).get_json() == data
     assert client.post("/api/atlas/personal-focus", json=profile).get_json() == []
     assert client.get("/api/atlas/symptom/unknown-test-id").status_code == 404
+
+
+def test_remaining_ru_tabs_use_existing_extended_calculations_without_switching_passport(monkeypatch):
+    monkeypatch.setenv("APP_LOCALE", "ru")
+    monkeypatch.setenv("PASSPORT_FREE_RU", "1")
+    monkeypatch.setattr(server.numerology_v2, "FOUNDATION_ONLY", True)
+    client = server.app.test_client()
+    first = {"last":"Тестова","first":"Мария","middle":"Алексеевна","date":"21.04.1993"}
+    second = {"last":"Северцев","first":"Илья","middle":"Андреевич","date":"16.08.1997"}
+    pair = client.post("/api/miniapp/pair", json={"person_1":first,"person_2":second}).get_json()
+    assert [p["id"] for p in pair["axes"]] == ["path","emotional","daily"]
+    assert "Мария" not in pair["share_text"] and "Илья" not in pair["share_summary"]
+    old_pair = client.post("/api/compatibility", json={"person_1":first,"person_2":second}).get_json()
+    assert old_pair["foundation_only"] and old_pair["axes"] == []
+    brand = client.post("/api/miniapp/brand", json={"brand_name":"Тестовая студия","launch_date":"01.02.2027","founder":first}).get_json()
+    assert brand["positioning"] and brand["launch"] and brand["founder_synergy"]
+    passport = client.post("/api/miniapp/passport", json=first).get_json()
+    assert passport["foundation_only"] and passport["free_reading"]
+    assert len(passport["tabs"]["passport"]["sections"]) == 9
+    assert not passport["tabs"]["pdf"]["ready"]
+
+
+def test_remaining_ru_tabs_do_not_change_english_app(monkeypatch):
+    monkeypatch.setenv("APP_LOCALE", "en")
+    monkeypatch.setenv("PASSPORT_FREE_RU", "1")
+    client = server.app.test_client()
+    assert client.post("/api/miniapp/brand", json={}).status_code == 404
+    assert client.post("/api/miniapp/pair", json={}).status_code == 404

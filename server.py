@@ -306,7 +306,11 @@ def _parse_launch_date(raw: str):
 
 
 @app.route("/api/brand", methods=["POST"])
-def api_brand():
+@app.route("/api/miniapp/brand", methods=["POST"], defaults={"miniapp": True})
+def api_brand(miniapp=False):
+    if miniapp and not free_ru_passport_enabled():
+        return jsonify({"error": "Раздел пока не открыт"}), 404
+    calculation_mode = False if miniapp else None
     payload = request.get_json(silent=True) or {}
     brand_name = " ".join(str(payload.get("brand_name") or "").split())
     if not brand_name or not any(ch.isalpha() for ch in brand_name):
@@ -321,6 +325,7 @@ def api_brand():
             founder_calc = numerology_v2.calculate_passport(
                 person["last"], person["first"], person["middle"],
                 person["day"], person["month"], person["year"],
+                foundation_only=calculation_mode,
             )
         report = brand_v2.analyze_brand(brand_name, launch_date=launch_date, founder_calc=founder_calc)
     except (TypeError, ValueError, KeyError):
@@ -400,7 +405,11 @@ def api_codes():
 
 
 @app.route("/api/compatibility", methods=["POST"])
-def api_compatibility():
+@app.route("/api/miniapp/pair", methods=["POST"], defaults={"miniapp": True})
+def api_compatibility(miniapp=False):
+    if miniapp and not free_ru_passport_enabled():
+        return jsonify({"error": "Раздел пока не открыт"}), 404
+    calculation_mode = False if miniapp else None
     payload = request.get_json(silent=True) or {}
     try:
         person_a = _compatibility_person(payload.get("person_1") or payload.get("a") or {})
@@ -408,10 +417,12 @@ def api_compatibility():
         first = numerology_v2.calculate_passport(
             person_a["last"], person_a["first"], person_a["middle"],
             person_a["day"], person_a["month"], person_a["year"],
+            foundation_only=calculation_mode,
         )
         second = numerology_v2.calculate_passport(
             person_b["last"], person_b["first"], person_b["middle"],
             person_b["day"], person_b["month"], person_b["year"],
+            foundation_only=calculation_mode,
         )
         report = compatibility_v2.build_compatibility_report(first, second)
     except (TypeError, ValueError, KeyError):
@@ -420,6 +431,9 @@ def api_compatibility():
     bot_url = PUBLIC_BOT_URL.split("?")[0].rstrip("/")
     share = str(report.get("share_summary") or "").strip()
     report["bot_url"] = bot_url
+    if miniapp:
+        share = "Попробуй «Паспорт души» в Telegram."
+        report["share_summary"] = share
     report["share_text"] = f"{share}\n{bot_url}".strip()
     return jsonify(report)
 

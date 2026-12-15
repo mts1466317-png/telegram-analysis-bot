@@ -143,12 +143,15 @@ def calculate_passport(
     year: int,
     today: Optional[datetime.date] = None,
     lang: Optional[str] = None,
+    *,
+    foundation_only: Optional[bool] = None,
 ) -> dict:
     today = today or datetime.date.today()
     full_fio = " ".join(p.strip() for p in (last, first, middle) if p and p.strip())
     lang = lang or detect_lang(full_fio)
     drevo = foundation.calculate_foundation(last, first, middle, day, month, year)
-    if FOUNDATION_ONLY:
+    use_foundation = FOUNDATION_ONLY if foundation_only is None else foundation_only
+    if use_foundation:
         age = today.year - int(year) - ((today.month, today.day) < (int(month), int(day)))
         return {
             "foundation_only": True,
