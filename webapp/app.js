@@ -340,7 +340,7 @@ function goBack() {
   showTab(prev.tab, { chapter: prev.chapter, remember: false });
   if (prev.restorePassport != null) {
     if (SCREENS.app) SCREENS.app.scrollTop = prev.restorePassport;
-    tabPanel.querySelector(`[data-chapter="${prev.physicalChapter}"]`)?.focus({ preventScroll: true });
+    tabPanel.querySelector(`[data-chapter="${prev.readerChapter}"]`)?.focus({ preventScroll: true });
   }
 }
 
@@ -393,17 +393,6 @@ function lockedCard(title, teaser) {
     <h3>${escapeHtml(title || "")}</h3>
     <p class="teaser">${escapeHtml(teaser || "")}</p>
     <button type="button" class="btn-primary open-full">${escapeHtml(L.openFull)}</button>
-  </article>`;
-}
-
-function openCard(card) {
-  const heading = card.title ? `<h3>${escapeHtml(card.title)}</h3>` : "";
-  return `<article class="story-card">
-    ${heading}
-    ${block(L.how, card.manifestation)}
-    ${block(L.risks, card.risks)}
-    ${block(L.advice, card.recommendations)}
-    ${block(L.work, card.professions)}
   </article>`;
 }
 
@@ -655,17 +644,18 @@ function isPhysicalChapter(section) {
   return L.lang === "ru" && section?.id === "drevo_1";
 }
 
-function renderPhysicalCard(card) {
+function renderPassportReadingCard(card, { hideTitle = false } = {}) {
   const fold = (label, content) => {
     const text = String(content || "");
     if (!text.trim()) return "";
-    return `<details class="physical-fold"><summary>${escapeHtml(label)}</summary>
-      <div class="physical-fold-body"><p class="physical-copy">${escapeHtml(text)}</p></div>
+    return `<details class="passport-reader-fold"><summary>${escapeHtml(label)}</summary>
+      <div class="passport-reader-fold-body"><p class="passport-reader-copy">${escapeHtml(text)}</p></div>
     </details>`;
   };
   const manifestation = String(card.manifestation || "");
-  return `${manifestation.trim() ? `<article class="physical-main"><h3>${escapeHtml(L.how)}</h3>
-      <p class="physical-copy">${escapeHtml(manifestation)}</p></article>` : ""}
+  const title = !hideTitle && card.title ? `<h3 class="passport-reader-card-title">${escapeHtml(card.title)}</h3>` : "";
+  return `${title}${manifestation.trim() ? `<article class="passport-reader-main"><h3>${escapeHtml(L.how)}</h3>
+      <p class="passport-reader-copy">${escapeHtml(manifestation)}</p></article>` : ""}
     ${fold(L.risks, card.risks)}
     ${fold(L.advice, card.recommendations)}
     ${fold(L.work, card.professions)}`;
@@ -674,7 +664,16 @@ function renderPhysicalCard(card) {
 function renderSection(section) {
   if (section.locked) return lockedCard(section.title, section.teaser);
   const physical = isPhysicalChapter(section);
-  const cards = (section.cards || []).map((card) => card.locked ? lockedCard(card.title, card.teaser) : (physical ? renderPhysicalCard(card) : openCard(card))).join("");
+  const entries = section.cards || [];
+  const firstTopic = entries.findIndex((card) => !card.locked && card.title);
+  const cards = entries.map((card, index) => {
+    if (card.locked) return lockedCard(card.title, card.teaser);
+    if (entries.length < 2 || !card.title) return renderPassportReadingCard(card);
+    return `<details class="passport-reader-fold passport-reader-topic"${index === firstTopic ? " open" : ""}>
+      <summary>${escapeHtml(card.title)}</summary>
+      <div class="passport-reader-fold-body">${renderPassportReadingCard(card, { hideTitle: true })}</div>
+    </details>`;
+  }).join("");
   const lead = section.lead ? `<p class="resource-lead">${escapeHtml(section.lead)}</p>` : "";
   const lines = (section.lines || []).map((line) => `<article class="story-card">
       <h3>${escapeHtml(line.title || "")}</h3>
@@ -695,9 +694,9 @@ function renderSection(section) {
     ? `<p class="muted">${escapeHtml(section.disclaimer)}</p>`
     : "";
   const physicalContext = physical
-    ? '<p class="physical-context">Авторский текст для самонаблюдения, не оценка здоровья и не медицинская рекомендация.</p>'
+    ? '<p class="passport-reader-context">Авторский текст для самонаблюдения, не оценка здоровья и не медицинская рекомендация.</p>'
     : "";
-  return `<section class="passport-section${physical ? " physical-chapter" : ""}"><h2 class="pair-title"${physical ? ' id="physical-heading" tabindex="-1"' : ""}>${escapeHtml(section.title || "")}</h2>${lead}${physicalContext}${cards}${lines}${timeline}${epochs}${note}</section>`;
+  return `<section class="passport-section passport-reader-chapter"><h2 class="pair-title" id="passport-reader-heading" tabindex="-1">${escapeHtml(section.title || "")}</h2>${lead}${physicalContext}${cards}${lines}${timeline}${epochs}${note}</section>`;
 }
 
 function chapterTitle(title) {
@@ -787,10 +786,12 @@ function renderPassport() {
   const contentsLabel = L.lang === "en" ? "Contents" : "Содержание";
   if (passportChapter !== null) {
     const body = passportChapter >= sections.length
-      ? (synthesis.locked ? lockedCard(synthesis.title, synthesis.teaser) : openCard(synthesis))
+      ? (synthesis.locked ? lockedCard(synthesis.title, synthesis.teaser) : `<section class="passport-section passport-reader-chapter">
+          <h2 class="pair-title" id="passport-reader-heading" tabindex="-1">${escapeHtml(synthesis.title || (L.lang === "en" ? "Summary" : "Итог"))}</h2>
+          ${renderPassportReadingCard(synthesis, { hideTitle: true })}
+        </section>`)
       : renderSection(sections[passportChapter]);
-    const physical = isPhysicalChapter(sections[passportChapter]);
-    return `<button type="button" class="toc-back${physical ? " physical-back" : ""}" id="toc-back">${physical ? "← " : ""}${escapeHtml(contentsLabel)}</button>${body}`;
+    return `<button type="button" class="toc-back passport-reader-back" id="toc-back">← ${escapeHtml(contentsLabel)}</button>${body}`;
   }
   const rows = sections.map((section, index) => tocLine(
     index,
@@ -839,13 +840,10 @@ function bindPassport() {
   document.querySelectorAll("[data-chapter]").forEach((button) => {
     button.addEventListener("click", () => {
       const chapter = Number(button.dataset.chapter);
-      const physical = isPhysicalChapter(reading?.tabs?.passport?.sections?.[chapter]);
-      const restorePassport = physical ? SCREENS.app?.scrollTop : undefined;
-      showTab("passport", { chapter, ...(physical ? { restorePassport } : {}) });
-      if (physical) {
-        if (SCREENS.app) SCREENS.app.scrollTop = 0;
-        tabPanel.querySelector("#physical-heading")?.focus({ preventScroll: true });
-      }
+      const restorePassport = SCREENS.app?.scrollTop;
+      showTab("passport", { chapter, restorePassport });
+      if (SCREENS.app) SCREENS.app.scrollTop = 0;
+      tabPanel.querySelector("#passport-reader-heading")?.focus({ preventScroll: true });
     });
   });
 }
@@ -1786,7 +1784,7 @@ function showTab(id, options = {}) {
     navStack.push({
       tab: activeTab,
       chapter: passportChapter,
-      ...(options.restorePassport != null ? { restorePassport: options.restorePassport, physicalChapter: nextChapter } : {}),
+      ...(options.restorePassport != null ? { restorePassport: options.restorePassport, readerChapter: nextChapter } : {}),
     });
     if (navStack.length > 24) navStack.shift();
   }

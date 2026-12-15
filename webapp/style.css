@@ -1304,25 +1304,25 @@ details[open] > .code-stage-summary::after, .code-period[open] > summary::after,
 .cover-copy b { font-size: .85rem; overflow-wrap: anywhere; }
 .cover-copy small { font-size: .72rem; }
 
-/* Read the first Passport chapter in place, without truncating the original text. */
-.physical-chapter { gap: 12px; }
-.physical-context { color: var(--muted); font-size: .78rem; line-height: 1.45; }
-.physical-main, .physical-fold {
+/* Read Passport chapters in place, without truncating the original text. */
+.passport-reader-chapter { gap: 12px; }
+.passport-reader-context { color: var(--muted); font-size: .78rem; line-height: 1.45; }
+.passport-reader-main, .passport-reader-fold {
   min-width: 0;
   background: #101935;
   border: 1px solid #8294bc42;
   border-radius: 16px;
 }
-.physical-main { padding: 15px 16px 17px; border-color: var(--line); }
-.physical-main h3 {
+.passport-reader-main { padding: 15px 16px 17px; border-color: var(--line); }
+.passport-reader-main h3 {
   font: 700 .75rem/1.4 var(--sans);
   text-transform: uppercase;
   letter-spacing: .1em;
   color: var(--accent);
   margin-bottom: 10px;
 }
-.physical-copy { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .98rem; line-height: 1.7; }
-.physical-fold > summary {
+.passport-reader-copy { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .98rem; line-height: 1.7; }
+.passport-reader-fold > summary {
   min-height: 50px;
   cursor: pointer;
   display: flex;
@@ -1334,15 +1334,19 @@ details[open] > .code-stage-summary::after, .code-period[open] > summary::after,
   color: var(--text);
   font-weight: 700;
 }
-.physical-fold > summary::-webkit-details-marker { display: none; }
-.physical-fold > summary::after { content: "+"; color: var(--accent); font-size: 1.18rem; }
-.physical-fold[open] > summary::after { content: "−"; }
-.physical-fold[open] > summary { color: var(--accent); }
-.physical-fold > summary:focus-visible {
+.passport-reader-fold > summary::-webkit-details-marker { display: none; }
+.passport-reader-fold > summary::after { content: "+"; color: var(--accent); font-size: 1.18rem; }
+.passport-reader-fold[open] > summary::after { content: "−"; }
+.passport-reader-fold[open] > summary { color: var(--accent); }
+.passport-reader-fold > summary:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
   border-radius: 15px;
 }
-.physical-fold-body { padding: 3px 16px 16px; }
-.physical-back { align-self: flex-start; min-height: 44px; padding: 0 8px 0 0; text-align: left; }
-#physical-heading:focus { outline: none; }
+.passport-reader-fold-body { padding: 3px 16px 16px; }
+.passport-reader-back { align-self: flex-start; min-height: 44px; padding: 0 8px 0 0; text-align: left; }
+#passport-reader-heading:focus { outline: none; }
+
+.passport-reader-card-title { font: 700 1.4rem/1.2 var(--serif); }
+.passport-reader-topic > summary { font-family: var(--serif); font-size: 1.3rem; }
+.passport-reader-topic > .passport-reader-fold-body { display: grid; gap: 9px; }
