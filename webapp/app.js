@@ -457,12 +457,11 @@ function roundStamp(top, bottom) {
   return `<div class="round-stamp"><span>${escapeHtml(top)}</span><b>✦</b><span>${escapeHtml(bottom)}</span></div>`;
 }
 
-function documentSeries(name) {
+function legacyEnglishSeries(name) {
   let value = 0;
   const source = String(name || "");
   for (let index = 0; index < source.length; index += 1) value = (value * 33 + source.charCodeAt(index)) % 1000000;
-  const prefix = L.lang === "en" ? "HC" : "НК";
-  return `${prefix} ${String(value).padStart(6, "0")}`;
+  return `HC ${String(value).padStart(6, "0")}`;
 }
 
 function morningNotesOn() {
@@ -529,11 +528,14 @@ function identityCard({ isCover = false } = {}) {
   const date = meta.dob || (isCover ? coverDate.textContent : "") || "";
   const access = (reading?.is_paid || reading?.free_reading) ? (L.lang === "en" ? "Full" : "Полный") : (L.lang === "en" ? "Basic" : "Базовый");
   const heading = isCover ? "h1" : "h2";
+  const series = L.lang === "en"
+    ? legacyEnglishSeries(name)
+    : (/^[1-9]{3} [1-9]{3} [1-9]{3}$/.test(meta.personal_code || "") ? meta.personal_code : "—");
   return `<article class="id-card">
       <div class="id-foil" aria-hidden="true"></div>
       <div class="id-top">
         <div><p class="id-authority">${escapeHtml(L.kicker)}</p><${heading}>${escapeHtml(L.lang === "en" ? "Soul passport" : "Паспорт души")}</${heading}></div>
-        <p class="id-series"><span>${L.lang === "en" ? "SERIES" : "СЕРИЯ · №"}</span>${escapeHtml(documentSeries(name))}</p>
+        <p class="id-series"><span>${L.lang === "en" ? "SERIES" : "СЕРИЯ · №"}</span>${escapeHtml(series)}</p>
       </div>
       <div class="id-fields">
         <p><span>${L.lang === "en" ? "NAME" : "ИМЯ"}</span>${escapeHtml(name)}</p>

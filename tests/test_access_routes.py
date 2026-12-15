@@ -384,3 +384,29 @@ def test_old_payment_button_opens_free_app_instead_of_checkout(monkeypatch):
         ctx.bot.send_invoice.assert_not_awaited()
         ctx.bot.send_message.assert_awaited_once()
         assert ctx.bot.send_message.await_args.kwargs["reply_markup"].inline_keyboard[0][0].web_app
+
+def test_passport_series_matches_codes_for_saved_profile(monkeypatch):
+    client = server.app.test_client()
+    monkeypatch.setenv("APP_LOCALE", "ru")
+    for last, first, middle in (
+        ("Тестова", "Мария", "Алексеевна"),
+        ("Северцев", "Илья", "Андреевич"),
+    ):
+        common = {"date": "21.04.1993"}
+        code = client.post("/api/codes", json={**common, "last": last, "first": first, "middle": middle})
+        passport = client.post("/api/miniapp/passport", json={**common, "fio": f"{last} {first} {middle}"})
+        assert code.status_code == passport.status_code == 200
+        series = passport.get_json()["meta"]["personal_code"]
+        assert series == code.get_json()["code"]
+        assert series.replace(" ", "") == code.get_json()["code_plain"]
+        assert len(series.replace(" ", "")) == 9
+
+
+def test_passport_still_opens_when_personal_code_needs_fathers_name(monkeypatch):
+    monkeypatch.setenv("APP_LOCALE", "ru")
+    client = server.app.test_client()
+    passport = client.post("/api/miniapp/passport", json={"fio": "Тестова Мария", "date": "21.04.1993"})
+    assert passport.status_code == 200
+    assert "personal_code" not in passport.get_json()["meta"]
+    code = client.post("/api/codes", json={"last": "Тестова", "first": "Мария", "date": "21.04.1993"})
+    assert code.status_code == 400

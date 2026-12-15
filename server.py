@@ -590,7 +590,20 @@ def _miniapp_passport(payload: dict) -> dict:
     calc, passport = build_user_narrative(
         person["last"], person["first"], person["middle"], person["day"], person["month"], person["year"]
     )
-    return _reading_payload(passport, _miniapp_paid(payload), calc, free_reading=free_ru_passport_enabled())
+    result = _reading_payload(passport, _miniapp_paid(payload), calc, free_reading=free_ru_passport_enabled())
+    if is_en():
+        return result
+    # Use the same calculation as the Codes tab; an incomplete code must not block opening the passport.
+    try:
+        code = soul_codes.calculate_codes(
+            person["last"], person["first"], person["middle"],
+            person["day"], person["month"], person["year"],
+        )
+    except soul_codes.CodesError:
+        pass
+    else:
+        result["meta"] = {**result["meta"], "personal_code": code["code"]}
+    return result
 
 
 @app.route("/api/miniapp/promo", methods=["POST"])
