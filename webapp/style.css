@@ -1192,27 +1192,13 @@ button:focus-visible, input:focus-visible, a:focus-visible {
 
 /* Passport home: the cover stays primary, while today's rhythm is one tap away. */
 .cover-inner {
-  width: min(100%, 430px);
+  width: 100%;
   margin: 0 auto;
   min-height: auto;
   padding: 3px 0 22px;
   display: grid;
   gap: 16px;
   text-align: left;
-}
-.cover-passport .id-card { padding: clamp(14px, 4vw, 21px); }
-.cover-passport .id-card h1 {
-  font-size: clamp(1.48rem, 7.5vw, 2.2rem);
-  line-height: 1.04;
-}
-.cover-passport .id-series { white-space: nowrap; font-size: .86rem; }
-.cover-passport .id-fields {
-  grid-template-columns: minmax(0, 1fr) max-content max-content;
-}
-.cover-passport .id-fields p {
-  overflow-wrap: anywhere;
-  font-size: clamp(.86rem, 4vw, 1.13rem);
-  line-height: 1.3;
 }
 .cover-eyebrow, .cover-group {
   font-size: 11px;
@@ -1222,7 +1208,6 @@ button:focus-visible, input:focus-visible, a:focus-visible {
   color: #efcf92;
 }
 .cover-summary {
-  max-width: 39ch;
   color: #d3d9ee;
   font-size: .9rem;
   line-height: 1.48;
@@ -1270,7 +1255,14 @@ button:focus-visible, input:focus-visible, a:focus-visible {
   font-weight: 600;
 }
 .cover-today-link { color: #f4d8a1; font-weight: 700; font-size: .78rem; }
-.cover-sections, #cover-notes { width: 100%; margin: 0; }
+/* Only the document spans the same content width as the Passport tab. */
+.cover-passport > :is(.cover-summary, .btn-primary),
+.cover-inner > :is(#cover-today, .cover-sections, #cover-notes) {
+  width: min(100%, 430px);
+  margin-inline: auto;
+}
+.cover-passport > .btn-primary { display: block; }
+.cover-passport > .cover-summary > span { display: block; max-width: 39ch; }
 .cover-group { margin: 1px 0 9px; }
 .cover-grid { display: grid; gap: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .cover-section {
@@ -1288,3 +1280,9 @@ button:focus-visible, input:focus-visible, a:focus-visible {
 }
 .cover-copy b { font-size: .85rem; overflow-wrap: anywhere; }
 .cover-copy small { font-size: .72rem; }
+
+.cover-passport .id-card { border-color: #82c9f4; }
+.cover-inner #open-passport-btn {
+  background: linear-gradient(135deg, #d8f4ff 0%, #96d9ff 52%, #75c4f2 100%);
+  color: #0e2741;
+}
