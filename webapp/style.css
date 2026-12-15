@@ -1230,12 +1230,6 @@ details[open] > .code-stage-summary::after, .code-period[open] > summary::after,
   text-transform: uppercase;
   color: #efcf92;
 }
-.cover-summary {
-  color: #d3d9ee;
-  font-size: .9rem;
-  line-height: 1.48;
-  margin: 13px 0 12px;
-}
 .cover-inner .btn-primary {
   width: 100%;
   min-height: 48px;
@@ -1279,13 +1273,12 @@ details[open] > .code-stage-summary::after, .code-period[open] > summary::after,
 }
 .cover-today-link { color: #f4d8a1; font-weight: 700; font-size: .78rem; }
 /* Only the document spans the same content width as the Passport tab. */
-.cover-passport > :is(.cover-summary, .btn-primary),
+.cover-passport > .btn-primary,
 .cover-inner > :is(#cover-today, .cover-sections, #cover-notes) {
   width: min(100%, 430px);
   margin-inline: auto;
 }
-.cover-passport > .btn-primary { display: block; }
-.cover-passport > .cover-summary > span { display: block; max-width: 39ch; }
+.cover-passport > .btn-primary { display: block; margin-top: 14px; }
 .cover-group { margin: 1px 0 9px; }
 .cover-grid { display: grid; gap: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .cover-section {

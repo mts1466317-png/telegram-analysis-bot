@@ -25,7 +25,6 @@ const UI = {
     errorTitle: "Разбор недоступен",
     open: "Открыть мой паспорт",
     explore: "Все разделы",
-    coverSummary: "Личный портрет для самопознания: эмоции, мышление и жизненные этапы.",
     coverToday: "Твой ритм на сегодня",
     coverTodayFallback: "Личный день, месяц и год",
     coverMore: "Читать о своём дне",
@@ -102,7 +101,6 @@ const UI = {
     errorTitle: "Reading unavailable",
     open: "Open my passport",
     explore: "All sections",
-    coverSummary: "A space to reflect on how you think and feel, and where you want to go.",
     coverToday: "Your rhythm for today",
     coverTodayFallback: "Your personal day, month, and year",
     coverMore: "Read about your day",
@@ -1843,7 +1841,6 @@ function renderCover() {
   coverName.textContent = meta.full_fio || (profile.fio && profile.fio !== "—" ? profile.fio : L.fallbackName);
   coverDate.textContent = meta.dob || splitProfileDate(profile.birth_date);
   document.getElementById("cover-document").innerHTML = identityCard({ isCover: true });
-  document.getElementById("cover-summary").textContent = L.coverSummary;
   renderCoverToday();
   const notes = document.getElementById("cover-notes");
   if (notes) {
