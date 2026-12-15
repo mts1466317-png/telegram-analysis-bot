@@ -17,7 +17,7 @@ import io
 import tempfile
 from urllib.parse import quote
 
-from app_locale import get_locale, is_en, planet_label
+from app_locale import free_ru_passport_enabled, get_locale, is_en, planet_label
 from env_token import resolve_bot_token
 import numerology_v2
 import content_v2
@@ -2540,7 +2540,7 @@ def _snapshot_locale(payload: dict | None) -> str:
 
 
 def _retention_paid(user_id: int, passport_access: str) -> bool:
-    if passport_access == "full" or has_practitioner_access(user_id):
+    if free_ru_passport_enabled() or passport_access == "full" or has_practitioner_access(user_id):
         return True
     try:
         return int(user_id) == int(ADMIN_ID)
@@ -3917,6 +3917,24 @@ async def show_action_menu(update: Update, context: ContextTypes.DEFAULT_TYPE):
     )
 
 
+async def _open_ru_passport_from_old_button(query, context, *, want_pdf: bool = False) -> None:
+    user = query.from_user
+    if not user:
+        return
+    if want_pdf and owns_full_passport(user):
+        await fulfill_passport_request(context.bot, query.message.chat_id, user.id)
+        return
+    payload = get_cached_webapp_payload(user.id) or {}
+    profile = payload.get("profile") or {}
+    if not _identity_from_fio(profile.get("fio"), profile.get("birth_date")):
+        context.user_data["step"] = "fio_birth_line"
+        await query.message.reply_text(build_birth_input_prompt())
+        return
+    await send_mini_app_offer(
+        user.id, bot=context.bot, chat_id=query.message.chat_id,
+        prefix="Паспорт души открыт бесплатно. Открой его в приложении.",
+    )
+
 async def main_menu_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     if not query:
@@ -3960,6 +3978,9 @@ async def main_menu_callback(update: Update, context: ContextTypes.DEFAULT_TYPE)
             reply_markup=build_start_keyboard(user_id),
         )
     elif data == "retention_paywall":
+        if free_ru_passport_enabled():
+            await _open_ru_passport_from_old_button(query, context)
+            return
         user = query.from_user
         user_id = user.id if user else None
         if user_id and not user_storage.get(user_id):
@@ -4003,6 +4024,9 @@ async def main_menu_callback(update: Update, context: ContextTypes.DEFAULT_TYPE)
             return
         user = query.from_user
         if not owns_full_passport(user):
+            if free_ru_passport_enabled():
+                await query.message.reply_text("Отчёт пары в PDF не входит в бесплатный Паспорт души.")
+                return
             stored = user_storage.get(user.id) if user else None
             if is_en() and stored and stored.get("sections"):
                 await query.message.reply_text(t("compat_pdf_locked"))
@@ -4284,6 +4308,9 @@ async def main_menu_callback(update: Update, context: ContextTypes.DEFAULT_TYPE)
         )
         await show_action_menu(update, context)
     elif data == "unlock_full_report":
+        if free_ru_passport_enabled():
+            await _open_ru_passport_from_old_button(query, context, want_pdf=True)
+            return
         user = query.from_user
         if user and has_practitioner_access(user.id):
             track_event("pdf_cta_click", user.id, props={"source": "chat_callback"})
@@ -5231,7 +5258,7 @@ async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE, identi
         _paid_now = already_full or has_practitioner_access(_uid) or (is_en() and passport_is_free_for(update.effective_user))
         if isinstance(_narrative, dict):
             compact_result["passport_v2"] = visible_narrative(_narrative, _paid_now)
-            compact_result["passport_access"] = "full" if _paid_now else "basic"
+        compact_result["passport_access"] = "full" if _paid_now else "basic"
         compact_result["notifications_enabled"] = user_storage[_uid].get("notifications_enabled", True)
         WEBAPP_PAYLOAD_CACHE[_uid] = compact_result
         save_last_snapshot(_uid, compact_result)
@@ -5276,6 +5303,13 @@ async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE, identi
         if already_full:
             await update.message.reply_text("Разбор готов. Открываю полный паспорт.")
             await fulfill_passport_request(context.bot, update.effective_chat.id, _uid)
+            return
+
+        if free_ru_passport_enabled():
+            await send_mini_app_offer(
+                _uid, update=update,
+                prefix="Твой Паспорт души готов. Открой его бесплатно в приложении.",
+            )
             return
 
         if is_en():

@@ -521,7 +521,7 @@ function identityCard() {
   const meta = reading?.meta || {};
   const name = meta.full_fio || L.fallbackName;
   const date = meta.dob || "";
-  const access = reading?.is_paid ? (L.lang === "en" ? "Full" : "Полный") : (L.lang === "en" ? "Basic" : "Базовый");
+  const access = (reading?.is_paid || reading?.free_reading) ? (L.lang === "en" ? "Full" : "Полный") : (L.lang === "en" ? "Basic" : "Базовый");
   return `<article class="id-card">
       <div class="id-foil" aria-hidden="true"></div>
       <div class="id-top">
@@ -811,6 +811,12 @@ function renderPdf() {
       <p>${escapeHtml(pdf.cta_subtitle || "")}</p>
       <button type="button" class="btn-primary" id="passport-pdf">${escapeHtml(L.pdfDownload)}</button>
       <p id="pdf-status" class="muted"></p>
+    </article>`;
+  }
+  if (reading?.free_reading) {
+    return `<article class="story-card">
+      <h2 class="pair-title">Читать в приложении</h2>
+      <p>Паспорт открыт полностью. PDF не входит в бесплатный доступ.</p>
     </article>`;
   }
   const card = pay.method === "card"

@@ -38,7 +38,7 @@ from telemetry import init_telemetry_store, track_event
 from site_pass import init_site_pass
 
 # По этому маркеру в логах видно, что задеплоена актуальная версия (не старый server.py:27)
-from app_locale import get_locale, is_en
+from app_locale import free_ru_passport_enabled, get_locale, is_en
 
 print("📌 boot server.py (env_token resolver v2026-04-19)")
 print(f"📌 APP_LOCALE={get_locale()}")
@@ -568,8 +568,8 @@ def _public_pay() -> dict:
     }
 
 
-def _reading_payload(passport: dict, paid: bool, calc: dict | None = None) -> dict:
-    result = miniapp_api_v2.build_miniapp_payload(passport, is_paid=paid)
+def _reading_payload(passport: dict, paid: bool, calc: dict | None = None, *, free_reading: bool = False) -> dict:
+    result = miniapp_api_v2.build_miniapp_payload(passport, is_paid=paid, free_reading=free_reading)
     if is_en():
         from miniapp_en import apply_english
         result = apply_english(result)
@@ -580,7 +580,8 @@ def _reading_payload(passport: dict, paid: bool, calc: dict | None = None) -> di
             portrait = portrait_from_calc(calc)
             if portrait and portrait.get("text"):
                 result["tabs"]["passport"]["portrait"] = portrait
-    result["pay"] = _public_pay()
+    if not free_reading:
+        result["pay"] = _public_pay()
     return result
 
 
@@ -589,7 +590,7 @@ def _miniapp_passport(payload: dict) -> dict:
     calc, passport = build_user_narrative(
         person["last"], person["first"], person["middle"], person["day"], person["month"], person["year"]
     )
-    return _reading_payload(passport, _miniapp_paid(payload), calc)
+    return _reading_payload(passport, _miniapp_paid(payload), calc, free_reading=free_ru_passport_enabled())
 
 
 @app.route("/api/miniapp/promo", methods=["POST"])

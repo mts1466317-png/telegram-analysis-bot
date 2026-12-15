@@ -30,6 +30,11 @@ def is_ru() -> bool:
     return get_locale() == "ru"
 
 
+def free_ru_passport_enabled() -> bool:
+    """Open Russian Telegram reading without granting a paid entitlement."""
+    return is_ru() and os.getenv("PASSPORT_FREE_RU", "").strip().lower() in {"1", "true", "yes", "on"}
+
+
 # Canonical planet keys used for content lookup (language-agnostic).
 PLANET_KEYS = {
     1: "sun",

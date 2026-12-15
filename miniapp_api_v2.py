@@ -144,7 +144,7 @@ def _energy_gap_card(row: dict, english: bool) -> dict:
     }
 
 
-def build_miniapp_payload(passport: dict, is_paid: bool = False) -> dict:
+def build_miniapp_payload(passport: dict, is_paid: bool = False, *, free_reading: bool = False) -> dict:
     """
     Преобразует результат `content_v2.build_narrative_passport()` в структуру
     для 4 вкладок TG Mini App:
@@ -153,6 +153,7 @@ def build_miniapp_payload(passport: dict, is_paid: bool = False) -> dict:
       3. pair     — Точка входа в модуль совместимости
       4. pdf      — Статус полного PDF-разбора и кнопка скачивания/покупки
     """
+    full_reading = is_paid or free_reading
     layers_by_id = {layer["id"]: layer for layer in passport.get("layers", [])}
     layer_7 = layers_by_id.get("layer_7", {})
     timeline = layer_7.get("timeline", [])
@@ -173,12 +174,12 @@ def build_miniapp_payload(passport: dict, is_paid: bool = False) -> dict:
             passport_sections.append({**layer, "locked": False})
             continue
         if lid == "layer_2":
-            passport_sections.append(_resource_section(layer, is_paid))
+            passport_sections.append(_resource_section(layer, full_reading))
             continue
         if lid == "layer_7":
             epochs = layer.get("epochs") or []
             title = PLAIN_TITLES["layer_7"]
-            if is_paid:
+            if full_reading:
                 passport_sections.append({
                     "id": lid,
                     "title": title,
@@ -194,7 +195,7 @@ def build_miniapp_payload(passport: dict, is_paid: bool = False) -> dict:
                     "teaser": _teaser_text(teaser),
                 })
             continue
-        if is_paid:
+        if full_reading:
             passport_sections.append({**layer, "locked": False})
             continue
 
@@ -245,7 +246,7 @@ def build_miniapp_payload(passport: dict, is_paid: bool = False) -> dict:
     synthesis = passport.get("synthesis", {})
     synthesis_block = (
         {**synthesis, "title": SYNTHESIS_TITLE, "locked": False}
-        if is_paid
+        if full_reading
         else {
             "title": SYNTHESIS_TITLE,
             "teaser": _teaser_text(synthesis.get("manifestation", "")),
@@ -257,6 +258,7 @@ def build_miniapp_payload(passport: dict, is_paid: bool = False) -> dict:
         "meta": passport["meta"],
         "foundation_only": bool(passport.get("foundation_only")),
         "is_paid": is_paid,
+        "free_reading": free_reading,
         "tabs": {
             "today": today_tab,
             "passport": {

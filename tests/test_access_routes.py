@@ -287,3 +287,100 @@ def test_non_admin_payment_click_does_not_continue():
 
     asyncio.run(server.admin_payment_callback(Update(), None))
     assert Update.callback_query.answered is True
+
+
+def test_passport_reading_mode_is_russian_and_opt_in(monkeypatch):
+    from app_locale import free_ru_passport_enabled
+
+    monkeypatch.setenv("APP_LOCALE", "ru")
+    for value, expected in (("", False), ("0", False), ("typo", False), ("true", True)):
+        monkeypatch.setenv("PASSPORT_FREE_RU", value)
+        assert free_ru_passport_enabled() is expected
+    monkeypatch.setenv("APP_LOCALE", "en")
+    assert not free_ru_passport_enabled()
+
+
+def test_russian_miniapp_reading_does_not_grant_pdf_or_modify_entitlements(monkeypatch):
+    monkeypatch.setenv("APP_LOCALE", "ru")
+    monkeypatch.setenv("PASSPORT_FREE_RU", "1")
+    monkeypatch.setattr(server, "owns_full_passport", lambda uid: uid == OWNER)
+    # Exercise locked layers as well as the production foundation-only calculation tested below.
+    monkeypatch.setattr(server.numerology_v2, "FOUNDATION_ONLY", False)
+    client = server.app.test_client()
+    data = {"fio": "Тестов Тест Тестович", "date": "16.07.2000"}
+
+    new = client.post("/api/miniapp/passport", json={**data, "user_id": OTHER}).get_json()
+    assert new["free_reading"] and not new["is_paid"]
+    assert new["tabs"]["passport"]["sections"]
+    assert not any(section.get("locked") for section in new["tabs"]["passport"]["sections"])
+    assert not new["tabs"]["passport"]["synthesis"]["locked"]
+    assert not new["tabs"]["pdf"]["ready"]
+    assert "pay" not in new
+    assert client.post("/api/miniapp/pdf", json={**data, "user_id": OTHER}).status_code == 403
+
+    existing = client.post("/api/miniapp/passport", json={**data, "user_id": OWNER}).get_json()
+    assert existing["is_paid"] and existing["tabs"]["pdf"]["ready"]
+    old_pdf = client.post("/api/miniapp/pdf", json={**data, "user_id": OWNER})
+    assert old_pdf.status_code == 200 and old_pdf.data.startswith(b"%PDF")
+    # Flag rollback restores the old offer for new users, not for prior purchasers.
+    monkeypatch.setenv("PASSPORT_FREE_RU", "0")
+    previous = client.post("/api/miniapp/passport", json={**data, "user_id": OTHER}).get_json()
+    assert previous["pay"]["method"] == "card"
+    assert not previous["free_reading"]
+    assert any(section.get("locked") for section in previous["tabs"]["passport"]["sections"])
+    assert client.post("/api/miniapp/passport", json={**data, "user_id": OWNER}).get_json()["is_paid"]
+
+
+def test_new_russian_user_gets_app_button_after_entering_birth_details(monkeypatch):
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+    import bot
+
+    user_id = 76508901
+    monkeypatch.setenv("APP_LOCALE", "ru")
+    monkeypatch.setenv("PASSPORT_FREE_RU", "1")
+    monkeypatch.setattr(bot, "user_storage", {})
+    monkeypatch.setattr(bot, "results", {})
+    monkeypatch.setattr(bot, "WEBAPP_PAYLOAD_CACHE", {})
+    monkeypatch.setattr(bot, "load_last_snapshot", lambda uid: None)
+    monkeypatch.setattr(bot, "has_practitioner_access", lambda uid: False)
+    saved = {}
+    monkeypatch.setattr(bot, "save_last_snapshot", lambda uid, payload: saved.update({uid: payload}))
+    user = SimpleNamespace(id=user_id, username=None)
+    chat = SimpleNamespace(id=user_id, send_message=AsyncMock())
+    message = SimpleNamespace(text="Тестов Тест Тестович 16.07.2000", reply_text=AsyncMock())
+    invoice = AsyncMock()
+    ctx = SimpleNamespace(user_data={}, bot=SimpleNamespace(send_invoice=invoice))
+    initial = SimpleNamespace(effective_user=user, effective_chat=chat, message=message)
+    asyncio.run(bot.handle_text(initial, ctx))
+
+    invoice.assert_not_awaited()
+    message.reply_text.assert_not_awaited()
+    chat.send_message.assert_awaited_once()
+    args, kwargs = chat.send_message.await_args
+    assert "бесплатно" in args[0]
+    assert kwargs["reply_markup"].inline_keyboard[0][0].web_app is not None
+    assert saved[user_id]["passport_access"] == "basic"  # not a paid entitlement
+    assert not bot.owns_full_passport(user)
+
+
+def test_old_payment_button_opens_free_app_instead_of_checkout(monkeypatch):
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+    import bot
+
+    monkeypatch.setenv("APP_LOCALE", "ru")
+    monkeypatch.setenv("PASSPORT_FREE_RU", "1")
+    monkeypatch.setattr(bot, "get_cached_webapp_payload", lambda uid: {
+        "profile": {"fio": "Тестов Тест Тестович", "birth_date": "16.07.2000"},
+        "passport_access": "basic",
+    })
+    for name in ("retention_paywall", "unlock_full_report"):
+        query = SimpleNamespace(data=name, from_user=SimpleNamespace(id=OTHER, username=None),
+                                answer=AsyncMock(), message=SimpleNamespace(chat_id=OTHER, reply_text=AsyncMock()))
+        ctx = SimpleNamespace(user_data={}, bot=SimpleNamespace(send_message=AsyncMock(), send_invoice=AsyncMock()))
+        asyncio.run(bot.main_menu_callback(SimpleNamespace(callback_query=query), ctx))
+        query.message.reply_text.assert_not_awaited()
+        ctx.bot.send_invoice.assert_not_awaited()
+        ctx.bot.send_message.assert_awaited_once()
+        assert ctx.bot.send_message.await_args.kwargs["reply_markup"].inline_keyboard[0][0].web_app
