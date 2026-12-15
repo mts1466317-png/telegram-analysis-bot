@@ -338,6 +338,10 @@ function goBack() {
     return;
   }
   showTab(prev.tab, { chapter: prev.chapter, remember: false });
+  if (prev.restorePassport != null) {
+    if (SCREENS.app) SCREENS.app.scrollTop = prev.restorePassport;
+    tabPanel.querySelector(`[data-chapter="${prev.physicalChapter}"]`)?.focus({ preventScroll: true });
+  }
 }
 
 function showError(text) {
@@ -647,9 +651,30 @@ function resourceLevel(line) {
   return `<p class="resource-level" data-level="${escapeHtml(chip)}">${escapeHtml(label)}</p>`;
 }
 
+function isPhysicalChapter(section) {
+  return L.lang === "ru" && section?.id === "drevo_1";
+}
+
+function renderPhysicalCard(card) {
+  const fold = (label, content) => {
+    const text = String(content || "");
+    if (!text.trim()) return "";
+    return `<details class="physical-fold"><summary>${escapeHtml(label)}</summary>
+      <div class="physical-fold-body"><p class="physical-copy">${escapeHtml(text)}</p></div>
+    </details>`;
+  };
+  const manifestation = String(card.manifestation || "");
+  return `${manifestation.trim() ? `<article class="physical-main"><h3>${escapeHtml(L.how)}</h3>
+      <p class="physical-copy">${escapeHtml(manifestation)}</p></article>` : ""}
+    ${fold(L.risks, card.risks)}
+    ${fold(L.advice, card.recommendations)}
+    ${fold(L.work, card.professions)}`;
+}
+
 function renderSection(section) {
   if (section.locked) return lockedCard(section.title, section.teaser);
-  const cards = (section.cards || []).map((card) => (card.locked ? lockedCard(card.title, card.teaser) : openCard(card))).join("");
+  const physical = isPhysicalChapter(section);
+  const cards = (section.cards || []).map((card) => card.locked ? lockedCard(card.title, card.teaser) : (physical ? renderPhysicalCard(card) : openCard(card))).join("");
   const lead = section.lead ? `<p class="resource-lead">${escapeHtml(section.lead)}</p>` : "";
   const lines = (section.lines || []).map((line) => `<article class="story-card">
       <h3>${escapeHtml(line.title || "")}</h3>
@@ -669,7 +694,10 @@ function renderSection(section) {
   const note = section.disclaimer
     ? `<p class="muted">${escapeHtml(section.disclaimer)}</p>`
     : "";
-  return `<section class="passport-section"><h2 class="pair-title">${escapeHtml(section.title || "")}</h2>${lead}${cards}${lines}${timeline}${epochs}${note}</section>`;
+  const physicalContext = physical
+    ? '<p class="physical-context">Авторский текст для самонаблюдения, не оценка здоровья и не медицинская рекомендация.</p>'
+    : "";
+  return `<section class="passport-section${physical ? " physical-chapter" : ""}"><h2 class="pair-title"${physical ? ' id="physical-heading" tabindex="-1"' : ""}>${escapeHtml(section.title || "")}</h2>${lead}${physicalContext}${cards}${lines}${timeline}${epochs}${note}</section>`;
 }
 
 function chapterTitle(title) {
@@ -761,7 +789,8 @@ function renderPassport() {
     const body = passportChapter >= sections.length
       ? (synthesis.locked ? lockedCard(synthesis.title, synthesis.teaser) : openCard(synthesis))
       : renderSection(sections[passportChapter]);
-    return `<button type="button" class="toc-back" id="toc-back">${escapeHtml(contentsLabel)}</button>${body}`;
+    const physical = isPhysicalChapter(sections[passportChapter]);
+    return `<button type="button" class="toc-back${physical ? " physical-back" : ""}" id="toc-back">${physical ? "← " : ""}${escapeHtml(contentsLabel)}</button>${body}`;
   }
   const rows = sections.map((section, index) => tocLine(
     index,
@@ -808,7 +837,16 @@ function bindMorningNotes(root) {
 function bindPassport() {
   document.getElementById("toc-back")?.addEventListener("click", () => goBack());
   document.querySelectorAll("[data-chapter]").forEach((button) => {
-    button.addEventListener("click", () => showTab("passport", { chapter: Number(button.dataset.chapter) }));
+    button.addEventListener("click", () => {
+      const chapter = Number(button.dataset.chapter);
+      const physical = isPhysicalChapter(reading?.tabs?.passport?.sections?.[chapter]);
+      const restorePassport = physical ? SCREENS.app?.scrollTop : undefined;
+      showTab("passport", { chapter, ...(physical ? { restorePassport } : {}) });
+      if (physical) {
+        if (SCREENS.app) SCREENS.app.scrollTop = 0;
+        tabPanel.querySelector("#physical-heading")?.focus({ preventScroll: true });
+      }
+    });
   });
 }
 
@@ -1745,7 +1783,11 @@ function showTab(id, options = {}) {
     ? (Object.prototype.hasOwnProperty.call(options, "chapter") ? options.chapter : passportChapter)
     : null;
   if (options.remember !== false && (activeTab !== next || passportChapter !== nextChapter)) {
-    navStack.push({ tab: activeTab, chapter: passportChapter });
+    navStack.push({
+      tab: activeTab,
+      chapter: passportChapter,
+      ...(options.restorePassport != null ? { restorePassport: options.restorePassport, physicalChapter: nextChapter } : {}),
+    });
     if (navStack.length > 24) navStack.shift();
   }
   passportChapter = next === "passport" ? nextChapter : null;
