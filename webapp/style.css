@@ -1343,3 +1343,5 @@ details[open] > .code-stage-summary::after, .code-period[open] > summary::after,
 .passport-reader-card-title { font: 700 1.4rem/1.2 var(--serif); }
 .passport-reader-topic > summary { font-family: var(--serif); font-size: 1.3rem; }
 .passport-reader-topic > .passport-reader-fold-body { display: grid; gap: 9px; }
+
+#passport-book-link { display: block; text-align: center; text-decoration: none; }

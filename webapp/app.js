@@ -849,6 +849,17 @@ function bindPassport() {
 function renderPdf() {
   const pdf = reading?.tabs?.pdf || {};
   const pay = reading?.pay || {};
+  if (reading?.free_reading) {
+    if (!pdf.ready) return `<article class="story-card">
+      <h2 class="pair-title">Читать в приложении</h2>
+      <p>Паспорт открыт полностью. PDF доступен тем, у кого он уже открыт.</p>
+    </article>`;
+    return `<article class="story-card">
+      <h2 class="pair-title">Книга «Паспорт души»</h2>
+      <p>Твой портрет, оглавление и девять глав в одном PDF.</p>
+      <a id="passport-book-link" href="https://t.me/gotstatistics_bot?start=passport_pdf" class="btn-primary">Получить PDF в чате</a>
+    </article>`;
+  }
   if (pdf.ready) {
     return `<article class="story-card">
       <h2 class="pair-title">${escapeHtml(pdf.cta_title || L.pdfDownload)}</h2>
@@ -856,12 +867,6 @@ function renderPdf() {
       <p>${escapeHtml(pdf.cta_subtitle || "")}</p>
       <button type="button" class="btn-primary" id="passport-pdf">${escapeHtml(L.pdfDownload)}</button>
       <p id="pdf-status" class="muted"></p>
-    </article>`;
-  }
-  if (reading?.free_reading) {
-    return `<article class="story-card">
-      <h2 class="pair-title">Читать в приложении</h2>
-      <p>Паспорт открыт полностью. PDF не входит в бесплатный доступ.</p>
     </article>`;
   }
   const card = pay.method === "card"
@@ -1209,6 +1214,12 @@ function bindPdfActions() {
     if (link && tg?.openTelegramLink) tg.openTelegramLink(link);
     else if (link) window.open(link, "_blank", "noopener");
   });
+  document.getElementById("passport-book-link")?.addEventListener("click", (event) => {
+    if (typeof tg?.openTelegramLink === "function") {
+      event.preventDefault();
+      tg.openTelegramLink(event.currentTarget.href);
+    }
+  });
 }
 
 function renderChancellery() {
@@ -1244,12 +1255,14 @@ function renderChronicle() {
     return `<article class="paper" data-type="${escapeHtml(entry.type)}"><p class="paper-k">${escapeHtml(kind.stamp)} · ${escapeHtml(entry.moon || "")}</p><p>${escapeHtml(entry.text)}</p></article>`;
   }).join("");
   return `<h2 class="pair-title">${escapeHtml(L.tabs.chronicle)}</h2>
+    ${reading?.free_reading ? '<p class="muted">Записи остаются на этом устройстве и не переносятся между устройствами.</p>' : ""}
     <form id="chronicle-form" class="pair-form">
       <div class="filter-row" id="entry-types">${types.map((item, index) => `<button type="button" class="filter-chip${index === 0 ? " on" : ""}" data-type="${item.key}">${escapeHtml(item.label)}</button>`).join("")}</div>
       <label class="pair-field">${L.lang === "en" ? "Entry" : "Запись"}
         <textarea id="entry-text" maxlength="600" placeholder="${L.lang === "en" ? "A thought, a vow, or gratitude" : "Мысль, обет или благодарность"}"></textarea>
       </label>
       <button type="submit" class="btn-primary">${L.lang === "en" ? "Write it down" : "Записать"}</button>
+      <p id="chronicle-save-status" class="muted" role="status"></p>
     </form>
     <div class="filter-row" id="entry-filters">${filters}</div>
     <div id="entry-list" class="paper-list">${entries || `<p class="muted">${L.lang === "en" ? "The chronicle is still empty." : "Летопись пока пуста."}</p>`}</div>`;
@@ -1305,7 +1318,13 @@ function bindChronicle() {
     if (text.length < 2) return;
     const desk = loadDesk();
     desk.entries.unshift({ id: String(Date.now()), type, text, moon: moonPhaseName(moonCycle()) });
-    saveDesk(desk);
+    try {
+      saveDesk(desk);
+    } catch {
+      const warning = document.getElementById("chronicle-save-status");
+      if (warning) warning.textContent = L.lang === "en" ? "Could not save on this device." : "Не удалось сохранить на этом устройстве.";
+      return;
+    }
     showTab("chronicle");
   });
   const applyFilter = (filter) => {
@@ -1756,7 +1775,8 @@ function renderTab(id) {
   const todayReady = id === "today" && (today?.life_stage || (today?.cards || []).length > 0);
   if (id === "codes") return renderCodesTab();
   if (id === "atlas") return renderAtlas();
-  if (reading?.foundation_only && id !== "passport" && !todayReady) {
+  const openFreeTab = reading?.free_reading && (id === "chronicle" || id === "pdf");
+  if (reading?.foundation_only && id !== "passport" && !todayReady && !openFreeTab) {
     const title = L.tabs[id] || "";
     const note = L.lang === "en"
       ? "This section is off for now. The passport is the basis."

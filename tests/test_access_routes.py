@@ -481,3 +481,81 @@ def test_atlas_library_is_public_but_never_calculates_personal_cards(monkeypatch
     assert client.post(url, json=profile).get_json() == data
     assert client.post("/api/atlas/personal-focus", json=profile).get_json() == []
     assert client.get("/api/atlas/symptom/unknown-test-id").status_code == 404
+
+
+def test_passport_book_deep_link_is_private_and_preserves_pdf_entitlement(monkeypatch):
+    from types import SimpleNamespace
+    import bot as bot_module
+
+    monkeypatch.setenv("APP_LOCALE", "ru")
+    monkeypatch.setenv("PASSPORT_FREE_RU", "1")
+    hits = []
+
+    async def reply(text, **kwargs):
+        hits.append(("reply", text))
+
+    async def send(**kwargs):
+        hits.append(("send", kwargs["chat_id"], kwargs["document"].filename))
+
+    def packet(uid):
+        assert uid == OWNER
+        hits.append(("profile", uid))
+        return {"profile": {"fio": "Тестова Мария Алексеевна", "birth_date": "21.04.1993"}}
+
+    def generate(identity):
+        hits.append(("generate", identity["first"]))
+        return b"%PDF-test"
+
+    monkeypatch.setattr(bot_module, "owns_full_passport", lambda user: user.id == OWNER)
+    monkeypatch.setattr(bot_module, "get_cached_webapp_payload", packet)
+    monkeypatch.setattr(bot_module, "_passport_book_bytes", generate)
+    context = SimpleNamespace(args=["passport_pdf"], user_data={}, bot=SimpleNamespace(send_document=send))
+
+    def update(uid, kind, chat_id=None):
+        return SimpleNamespace(
+            effective_user=SimpleNamespace(id=uid),
+            effective_chat=SimpleNamespace(type=kind, id=uid if chat_id is None else chat_id),
+            message=SimpleNamespace(reply_text=reply),
+        )
+
+    asyncio.run(bot_module.start(update(OWNER, "group", -1500), context))
+    assert hits == []
+    asyncio.run(bot_module.start(update(OTHER, "private"), context))
+    assert len(hits) == 1 and hits[0][0] == "reply"
+    assert "PDF доступен тем" in hits[0][1]
+    hits.clear()
+    asyncio.run(bot_module.start(update(OWNER, "private"), context))
+    assert ("profile", OWNER) in hits and ("send", OWNER, "Паспорт_души.pdf") in hits
+    assert ("generate", "Мария") in hits and not context.user_data
+
+
+def test_passport_book_renderer_uses_current_chapters_and_portrait(monkeypatch):
+    import bot as bot_module
+    import passport_book_pdf
+
+    monkeypatch.setenv("APP_LOCALE", "ru")
+    monkeypatch.setattr(server.numerology_v2, "FOUNDATION_ONLY", True)
+    snapshots = []
+
+    def render(passport, portrait):
+        snapshots.append((passport, portrait))
+        return b"%PDF-test"
+
+    monkeypatch.setattr(passport_book_pdf, "build_passport_book_pdf", render)
+    p = {"last":"Тестова","first":"Мария","middle":"Алексеевна","day":21,"month":4,"year":1993}
+    assert bot_module._passport_book_bytes(p).startswith(b"%PDF-")
+    passport, portrait = snapshots[0]
+    assert len(passport["layers"]) == 9
+    assert passport["meta"]["personal_code"] == server.soul_codes.calculate_codes(*p.values())["code"]
+    assert portrait["title"] == "Портрет" and portrait["text"]
+    assert all(layer["cards"][0]["manifestation"] for layer in passport["layers"])
+
+def test_passport_book_bytes_render_real_pdf_without_a_network(monkeypatch):
+    import bot as bot_module
+
+    monkeypatch.setenv("APP_LOCALE", "ru")
+    monkeypatch.setattr(server.numerology_v2, "FOUNDATION_ONLY", True)
+    data = bot_module._passport_book_bytes(
+        {"last":"Тестова","first":"Мария","middle":"Алексеевна","day":21,"month":4,"year":1993}
+    )
+    assert data.startswith(b"%PDF-") and len(data) > 20_000

@@ -2693,10 +2693,72 @@ def register_retention_jobs(application) -> None:
     print("✅ retention: ежедневный ритм в 09:00 МСК, догон в тот же день")
 
 
+def _passport_book_bytes(identity: dict) -> bytes:
+    from passport_book_pdf import build_passport_book_pdf
+    from portrait_narrative import portrait_from_calc
+    import soul_codes
+
+    person = (identity["last"], identity["first"], identity["middle"],
+              identity["day"], identity["month"], identity["year"])
+    calc, passport = build_user_narrative(*person)
+    portrait = portrait_from_calc(calc)
+    try:
+        series = soul_codes.calculate_codes(*person)["code"]
+    except soul_codes.CodesError:
+        series = None
+    if series:
+        passport = {**passport, "meta": {**passport["meta"], "personal_code": series}}
+    return build_passport_book_pdf(passport, portrait)
+
+
+async def _send_requested_passport_book(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user = update.effective_user
+    chat = update.effective_chat
+    message = update.message
+    # A deep link is only a command, never an entitlement. Send only to the owner's private chat.
+    if not user or not chat or not message or chat.type != "private" or chat.id != user.id:
+        return
+    if not owns_full_passport(user):
+        await message.reply_text("Паспорт можно читать бесплатно в приложении. PDF доступен тем, у кого он уже открыт.")
+        return
+    payload = get_cached_webapp_payload(user.id) or {}
+    profile = payload.get("profile") or {}
+    identity = _identity_from_fio(profile.get("fio"), profile.get("birth_date"))
+    if not identity:
+        stored = user_storage.get(user.id) or {}
+        identity = _identity_from_fio(stored.get("fio"), stored.get("birth_date"))
+    if not identity:
+        await message.reply_text("Не нашёл сохранённый расчёт. Сначала открой свой паспорт в боте — повторно оплачивать не нужно.")
+        return
+    if context.user_data.get("passport_book_pending"):
+        await message.reply_text("Твой PDF уже собирается.")
+        return
+    context.user_data["passport_book_pending"] = True
+    try:
+        await message.reply_text("Собираю книгу с твоим портретом и главами паспорта…")
+        pdf = await asyncio.to_thread(_passport_book_bytes, identity)
+        if not pdf.startswith(b"%PDF-"):
+            raise ValueError("invalid pdf")
+        await context.bot.send_document(
+            chat_id=user.id,
+            document=InputFile(pdf, filename="Паспорт_души.pdf"),
+            caption="Твой портрет и девять глав «Паспорта души».",
+            read_timeout=60, write_timeout=60,
+        )
+    except Exception:
+        # Do not print the profile, document, or request on rendering failures.
+        await message.reply_text("Не удалось собрать PDF. Попробуй открыть раздел PDF чуть позже.")
+    finally:
+        context.user_data.pop("passport_book_pending", None)
+
+
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not update.effective_user or not update.message:
         return
     args = context.args or []
+    if args and args[0] == "passport_pdf" and free_ru_passport_enabled():
+        await _send_requested_passport_book(update, context)
+        return
     if args and args[0].startswith("s") and len(args[0]) > 1:
         profile = lookup_site_handoff(args[0][1:])
         if not profile:
