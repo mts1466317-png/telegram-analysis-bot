@@ -1,8 +1,0 @@
-flask
-python-telegram-bot[job-queue]
-reportlab
-pillow
-psycopg2-binary
-jinja2
-weasyprint
-
