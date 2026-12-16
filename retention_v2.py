@@ -54,7 +54,7 @@ def _foundation_quiet(calc: dict) -> dict:
     return {"text": text, "cta": None}
 
 
-def build_daily_push(calc: dict, is_paid: bool = False) -> dict:
+def build_daily_push(calc: dict, is_paid: bool = False, *, correction: bool = False) -> dict:
     """Утреннее сообщение: короткий персональный ритм на день + мягкий CTA."""
     if calc.get("foundation_only"):
         card = next((row for row in foundation_today_cards(calc) if row["horizon"] == "Личный день"), None)
@@ -68,6 +68,8 @@ def build_daily_push(calc: dict, is_paid: bool = False) -> dict:
             if is_en() else
             (f"Доброе утро, {first_name}!", "Твой ритм на", "Открыть «Сегодня»")
         )
+        if correction:
+            greeting = f"Updated rhythm, {first_name}" if is_en() else f"{first_name}, вот твой ритм на сегодня"
         return {
             "text": f"✨ <b>{greeting}</b>\n<i>{heading} {date}:</i>\n\n{focus}",
             "cta": {"label": label, "action": "open_today"},

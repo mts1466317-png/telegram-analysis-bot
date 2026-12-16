@@ -118,6 +118,8 @@ if _app_loop is None:
 
 tg_app = ApplicationBuilder().token(TOKEN).build()
 register_retention_jobs(tg_app)
+from rhythm_correction import register_rhythm_correction
+register_rhythm_correction(tg_app)
 tg_app.add_handler(TypeHandler(Update, grant_named_practitioner_update), group=-1)
 tg_app.add_handler(CommandHandler("start", start))
 tg_app.add_handler(CommandHandler("appss_verify", appss_verify_cmd))

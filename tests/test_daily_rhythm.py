@@ -54,3 +54,46 @@ def test_only_durable_opt_in_gets_one_telegram_message(monkeypatch):
     assert [message["chat_id"] for message in sent] == [1]
     assert "01.12.2026" in sent[0]["text"]
     assert "tab=today" in sent[0]["reply_markup"].inline_keyboard[0][0].web_app.url
+
+
+def test_correction_once_opt_in_and_never_tomorrow(monkeypatch):
+    from unittest.mock import AsyncMock
+    import rhythm_correction as correction
+
+    class FrozenDate(datetime):
+        day_of_month = 16
+
+        @classmethod
+        def now(cls, tz=None):
+            return cls(2026, 12, cls.day_of_month, 16, 0, tzinfo=bot.MSK).astimezone(tz)
+
+    monkeypatch.setattr(correction, "datetime", FrozenDate)
+    monkeypatch.setenv("APP_LOCALE", "ru")
+    monkeypatch.setenv("PASSPORT_RHYTHM_CORRECTION_DATE", "2026-12-16")
+    monkeypatch.setattr(bot, "_retention_paid", lambda *_: False)
+    monkeypatch.setattr(bot, "list_notification_profiles", lambda: [
+        (1, "Test Ada", "01.12.1990", "ru", True, "basic"),
+        (2, "Test Ada", "01.12.1990", "ru", False, "basic"),
+        (3, "Test Ada", "01.12.1990", "ru", None, "basic"),
+        (4, "Test Ada", "01.12.1990", "en", True, "basic"),
+    ])
+    claimed = set()
+    def claim(day, locale):
+        key = (day, locale)
+        if key in claimed:
+            return False
+        claimed.add(key)
+        return True
+    monkeypatch.setattr(correction, "_claim", claim)
+    send = AsyncMock(return_value=True)
+    monkeypatch.setattr(bot, "_send_retention_message", send)
+    context = object()
+    asyncio.run(correction.send_rhythm_correction(context))
+    asyncio.run(correction.send_rhythm_correction(context))
+    FrozenDate.day_of_month = 17
+    asyncio.run(correction.send_rhythm_correction(context))
+    send.assert_awaited_once()
+    _, uid, msg = send.await_args.args
+    assert uid == 1
+    assert "16.12.2026" in msg["text"] and "Доброе утро" not in msg["text"]
+    assert msg["cta"]["action"] == "open_today"
