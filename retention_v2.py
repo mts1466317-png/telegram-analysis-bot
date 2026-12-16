@@ -10,6 +10,7 @@ Retention-движок персональных уведомлений для Te
 import datetime
 import html
 from content_v2_part_d import TIME_FOCUS
+from content_v2 import foundation_today_cards
 from app_locale import is_en
 from miniapp_en import TEXT_EN
 
@@ -56,7 +57,21 @@ def _foundation_quiet(calc: dict) -> dict:
 def build_daily_push(calc: dict, is_paid: bool = False) -> dict:
     """Утреннее сообщение: короткий персональный ритм на день + мягкий CTA."""
     if calc.get("foundation_only"):
-        return _foundation_quiet(calc)
+        card = next((row for row in foundation_today_cards(calc) if row["horizon"] == "Личный день"), None)
+        if card is None:
+            raise ValueError("Missing personal day for daily rhythm")
+        focus = html.escape(_line(card["focus"]))
+        date = html.escape(card["period"])
+        first_name = _first_name(calc)
+        greeting, heading, label = (
+            (f"Good morning, {first_name}!", "Your rhythm for", "Open Today")
+            if is_en() else
+            (f"Доброе утро, {first_name}!", "Твой ритм на", "Открыть «Сегодня»")
+        )
+        return {
+            "text": f"✨ <b>{greeting}</b>\n<i>{heading} {date}:</i>\n\n{focus}",
+            "cta": {"label": label, "action": "open_today"},
+        }
     day_focus = _line(TIME_FOCUS.get(calc["personal_day"], TIME_FOCUS[1])["day"])
     first_name = _first_name(calc)
 

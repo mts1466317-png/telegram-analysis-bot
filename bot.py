@@ -27,7 +27,8 @@ import pdf_v2
 import pdf_compatibility_v2
 import retention_v2
 from locales import t
-from snapshot_store import claim_retention_day, list_notification_profiles, load_last_snapshot, save_last_snapshot
+from payment_config import manual_card_number
+from snapshot_store import claim_retention_day, list_notification_profiles, load_last_snapshot, save_last_snapshot, store_notification_preference
 from site_pass import (
     bind_site_pass_user,
     load_site_pass,
@@ -2423,25 +2424,21 @@ def passport_today(now=None):
 
 
 def notifications_enabled(user_id: int, payload: dict | None = None) -> bool:
-    """По умолчанию ритм включён, пока человек сам его не выключит."""
-    stored = user_storage.get(user_id) or {}
-    if "notifications_enabled" in stored:
-        return bool(stored["notifications_enabled"])
+    """Сохраняем существующий выбор, без отметки ритм выключен."""
     if payload is None:
         payload = get_cached_webapp_payload(user_id) or {}
-    if isinstance(payload, dict) and "notifications_enabled" in payload:
-        return bool(payload["notifications_enabled"])
-    return True
+    return isinstance(payload, dict) and payload.get("notifications_enabled") is True
 
 
-def set_notifications_enabled(user_id: int, enabled: bool) -> None:
-    entry = user_storage.setdefault(user_id, {})
-    entry["notifications_enabled"] = bool(enabled)
-    payload = get_cached_webapp_payload(user_id)
+def set_notifications_enabled(user_id: int, enabled: bool) -> bool:
+    if not store_notification_preference(user_id, enabled):
+        return False
+    if user_id in user_storage:
+        user_storage[user_id]["notifications_enabled"] = enabled
+    payload = WEBAPP_PAYLOAD_CACHE.get(user_id)
     if isinstance(payload, dict):
-        payload["notifications_enabled"] = bool(enabled)
-        WEBAPP_PAYLOAD_CACHE[user_id] = payload
-        save_last_snapshot(user_id, payload)
+        payload["notifications_enabled"] = enabled
+    return True
 
 
 def build_start_reply_keyboard() -> ReplyKeyboardMarkup:
@@ -2521,7 +2518,9 @@ def _retention_blocked(exc: Exception) -> bool:
 def _retention_keyboard(user_id: int, cta: dict) -> InlineKeyboardMarkup:
     label = str((cta or {}).get("label") or t("btn_open_passport"))
     action = str((cta or {}).get("action") or "")
-    if action == "open_miniapp":
+    if action == "open_today":
+        button = InlineKeyboardButton(label, web_app=WebAppInfo(url=f"{MINI_APP_URL}?uid={user_id}&tab=today"))
+    elif action == "open_miniapp":
         button = InlineKeyboardButton(label, web_app=WebAppInfo(url=f"{MINI_APP_URL}?uid={user_id}"))
     elif action == "open_pair":
         button = InlineKeyboardButton(label, web_app=WebAppInfo(url=f"{MINI_APP_URL}?uid={user_id}&tab=pair"))
@@ -2549,39 +2548,21 @@ def _retention_paid(user_id: int, passport_access: str) -> bool:
 
 
 def _retention_audience() -> list[tuple[int, dict, bool]]:
-    """Профили с именем и датой, у которых ритм не выключен.
+    """Профили с именем, датой и сохранённым включённым ритмом.
 
     Английское утро уходит только тем, чей паспорт сохранён английской версией.
     Русское — остальным. Снимок без метки языка считается русским.
     """
     mine = "en" if is_en() else "ru"
     audience = []
-    seen = set()
-    for user_id in list(user_storage):
-        if not notifications_enabled(user_id):
-            continue
-        stored = user_storage.get(user_id) or {}
-        identity = _notification_identity(stored.get("fio"), stored.get("birth_date"))
-        if not identity:
-            continue
-        saved = load_last_snapshot(user_id)
-        if saved is not None and _snapshot_locale(saved) != mine:
-            continue
-        seen.add(user_id)
-        access = (saved or {}).get("passport_access") or ""
-        audience.append((user_id, identity, _retention_paid(user_id, access)))
     for user_id, fio, birth, locale, enabled, access in list_notification_profiles():
-        if user_id in seen or enabled is False:
-            continue
-        stored = user_storage.get(user_id) or {}
-        if "notifications_enabled" in stored and not stored["notifications_enabled"]:
+        if enabled is not True:
             continue
         if (locale or "ru") != mine:
             continue
         identity = _notification_identity(fio, birth)
         if not identity:
             continue
-        seen.add(user_id)
         audience.append((user_id, identity, _retention_paid(user_id, access)))
     return audience
 
@@ -2641,15 +2622,16 @@ async def send_retention_pushes(context: ContextTypes.DEFAULT_TYPE) -> None:
                 identity["year"],
                 today=today,
             )
-            pushes = []
-            if paid:
-                pushes.append(retention_v2.build_daily_push(calc, is_paid=True))
-            if "birthday" in events:
-                pushes.append(retention_v2.build_birthday_push(calc))
-            elif "monthly" in events:
-                pushes.append(retention_v2.build_monthly_push(calc))
-            elif not paid:
-                pushes.append(retention_v2.build_daily_push(calc, is_paid=False))
+            if calc.get("foundation_only"):
+                pushes = [retention_v2.build_daily_push(calc, is_paid=paid)]
+            else:
+                pushes = [retention_v2.build_daily_push(calc, is_paid=True)] if paid else []
+                if "birthday" in events:
+                    pushes.append(retention_v2.build_birthday_push(calc))
+                elif "monthly" in events:
+                    pushes.append(retention_v2.build_monthly_push(calc))
+                elif not paid:
+                    pushes.append(retention_v2.build_daily_push(calc, is_paid=False))
             ok = True
             for push in pushes:
                 if not await _send_retention_message(context, user_id, push):
@@ -2852,13 +2834,17 @@ def practitioner_renewal_message(user_id: int) -> str:
 
 def build_practitioner_payment_keyboard() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup([
-        [InlineKeyboardButton("📋 Скопировать номер карты", callback_data="copy_card")],
-        [InlineKeyboardButton("✨ Сообщить об оплате", callback_data="practitioner_paid")],
+        *([
+            [InlineKeyboardButton("📋 Скопировать номер карты", callback_data="copy_card")],
+            [InlineKeyboardButton("✨ Сообщить об оплате", callback_data="practitioner_paid")],
+        ] if manual_card_number() else []),
         [InlineKeyboardButton("⬅️ Назад", callback_data="practitioner_entry")],
     ])
 
 
 def practitioner_access_offer_text() -> str:
+    if not manual_card_number():
+        return "Продление переводом сейчас недоступно."
     return (
         "Стоимость месяца доступа:\n"
         "• 69 $ / 5000 ₽\n\n"
@@ -2871,7 +2857,7 @@ def practitioner_access_offer_text() -> str:
         "Если решишь не продлевать — спама не будет. Мы уважаем твою свободную волю.\n\n"
         "Как оплатить:\n"
         "Банк: Сбербанк\n"
-        "Карта: <code>2202 2089 7358 7430</code> (нажми, чтобы скопировать)\n"
+        f"Карта: <code>{manual_card_number()}</code> (нажми, чтобы скопировать)\n"
         "Получатель: Егор Малеев\n\n"
         "После перевода нажми кнопку «Сообщить об оплате» — мы подтвердим доступ вручную.\n\n"
         "Рады продолжить этот путь вместе с единомышленниками. "
@@ -4034,7 +4020,9 @@ async def main_menu_callback(update: Update, context: ContextTypes.DEFAULT_TYPE)
         if not user_id:
             return
         enabled = not notifications_enabled(user_id)
-        set_notifications_enabled(user_id, enabled)
+        if not set_notifications_enabled(user_id, enabled):
+            await query.message.reply_text(t("rhythm_save_failed"))
+            return
         await query.message.reply_text(
             t("rhythm_on") if enabled else t("rhythm_off"),
             reply_markup=build_start_keyboard(user_id),
@@ -4336,8 +4324,10 @@ async def main_menu_callback(update: Update, context: ContextTypes.DEFAULT_TYPE)
         text = t("support_text")
 
         keyboard = InlineKeyboardMarkup([
-            [InlineKeyboardButton(t("btn_copy_card"), callback_data="copy_card")],
-            [InlineKeyboardButton(t("btn_i_donated"), callback_data="donate_paid")],
+            *([
+                [InlineKeyboardButton(t("btn_copy_card"), callback_data="copy_card")],
+                [InlineKeyboardButton(t("btn_i_donated"), callback_data="donate_paid")],
+            ] if manual_card_number() else []),
             [InlineKeyboardButton(t("btn_back"), callback_data="back_menu")],
         ])
 
@@ -4414,9 +4404,13 @@ async def main_menu_callback(update: Update, context: ContextTypes.DEFAULT_TYPE)
         ])
         await query.message.reply_text(text, reply_markup=keyboard, parse_mode="HTML")
     elif data == "copy_card":
+        card = manual_card_number(spaced=False)
+        if not card:
+            await query.message.reply_text("Manual transfer is unavailable." if is_en() else "Оплата переводом недоступна.")
+            return
         await query.message.reply_text(
             "📋 Скопируй номер карты:\n\n"
-            "<code>2202208973587430</code>\n\n"
+            f"<code>{card}</code>\n\n"
             "Получатель: Егор Малеев\n"
             "Нажми на номер, чтобы скопировать 👆",
             parse_mode="HTML",
@@ -5287,7 +5281,7 @@ async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE, identi
 
         # Надёжное хранилище — на случай, если context.user_data окажется недоступен
         _uid = update.effective_user.id
-        _keep_rhythm = (user_storage.get(_uid) or {}).get("notifications_enabled", True)
+        _keep_rhythm = notifications_enabled(_uid)
         user_storage[_uid] = {
             "fio": fio,
             "birth_date": birth_date,
@@ -5321,7 +5315,7 @@ async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE, identi
         if isinstance(_narrative, dict):
             compact_result["passport_v2"] = visible_narrative(_narrative, _paid_now)
         compact_result["passport_access"] = "full" if _paid_now else "basic"
-        compact_result["notifications_enabled"] = user_storage[_uid].get("notifications_enabled", True)
+        compact_result["notifications_enabled"] = _keep_rhythm
         WEBAPP_PAYLOAD_CACHE[_uid] = compact_result
         save_last_snapshot(_uid, compact_result)
         track_event("calculation_completed", _uid, props={"cycle_number": calc_snapshot.get("cycle_number")})

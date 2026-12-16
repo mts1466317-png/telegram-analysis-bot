@@ -456,7 +456,7 @@ function legacyEnglishSeries(name) {
 }
 
 function morningNotesOn() {
-  return contentData?.notifications_enabled !== false;
+  return contentData?.notifications_enabled === true;
 }
 
 function notifyBell() {
@@ -490,7 +490,9 @@ function paintMorningNotes(on, label) {
   });
 }
 
+let savingMorningNotes = false;
 async function setMorningNotes(enabled) {
+  if (savingMorningNotes) return;
   const previous = morningNotesOn();
   if (contentData) contentData.notifications_enabled = enabled;
   paintMorningNotes(enabled);
@@ -499,6 +501,7 @@ async function setMorningNotes(enabled) {
     paintMorningNotes(previous, L.notifyFail);
     return;
   }
+  savingMorningNotes = true;
   try {
     const response = await fetch(`data/${effectiveUid}/notifications`, {
       method: "POST",
@@ -510,6 +513,8 @@ async function setMorningNotes(enabled) {
     console.error(err);
     if (contentData) contentData.notifications_enabled = previous;
     paintMorningNotes(previous, L.notifyFail);
+  } finally {
+    savingMorningNotes = false;
   }
 }
 

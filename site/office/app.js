@@ -41,9 +41,6 @@ const SPHERES = [
   { id: "combo", title: tr("Сочетание задач", "Combination of tasks"), about: tr("Жизненная и социальная задачи, взятые вместе. Их собственные тексты от этого не меняются.", "The life task and the social task taken together. Their own texts do not change because of this."), sub: tr("социальная + жизненная", "social + life"), color: "#a8e147" },
 ];
 const FREE = new Set(["physical", "life", "higher", "social"]);
-const CARD_PRETTY = "2202 2089 7358 7430";
-const CARD_RAW = "2202208973587430";
-const RECIPIENT = "Егор Малеев";
 
 function reduceNumber(n) {
   n = Math.abs(Math.round(Number(n) || 0));
@@ -1328,17 +1325,9 @@ function checkoutHTML() {
       <button class="btn solid sm" type="button" id="payBotBtn">Open payment in the bot</button>
     </div>`;
   }
-  return `<p class="lead">Кнопка откроет бота с уже введёнными именем и датой. Там останется перевести ${PRICE} и нажать «Я оплатил». Когда оплату подтвердят, эта страница откроет полный паспорт сама. В боте также придёт прямая ссылка.</p>
-  <div class="meta-list" style="margin:14px 0">
-    <div class="meta"><span>Сумма</span><b>${PRICE}</b></div>
-    <div class="meta"><span>Банк</span><b>Сбербанк</b></div>
-    <div class="meta"><span>Карта</span><b>${CARD_PRETTY}</b></div>
-    <div class="meta"><span>Получатель</span><b>${RECIPIENT}</b></div>
-  </div>
+  return `<p class="lead">Открой «Паспорт души» в Telegram. Имя и дата уже будут переданы боту.</p>
   <div class="form-actions">
-    <button class="btn sm" type="button" data-copy="${CARD_RAW}" data-copy-msg="Номер карты скопирован">Скопировать карту</button>
-    <button class="btn ghost sm" type="button" data-copy="${RECIPIENT}" data-copy-msg="Имя получателя скопировано">Скопировать получателя</button>
-    <button class="btn solid sm" type="button" id="payBotBtn">Открыть оплату в боте</button>
+    <button class="btn solid sm" type="button" id="payBotBtn">Открыть в Telegram</button>
   </div>`;
 }
 
@@ -2539,7 +2528,7 @@ async function main() {
     $("#iConsent").checked = true;
   }
   $("#formDate").textContent = new Date().toLocaleDateString(EN ? "en-GB" : "ru-RU");
-  $("#priceVal").textContent = EN ? OFFICE.price : PRICE;
+  $("#priceVal").textContent = EN ? OFFICE.price : "В Telegram";
   faq();
   bind();
   bindNav();

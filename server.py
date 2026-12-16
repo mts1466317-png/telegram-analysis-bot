@@ -39,6 +39,7 @@ from site_pass import init_site_pass
 
 # По этому маркеру в логах видно, что задеплоена актуальная версия (не старый server.py:27)
 from app_locale import free_ru_passport_enabled, get_locale, is_en
+from payment_config import manual_card_number
 
 print("📌 boot server.py (env_token resolver v2026-04-19)")
 print(f"📌 APP_LOCALE={get_locale()}")
@@ -527,11 +528,14 @@ def _public_pay() -> dict:
             "price": f"{passport_star_price()} Stars",
             "bot_url": bot_url,
         }
+    card = manual_card_number()
+    if not card:
+        return {"method": "bot", "bot_url": bot_url}
     return {
         "method": "card",
         "price": "3 333 ₽",
         "bank": "Сбербанк",
-        "card": "2202 2089 7358 7430",
+        "card": card,
         "recipient": "Егор Малеев",
         "bot_url": bot_url,
     }
@@ -669,8 +673,11 @@ def webapp_notifications(user_id: int):
     if not payload:
         return jsonify({"error": "payload_not_found"}), 404
     data = request.get_json(silent=True) or {}
-    enabled = bool(data.get("enabled"))
-    set_notifications_enabled(user_id, enabled)
+    enabled = data.get("enabled") if isinstance(data, dict) else None
+    if type(enabled) is not bool:
+        return jsonify({"error": "invalid_enabled"}), 400
+    if not set_notifications_enabled(user_id, enabled):
+        return jsonify({"error": "notification_preference_not_saved"}), 503
     return jsonify({"ok": True, "enabled": enabled}), 200
 
 

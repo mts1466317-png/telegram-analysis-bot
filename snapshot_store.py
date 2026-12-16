@@ -134,6 +134,26 @@ def list_notification_profiles() -> list[tuple[int, str, str, str, bool | None, 
     return found
 
 
+def store_notification_preference(user_id: int, enabled: bool) -> bool:
+    """Set only the switch; never rewrite a concurrently updated passport."""
+    if not _STORE_ENABLED or not user_id or type(enabled) is not bool:
+        return False
+    try:
+        with psycopg2.connect(_database_url(), connect_timeout=3) as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """UPDATE soul_last_snapshot
+                       SET last_snapshot_payload = jsonb_set(
+                           last_snapshot_payload, '{notifications_enabled}', to_jsonb(%s::boolean), true
+                       ) WHERE telegram_user_id = %s""",
+                    (enabled, user_id),
+                )
+                return cur.rowcount == 1
+    except Exception:
+        print("⚠️ snapshot_store: failed to save notification preference", flush=True)
+        return False
+
+
 def list_last_snapshots() -> list[tuple[int, dict]]:
     """Все сохранённые профили: нужны утренней рассылке после перезапуска."""
     if not _STORE_ENABLED:
@@ -208,7 +228,11 @@ def save_last_snapshot(user_id: int, payload: dict, last_level_selection: int | 
                     VALUES (%s, %s::jsonb, NOW(), %s)
                     ON CONFLICT (telegram_user_id)
                     DO UPDATE SET
-                        last_snapshot_payload = EXCLUDED.last_snapshot_payload,
+                        last_snapshot_payload = CASE
+                            WHEN soul_last_snapshot.last_snapshot_payload ? 'notifications_enabled'
+                            THEN jsonb_set(EXCLUDED.last_snapshot_payload, '{notifications_enabled}',
+                                           soul_last_snapshot.last_snapshot_payload->'notifications_enabled', true)
+                            ELSE EXCLUDED.last_snapshot_payload END,
                         updated_at = NOW(),
                         last_level_selection = COALESCE(EXCLUDED.last_level_selection, soul_last_snapshot.last_level_selection)
                     """,

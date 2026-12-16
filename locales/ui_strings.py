@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from app_locale import get_locale
+from payment_config import manual_card_number
 
 UI = {
     "ru": {
@@ -27,6 +28,7 @@ UI = {
         "btn_rhythm_off": "🔔 Ежедневный ритм: Выкл",
         "rhythm_on": "Ежедневный ритм включён. В 9:00 по Москве придёт короткий настрой на день.",
         "rhythm_off": "Ежедневный ритм выключен. Утренние сообщения больше не придут.",
+        "rhythm_save_failed": "Не получилось сохранить настройку ритма. Попробуй чуть позже.",
         "compat_self_prompt": (
             "Введи свои ФИО и дату рождения одной строкой.\n\n"
             "Пример:\nМалеев Егор Олегович 16.07.2000\n"
@@ -62,7 +64,7 @@ UI = {
         "paywall": (
             "К оплате 3333 рублей - за лучший инструмент для самопознания на всю жизнь\n"
             "Реквизиты:\n"
-            "💳 Сбербанк: <code>2202 2089 7358 7430</code>\n"
+            "💳 Сбербанк: <code>{manual_card}</code>\n"
             "Получатель: Егор Малеев\n\n"
             "После перевода нажми «Я оплатил». В ближайшее время платёж будет проверен и доступ будет подтверждён."
         ),
@@ -159,7 +161,7 @@ UI = {
             "вы можете поддержать развитие проекта.\n\n"
             "Реквизиты для доната:\n\n"
             "Банк: Сбербанк\n"
-            "Карта: <code>2202 2089 7358 7430</code>\n"
+            "Карта: <code>{manual_card}</code>\n"
             "Нажми на номер карты, чтобы скопировать 👆\n"
             "Получатель: Егор Малеев\n\n"
             "После перевода нажмите кнопку «Я оплатил»."
@@ -202,6 +204,7 @@ UI = {
         "btn_rhythm_off": "🔔 Daily rhythm: Off",
         "rhythm_on": "Daily rhythm is on. A short note for the day arrives at 9:00 Moscow time.",
         "rhythm_off": "Daily rhythm is off. Morning notes will stop.",
+        "rhythm_save_failed": "Couldn't save your rhythm setting. Please try again later.",
         "compat_self_prompt": (
             "Enter your name and date of birth in one line.\n\n"
             "Example:\nSmith John Michael 12.05.1991\n"
@@ -238,7 +241,7 @@ UI = {
         "paywall": (
             "Payment due: $49 — the best lifelong tool for self-knowledge\n"
             "Payment details:\n"
-            "💳 Sberbank: <code>2202 2089 7358 7430</code>\n"
+            "💳 Sberbank: <code>{manual_card}</code>\n"
             "Recipient: Egor Maleev\n\n"
             "After transfer tap «I paid» — and we will send your Passport right away."
         ),
@@ -340,7 +343,7 @@ UI = {
             "you can support the project.\n\n"
             "Donation details:\n\n"
             "Bank: Sberbank\n"
-            "Card: <code>2202 2089 7358 7430</code>\n"
+            "Card: <code>{manual_card}</code>\n"
             "Tap the card number to copy it.\n"
             "Recipient: Egor Maleev\n\n"
             "After the transfer, tap «I paid»."
@@ -368,6 +371,12 @@ UI = {
 def t(key: str) -> str:
     locale = get_locale()
     pack = UI.get(locale) or UI["ru"]
-    if key in pack:
-        return pack[key]
-    return UI["ru"].get(key, key)
+    value = pack.get(key, UI["ru"].get(key, key))
+    if key not in {"paywall", "support_text"}:
+        return value
+    card = manual_card_number()
+    if not card:
+        if key == "support_text":
+            return "Thank you for supporting the project 💛" if locale == "en" else "Спасибо, что поддерживаете проект 💛"
+        return "Manual transfer is unavailable." if locale == "en" else "Оплата переводом недоступна."
+    return value.format(manual_card=card)

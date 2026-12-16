@@ -63,6 +63,7 @@ def _loader(user_id):
 
 def _notify(user_id, enabled):
     CALLS.append(("notify", int(user_id), bool(enabled)))
+    return True
 
 
 def _save(user_id, payload):
@@ -154,6 +155,19 @@ def test_bad_init_data_is_401_not_500():
         response = client.get("/webapp/data/424242", headers={"X-Telegram-Init-Data": header})
         assert response.status_code == 401
         assert response.get_json() == {"error": "unauthorized"}
+
+
+def test_notification_switch_requires_boolean_and_successful_save(monkeypatch):
+    client = server.app.test_client()
+    path = f"/app/data/{OWNER}/notifications"
+    headers = {"X-Telegram-Init-Data": GOOD}
+    for bad in ({}, {"enabled": "false"}, {"enabled": 1}, [True]):
+        CALLS.clear()
+        assert client.post(path, headers=headers, json=bad).status_code == 400
+        assert not any(c[0] == "notify" for c in CALLS)
+    assert client.post(path, headers=headers, json={"enabled": False}).get_json() == {"ok": True, "enabled": False}
+    monkeypatch.setattr(server, "set_notifications_enabled", lambda *_: False)
+    assert client.post(path, headers=headers, json={"enabled": True}).status_code == 503
 
 
 def test_webhook_rejects_without_matching_secret():
@@ -324,8 +338,10 @@ def test_russian_miniapp_reading_does_not_grant_pdf_or_modify_entitlements(monke
     assert old_pdf.status_code == 200 and old_pdf.data.startswith(b"%PDF")
     # Flag rollback restores the old offer for new users, not for prior purchasers.
     monkeypatch.setenv("PASSPORT_FREE_RU", "0")
+    monkeypatch.delenv("PASSPORT_MANUAL_CARD", raising=False)
     previous = client.post("/api/miniapp/passport", json={**data, "user_id": OTHER}).get_json()
-    assert previous["pay"]["method"] == "card"
+    assert previous["pay"]["method"] == "bot"
+    assert "card" not in previous["pay"]
     assert not previous["free_reading"]
     assert any(section.get("locked") for section in previous["tabs"]["passport"]["sections"])
     assert client.post("/api/miniapp/passport", json={**data, "user_id": OWNER}).get_json()["is_paid"]
