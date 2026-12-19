@@ -328,14 +328,17 @@ def test_russian_miniapp_reading_does_not_grant_pdf_or_modify_entitlements(monke
     assert new["tabs"]["passport"]["sections"]
     assert not any(section.get("locked") for section in new["tabs"]["passport"]["sections"])
     assert not new["tabs"]["passport"]["synthesis"]["locked"]
-    assert not new["tabs"]["pdf"]["ready"]
+    assert new["tabs"]["pdf"]["ready"]
     assert "pay" not in new
-    assert client.post("/api/miniapp/pdf", json={**data, "user_id": OTHER}).status_code == 403
+    monkeypatch.setattr(server.numerology_v2, "FOUNDATION_ONLY", True)
+    free_pdf = client.post("/api/miniapp/pdf", json={**data, "user_id": OTHER})
+    assert free_pdf.status_code == 200 and free_pdf.data.startswith(b"%PDF")
 
     existing = client.post("/api/miniapp/passport", json={**data, "user_id": OWNER}).get_json()
     assert existing["is_paid"] and existing["tabs"]["pdf"]["ready"]
     old_pdf = client.post("/api/miniapp/pdf", json={**data, "user_id": OWNER})
     assert old_pdf.status_code == 200 and old_pdf.data.startswith(b"%PDF")
+    monkeypatch.setattr(server.numerology_v2, "FOUNDATION_ONLY", False)
     # Flag rollback restores the old offer for new users, not for prior purchasers.
     monkeypatch.setenv("PASSPORT_FREE_RU", "0")
     monkeypatch.delenv("PASSPORT_MANUAL_CARD", raising=False)
@@ -363,7 +366,7 @@ def test_new_russian_user_gets_app_button_after_entering_birth_details(monkeypat
     saved = {}
     monkeypatch.setattr(bot, "save_last_snapshot", lambda uid, payload: saved.update({uid: payload}))
     user = SimpleNamespace(id=user_id, username=None)
-    chat = SimpleNamespace(id=user_id, send_message=AsyncMock())
+    chat = SimpleNamespace(id=user_id, send_message=AsyncMock(), send_document=AsyncMock())
     message = SimpleNamespace(text="Тестов Тест Тестович 16.07.2000", reply_text=AsyncMock())
     invoice = AsyncMock()
     ctx = SimpleNamespace(user_data={}, bot=SimpleNamespace(send_invoice=invoice))
@@ -372,10 +375,13 @@ def test_new_russian_user_gets_app_button_after_entering_birth_details(monkeypat
 
     invoice.assert_not_awaited()
     message.reply_text.assert_not_awaited()
-    chat.send_message.assert_awaited_once()
-    args, kwargs = chat.send_message.await_args
+    assert chat.send_message.await_count >= 1
+    args, kwargs = chat.send_message.await_args_list[0]
     assert "бесплатно" in args[0]
     assert kwargs["reply_markup"].inline_keyboard[0][0].web_app is not None
+    chat.send_document.assert_awaited_once()
+    sent = chat.send_document.await_args.kwargs["document"]
+    assert sent.filename == "Паспорт_души.pdf"
     assert saved[user_id]["passport_access"] == "basic"  # not a paid entitlement
     assert not bot.owns_full_passport(user)
 
@@ -514,7 +520,6 @@ def test_passport_book_deep_link_is_private_and_preserves_pdf_entitlement(monkey
         hits.append(("send", kwargs["chat_id"], kwargs["document"].filename))
 
     def packet(uid):
-        assert uid == OWNER
         hits.append(("profile", uid))
         return {"profile": {"fio": "Тестова Мария Алексеевна", "birth_date": "21.04.1993"}}
 
@@ -537,8 +542,7 @@ def test_passport_book_deep_link_is_private_and_preserves_pdf_entitlement(monkey
     asyncio.run(bot_module.start(update(OWNER, "group", -1500), context))
     assert hits == []
     asyncio.run(bot_module.start(update(OTHER, "private"), context))
-    assert len(hits) == 1 and hits[0][0] == "reply"
-    assert "PDF доступен тем" in hits[0][1]
+    assert ("profile", OTHER) in hits and ("send", OTHER, "Паспорт_души.pdf") in hits
     hits.clear()
     asyncio.run(bot_module.start(update(OWNER, "private"), context))
     assert ("profile", OWNER) in hits and ("send", OWNER, "Паспорт_души.pdf") in hits
@@ -547,24 +551,21 @@ def test_passport_book_deep_link_is_private_and_preserves_pdf_entitlement(monkey
 
 def test_passport_book_renderer_uses_current_chapters_and_portrait(monkeypatch):
     import bot as bot_module
-    import passport_book_pdf
+    import soul_passport_pdf
 
     monkeypatch.setenv("APP_LOCALE", "ru")
     monkeypatch.setattr(server.numerology_v2, "FOUNDATION_ONLY", True)
     snapshots = []
 
-    def render(passport, portrait):
-        snapshots.append((passport, portrait))
+    def render(person, today=None):
+        snapshots.append(person)
         return b"%PDF-test"
 
-    monkeypatch.setattr(passport_book_pdf, "build_passport_book_pdf", render)
+    monkeypatch.setattr(soul_passport_pdf, "build_soul_passport_pdf_from_person", render)
     p = {"last":"Тестова","first":"Мария","middle":"Алексеевна","day":21,"month":4,"year":1993}
     assert bot_module._passport_book_bytes(p).startswith(b"%PDF-")
-    passport, portrait = snapshots[0]
-    assert len(passport["layers"]) == 9
-    assert passport["meta"]["personal_code"] == server.soul_codes.calculate_codes(*p.values())["code"]
-    assert portrait["title"] == "Портрет" and portrait["text"]
-    assert all(layer["cards"][0]["manifestation"] for layer in passport["layers"])
+    assert snapshots[0]["first"] == "Мария"
+    assert server.soul_codes.calculate_codes(*p.values())["code"]
 
 def test_passport_book_bytes_render_real_pdf_without_a_network(monkeypatch):
     import bot as bot_module

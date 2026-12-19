@@ -266,10 +266,14 @@ def build_miniapp_payload(passport: dict, is_paid: bool = False, *, free_reading
                 "synthesis": synthesis_block,
             },
             "pdf": {
-                "ready": is_paid,
-                "cta_title": "Скачать полный PDF «Паспорт души»" if is_paid else "Открыть полный Паспорт души + PDF",
+                "ready": bool(full_reading),
+                "cta_title": (
+                    "Скачать Паспорт души" if full_reading else "Открыть полный Паспорт души + PDF"
+                ),
                 "cta_subtitle": (
-                    "Все 7 слоёв, карта ресурсов, финансовый поток, точки роста и 4 эпохи жизни."
+                    "Портрет, паспорт и личные коды в одном файле."
+                    if full_reading
+                    else "Все 7 слоёв, карта ресурсов, финансовый поток, точки роста и 4 эпохи жизни."
                 ),
             },
         },

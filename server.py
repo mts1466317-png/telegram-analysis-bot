@@ -17,6 +17,7 @@ import psychosomatics_atlas
 import miniapp_api_v2
 import pdf_compatibility_v2
 import pdf_v2
+import soul_passport_pdf
 
 from flask import Flask, Response, request, send_from_directory, jsonify
 from telegram import BotCommand, MenuButtonWebApp, Update, WebAppInfo
@@ -494,6 +495,23 @@ def _pair_from_payload(payload: dict):
     return side("p1"), side("p2")
 
 
+def _miniapp_pdf_allowed(payload: dict) -> bool:
+    if _miniapp_paid(payload):
+        return True
+    return (not is_en()) and free_ru_passport_enabled()
+
+
+def _passport_pdf_bytes(person: dict, payload: dict | None = None) -> bytes:
+    if is_en():
+        _, passport = build_user_narrative(
+            person["last"], person["first"], person["middle"], person["day"], person["month"], person["year"]
+        )
+        return pdf_v2.build_pdf_bytes(passport, fonts_dir=os.path.join(os.path.dirname(__file__), "fonts"))
+    extra = dict(person)
+    extra["father_name"] = str((payload or {}).get("father_name") or person.get("father_name") or "")
+    return soul_passport_pdf.build_soul_passport_pdf_from_person(extra)
+
+
 def _pdf_response(pdf_bytes: bytes, filename: str, ascii_name: str = "passport.pdf") -> Response:
     response = Response(pdf_bytes, mimetype="application/pdf")
     response.headers["Content-Disposition"] = (
@@ -638,15 +656,12 @@ def api_miniapp_passport():
 @app.route("/api/miniapp/pdf", methods=["GET", "POST"])
 def api_miniapp_pdf():
     payload = _incoming_payload()
-    if not _miniapp_paid(payload):
+    if not _miniapp_pdf_allowed(payload):
         message = "The PDF opens with the full Soul Passport" if is_en() else "PDF открывается вместе с полным Паспортом Души"
         return jsonify({"error": message}), 403
     try:
         person = _compatibility_person(payload.get("person") or payload)
-        _, passport = build_user_narrative(
-            person["last"], person["first"], person["middle"], person["day"], person["month"], person["year"]
-        )
-        pdf_bytes = pdf_v2.build_pdf_bytes(passport, fonts_dir=os.path.join(os.path.dirname(__file__), "fonts"))
+        pdf_bytes = _passport_pdf_bytes(person, payload)
     except (TypeError, ValueError, KeyError, OSError):
         message = "Check the name and the date" if is_en() else "Проверьте имя и дату"
         return jsonify({"error": message}), 400
@@ -963,12 +978,16 @@ def office_pdf(code: str):
         return _no_store(jsonify({"error": message})), 403
     try:
         profile = _access_profile(status["profile"])
-        _, passport = build_user_narrative(
-            profile["last"], profile["first"], profile["middle"], profile["d"], profile["m"], profile["y"]
-        )
-        pdf_bytes = pdf_v2.build_pdf_bytes(
-            passport, fonts_dir=os.path.join(os.path.dirname(__file__), "fonts")
-        )
+        person = {
+            "last": profile["last"],
+            "first": profile["first"],
+            "middle": profile["middle"],
+            "day": profile["d"],
+            "month": profile["m"],
+            "year": profile["y"],
+            "father_name": profile.get("father_name") or "",
+        }
+        pdf_bytes = _passport_pdf_bytes(person)
     except (TypeError, ValueError, KeyError, OSError):
         message = "Check the name and the date" if is_en() else "Проверьте имя и дату"
         return _no_store(jsonify({"error": message})), 400
