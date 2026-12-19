@@ -2,8 +2,9 @@
 """Духовная близость двух людей по личному числу и цифрам личного кода.
 
 Степени близости по личному числу взяты из раздела 6 документа.
-Проценты, веса и различие полного и частичного совпадения документ не задаёт.
-Эти правила ниже помечены как предложение.
+Итог от 0 до 100: совпадение личных чисел — верхняя треть шкалы,
+пара 1 и 9 — нижняя треть, остальные пары — средняя треть.
+Совпавшие цифры в одинаковых периодах и число повторов добавляют очки.
 """
 
 import soul_codes
@@ -127,24 +128,13 @@ SIGNS = (
     },
 )
 
-PROPOSAL_NOTE = (
-    "Предложение, не текст документа. В документе нет процентов, весов и определения "
-    "полного и частичного совпадения. Ниже предложены правила для показа сравнения."
-)
-
-# Предложение: внутри средней степени близость выше, когда личные числа ближе.
-MIDDLE_LEVELS = (
-    (1, "высокая средняя"),
-    (3, "средняя"),
-    (5, "пониженная средняя"),
-    (7, "минимальный уровень средней степени"),
-)
-
-PROPOSED_WEIGHTS = {
-    "personal": 40,
-    "same_period": 40,
-    "shared_digits": 20,
+# Шкала итога: нижняя треть 0–33, средняя 34–66, верхняя 67–100.
+SCORE_BANDS = {
+    "минимальная": (0, 33),
+    "средняя": (34, 66),
+    "максимальная": (67, 100),
 }
+PERIOD_MATCH_POINTS = 3
 
 CAPTION_NOTE = (
     "Подпись к рисунку 8 называет различие личных чисел 6 и 1 максимальным и относит "
@@ -167,15 +157,8 @@ def _digits_from_code(value) -> list[int]:
     return digits
 
 
-def _middle_level(distance: int) -> str:
-    for limit, label in MIDDLE_LEVELS:
-        if distance <= limit:
-            return label
-    return MIDDLE_LEVELS[-1][1]
-
-
 def compare_personal(left: int, right: int) -> dict:
-    """Степень близости по личному числу. Шкала внутри средней степени — предложение."""
+    """Степень близости по личному числу: совпадение, пара 1 и 9, остальные."""
     left_n, right_n = int(left), int(right)
     if not (1 <= left_n <= 9 and 1 <= right_n <= 9):
         raise ClosenessError("personal")
@@ -184,24 +167,54 @@ def compare_personal(left: int, right: int) -> dict:
     if left_n == right_n:
         degree = "максимальная"
         level = "максимальная духовная близость"
-        score = 100
     elif pair == {1, 9}:
         degree = "минимальная"
         level = "минимальная духовная близость"
-        score = 10
     else:
         degree = "средняя"
-        level = _middle_level(distance)
-        score = max(20, 90 - (distance - 1) * 12)
+        level = "средняя степень духовной близости"
     return {
         "left": left_n,
         "right": right_n,
         "distance": distance,
         "degree": degree,
         "level": level,
-        "proposed_score": score,
-        "rule_source": "document" if degree != "средняя" or True else "document",
-        "middle_scale_is_proposal": degree == "средняя",
+    }
+
+
+def _code_bonus(same_period) -> int:
+    """Очки за совпавшие цифры в одинаковых периодах и за число повторов."""
+    bonus = 0
+    seen = set()
+    for row in same_period:
+        bonus += PERIOD_MATCH_POINTS
+        digit = row["digit"]
+        if digit in seen:
+            continue
+        seen.add(digit)
+        bonus += max(0, int(row["left_repeats"]) - 1)
+        bonus += max(0, int(row["right_repeats"]) - 1)
+    return bonus
+
+
+def closeness_score(personal: dict, same_period) -> dict:
+    """Итог 0–100 внутри трети, заданной личными числами."""
+    degree = personal["degree"]
+    low, high = SCORE_BANDS[degree]
+    bonus = _code_bonus(same_period)
+    if degree == "средняя":
+        # Чем ближе личные числа, тем выше старт внутри средней трети.
+        distance = min(int(personal["distance"]), 7)
+        start = low + round((7 - distance) / 6 * 16)
+    else:
+        start = low
+    score = min(high, start + bonus)
+    return {
+        "value": score,
+        "level": degree,
+        "band_low": low,
+        "band_high": high,
+        "code_bonus": bonus,
     }
 
 
@@ -269,7 +282,7 @@ def word_result(personal: dict, same_period, shared) -> str:
 
 
 def compare_digits(left_digits, right_digits, left_personal=None, right_personal=None) -> dict:
-    """Сравнить два готовых кода. Полное и частичное совпадение — предложение."""
+    """Сравнить два готовых кода и вернуть итог духовной близости."""
     left = _digits_from_code(left_digits)
     right = _digits_from_code(right_digits)
     if left_personal is None:
@@ -313,29 +326,12 @@ def compare_digits(left_digits, right_digits, left_personal=None, right_personal
             partial.append(row)
 
     personal = compare_personal(left_personal, right_personal)
-    period_score = round(100 * len(same_period) / 9)
-    shared_units = sum(min(row["left_repeats"], row["right_repeats"]) for row in shared)
-    shared_score = min(100, round(100 * shared_units / 9))
-    proposed_percent = round(
-        (
-            personal["proposed_score"] * PROPOSED_WEIGHTS["personal"]
-            + period_score * PROPOSED_WEIGHTS["same_period"]
-            + shared_score * PROPOSED_WEIGHTS["shared_digits"]
-        )
-        / 100
-    )
-    if proposed_percent >= 75:
-        proposed_level = "высокая"
-    elif proposed_percent >= 45:
-        proposed_level = "средняя"
-    else:
-        proposed_level = "низкая"
+    score = closeness_score(personal, same_period)
 
     conclusion = (
-        f"По личному числу степень близости: {personal['degree']}, {personal['level']}. "
+        f"По личному числу степень близости: {personal['degree']}. "
         f"Совпадений в одинаковых периодах: {len(same_period)}. "
-        f"Частичных совпадений цифр, которые есть у обоих, но не на одной позиции: {len(partial)}. "
-        f"Предложенный итог: {proposed_level}, {proposed_percent} из 100."
+        f"Итог: {score['value']} из 100, {score['level']}."
     )
     return {
         "left_digits": left,
@@ -354,24 +350,16 @@ def compare_digits(left_digits, right_digits, left_personal=None, right_personal
         "partial_matches": partial,
         "full_match_count": len(same_period),
         "partial_match_count": len(partial),
-        "proposed_scores": {
-            "personal": personal["proposed_score"],
-            "same_period": period_score,
-            "shared_digits": shared_score,
-            "percent": proposed_percent,
-            "level": proposed_level,
-            "weights": dict(PROPOSED_WEIGHTS),
-        },
+        "score": score["value"],
+        "score_level": score["level"],
+        "score_band": {"low": score["band_low"], "high": score["band_high"]},
         "conclusion": conclusion,
         "definition": DEFINITION,
         "word_result": word_result(personal, same_period, shared),
         "signs": [dict(row) for row in SIGNS],
         "signs_note": SIGNS_NOTE,
-        "proposal_note": PROPOSAL_NOTE,
         "disclaimer": DISCLAIMER,
         "caption_note": CAPTION_NOTE,
-        "match_rules_are_proposal": True,
-        "percent_is_proposal": True,
     }
 
 

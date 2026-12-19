@@ -628,8 +628,6 @@ function renderClosenessResult(result) {
       <h3>${esc(row.title || "")}</h3>
       <p>${esc(row.text || "")}</p>
     </article>`).join("");
-  const scores = result.proposed_scores || {};
-  const weights = scores.weights || {};
   return `<article class="pair-card">
       <p class="pair-k">${esc(left.last || "")} ${esc(left.first || "")} ${esc(left.middle || "")}</p>
       <p class="codes-code">${esc(left.code || "")}</p>
@@ -653,11 +651,9 @@ function renderClosenessResult(result) {
       ${shared}
     </article>
     <article class="pair-card">
-      <p class="pair-k">${tr("Предложение, не текст документа", "Proposal, not the document text")}</p>
-      <p>${esc(result.proposal_note || "")}</p>
-      <p>Полное совпадение: одна и та же цифра на одной позиции, то есть в одном периоде жизни. Частичное совпадение: цифра есть у обоих, но не на одной позиции.</p>
-      <p>Предложенные веса: личное число ${esc(weights.personal)}%, совпадения в одинаковых периодах ${esc(weights.same_period)}%, общие цифры и повторы ${esc(weights.shared_digits)}%.</p>
-      <p>Предложенный итог: ${esc(scores.level || "")}, ${esc(scores.percent)} из 100.</p>
+      <p class="pair-k">${tr("Итог", "Result")}</p>
+      <p class="codes-code">${esc(result.score)} ${tr("из 100", "of 100")}</p>
+      <p>${esc(result.score_level || "")}</p>
     </article>
     <article class="pair-card">
       <p class="pair-k">${tr("Близость словами", "Closeness in words")}</p>
