@@ -12,6 +12,7 @@ import brand_v2
 import compatibility_v2
 import numerology_v2
 import soul_codes
+import soul_closeness
 import psychosomatics_atlas
 import miniapp_api_v2
 import pdf_compatibility_v2
@@ -398,6 +399,23 @@ def api_codes():
         return jsonify({"error": message}), 400
     except (TypeError, ValueError, KeyError):
         message = "Check the name and the date" if is_en() else "Проверьте имя и дату"
+        return jsonify({"error": message}), 400
+    return jsonify(result)
+
+
+@app.route("/api/pair-closeness", methods=["POST"])
+def api_pair_closeness():
+    """Духовная близость по кодам. Текущий разбор пары этот маршрут не меняет."""
+    payload = request.get_json(silent=True) or {}
+    try:
+        result = soul_closeness.compare_from_payload(payload)
+    except soul_closeness.ClosenessError as err:
+        message = _CODES_ERRORS.get(str(err), "Проверьте оба имени и обе даты")
+        if str(err) == "code":
+            message = "Проверьте оба кода"
+        return jsonify({"error": message}), 400
+    except (TypeError, ValueError, KeyError):
+        message = "Check both names and dates" if is_en() else "Проверьте оба имени и обе даты"
         return jsonify({"error": message}), 400
     return jsonify(result)
 
