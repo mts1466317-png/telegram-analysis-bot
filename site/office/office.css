@@ -281,6 +281,7 @@ option{background:#0a0d22;color:var(--parchment)}
 .pair-card{position:relative;padding:22px 22px 18px;border:1px solid rgba(240,180,41,.38);background:rgba(8,10,18,.55)}
 .pair-card h3{font-family:"Cormorant Garamond",serif;font-weight:500;font-size:34px;margin:0 0 8px}
 .pair-card p{margin:0 0 8px;line-height:1.6}
+.pair-card .pair-card{margin-top:12px}
 .pair-k{margin-top:14px;font-family:"JetBrains Mono",monospace;font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--gold)}
 .form-card{max-width:720px;
   border:1px solid var(--line);background:

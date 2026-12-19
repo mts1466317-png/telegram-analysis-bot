@@ -651,6 +651,10 @@ function renderClosenessResult(result) {
       <p>${tr("повторов", "repeats")}: ${esc(row.left_repeats)} и ${esc(row.right_repeats)}</p>
     </article>`).join("") || `<p>${tr("Совпадающих цифр в одном периоде нет.", "No matching digits in the same period.")}</p>`;
   const shared = (result.shared_digits || []).map((row) => `<p>${esc(row.digit)} · ${esc(row.task_title || "")}: ${esc(row.left_repeats)} и ${esc(row.right_repeats)}, ${esc(row.match_kind)}</p>`).join("");
+  const signs = (result.signs || []).map((row) => `<article class="pair-card">
+      <h3>${esc(row.title || "")}</h3>
+      <p>${esc(row.text || "")}</p>
+    </article>`).join("");
   const scores = result.proposed_scores || {};
   const weights = scores.weights || {};
   return `<article class="pair-card">
@@ -681,6 +685,15 @@ function renderClosenessResult(result) {
       <p>Полное совпадение: одна и та же цифра на одной позиции, то есть в одном периоде жизни. Частичное совпадение: цифра есть у обоих, но не на одной позиции.</p>
       <p>Предложенные веса: личное число ${esc(weights.personal)}%, совпадения в одинаковых периодах ${esc(weights.same_period)}%, общие цифры и повторы ${esc(weights.shared_digits)}%.</p>
       <p>Предложенный итог: ${esc(scores.level || "")}, ${esc(scores.percent)} из 100.</p>
+    </article>
+    <article class="pair-card">
+      <p class="pair-k">${tr("Близость словами", "Closeness in words")}</p>
+      <p>${esc(result.word_result || result.definition || "")}</p>
+    </article>
+    <article class="pair-card">
+      <p class="pair-k">${tr("Признаки духовной близости", "Signs of spiritual closeness")}</p>
+      <p>${esc(result.signs_note || "")}</p>
+      ${signs}
     </article>
     <article class="pair-card">
       <p class="pair-k">${tr("Итоговый вывод", "Conclusion")}</p>
