@@ -425,7 +425,7 @@ button:focus-visible, input:focus-visible, a:focus-visible {
   text-transform: uppercase;
   color: var(--gold, #d5b277);
 }
-#pair-cards { display: flex; flex-direction: column; gap: 12px; }
+#pair-cards, #closeness-result { display: flex; flex-direction: column; gap: 12px; }
 
 .sphere-card {
   background: var(--card);

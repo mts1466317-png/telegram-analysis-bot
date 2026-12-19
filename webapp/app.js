@@ -1046,6 +1046,8 @@ function closenessCopy() {
       periods: "Matching digits in the same life periods",
       shared: "Shared digits and repeats",
       conclusion: "Conclusion",
+      words: "Closeness in words",
+      signs: "Signs of spiritual closeness",
       proposal: "Proposal, not the document text",
       none: "No matching digits in the same period.",
       repeats: "repeats",
@@ -1064,6 +1066,8 @@ function closenessCopy() {
     periods: "Совпадающие цифры в одинаковых периодах жизни",
     shared: "Общие цифры и число повторов",
     conclusion: "Итоговый вывод",
+    words: "Близость словами",
+    signs: "Признаки духовной близости",
     proposal: "Предложение, не текст документа",
     none: "Совпадающих цифр в одном периоде нет.",
     repeats: "повторов",
@@ -1125,6 +1129,10 @@ function renderClosenessResult(result) {
       <p>${escapeHtml(copy.repeats)}: ${escapeHtml(row.left_repeats)} и ${escapeHtml(row.right_repeats)}</p>
     </article>`).join("") || `<p class="muted">${escapeHtml(copy.none)}</p>`;
   const shared = (result.shared_digits || []).map((row) => `<p>${escapeHtml(row.digit)} · ${escapeHtml(row.task_title || "")}: ${escapeHtml(row.left_repeats)} и ${escapeHtml(row.right_repeats)}, ${escapeHtml(row.match_kind)}</p>`).join("");
+  const signs = (result.signs || []).map((row) => `<article class="pair-card">
+      <h3>${escapeHtml(row.title || "")}</h3>
+      <p>${escapeHtml(row.text || "")}</p>
+    </article>`).join("");
   const scores = result.proposed_scores || {};
   const weights = scores.weights || {};
   return `<article class="story-card">
@@ -1155,6 +1163,15 @@ function renderClosenessResult(result) {
       <p>Полное совпадение: одна и та же цифра на одной позиции, то есть в одном периоде жизни. Частичное совпадение: цифра есть у обоих, но не на одной позиции.</p>
       <p>Предложенные веса: личное число ${escapeHtml(weights.personal)}%, совпадения в одинаковых периодах ${escapeHtml(weights.same_period)}%, общие цифры и повторы ${escapeHtml(weights.shared_digits)}%.</p>
       <p>Предложенный итог: ${escapeHtml(scores.level || "")}, ${escapeHtml(scores.percent)} из 100.</p>
+    </article>
+    <article class="story-card">
+      <p class="pair-k">${escapeHtml(copy.words)}</p>
+      <p>${escapeHtml(result.word_result || result.definition || "")}</p>
+    </article>
+    <article class="story-card">
+      <p class="pair-k">${escapeHtml(copy.signs)}</p>
+      <p class="muted">${escapeHtml(result.signs_note || "")}</p>
+      ${signs}
     </article>
     <article class="story-card">
       <p class="pair-k">${escapeHtml(copy.conclusion)}</p>

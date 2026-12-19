@@ -23,6 +23,19 @@ def test_document_codes():
     assert result["personal"]["degree"] == "средняя"
     assert result["percent_is_proposal"] is True
     assert "не является гарантией" in result["disclaimer"] or "не может являться" in result["disclaimer"]
+    assert "не повод разводиться" in result["disclaimer"]
+    assert "пища к размышлению" in result["disclaimer"]
+    assert "гармонию, радость, понимание" in result["definition"]
+    assert "безусловно любят" in result["definition"]
+    assert "гармонию, радость, понимание" in result["word_result"]
+    assert "безусловную любовь" in result["word_result"]
+    assert result["personal"]["degree"] == "средняя"
+    assert "среднюю степень" in result["word_result"]
+    assert "позиция 6" in result["word_result"]
+    assert "повторов 3 и 3" in result["word_result"]
+    assert len(result["signs"]) == 10
+    assert result["signs"][0]["title"] == "Рядом с партнером вы остаетесь самим собой."
+    assert "гибкость и духовная близость" in result["signs"][-1]["title"]
 
 
 def test_proposed_pair():
@@ -45,6 +58,10 @@ def test_proposed_pair():
     assert [row["digit"] for row in result["same_period"]] == [2, 7, 7]
     assert result["proposed_scores"]["weights"] == {"personal": 40, "same_period": 40, "shared_digits": 20}
     assert result["match_rules_are_proposal"] is True
+    assert "Личные числа 5 и 2" in result["word_result"]
+    assert "позиция 4" in result["word_result"]
+    assert "не повод разводиться" in result["disclaimer"]
+    assert result["signs"][4]["title"] == "Вы улыбаетесь рядом со своим партнером."
 
 
 def test_personal_degrees():
@@ -58,6 +75,14 @@ def test_personal_degrees():
     assert close["proposed_score"] > far["proposed_score"]
     assert far["level"] == "минимальный уровень средней степени"
     assert soul_closeness.compare_personal(6, 1)["degree"] == "средняя"
+    same = soul_closeness.compare_digits("378 277 556", "378 277 556")
+    assert same["personal"]["degree"] == "максимальная"
+    assert "максимальную духовную близость" in same["word_result"]
+    far = soul_closeness.compare_digits("111 111 112", "999 999 999")
+    assert far["left_personal"] == 1
+    assert far["right_personal"] == 9
+    assert far["personal"]["degree"] == "минимальная"
+    assert "минимальную духовную близость" in far["word_result"]
 
 
 if __name__ == "__main__":
