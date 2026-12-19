@@ -61,7 +61,7 @@ const UI = {
     brandRisks: "Риски",
     brandSynergy: "Синергия с основателем",
     brandEnergy: "Энергия даты запуска",
-    pdfReady: "Портрет, паспорт и личные коды в одном файле.",
+    pdfReady: "Файл можно сохранить и открыть.",
     kicker: "Небесная канцелярия",
     pdfLocked: "Полный паспорт собирает все семь слоёв, карту ресурсов, точки роста и четыре эпохи.",
     pdfDownload: "Скачать Паспорт души",
@@ -1228,18 +1228,26 @@ async function saveServerPdf(url, filename, status, failText) {
     return;
   }
   if (typeof tg?.downloadFile === "function") {
-    if (status) status.textContent = L.pdfSaving;
-    tg.downloadFile({ url, file_name: filename }, (ok) => {
-      if (status) status.textContent = ok ? "" : failText;
+    const saved = await new Promise((resolve) => {
+      try {
+        if (status) status.textContent = L.pdfSaving;
+        tg.downloadFile({ url, file_name: filename }, (ok) => resolve(Boolean(ok)));
+      } catch (err) {
+        resolve(false);
+      }
     });
-    return;
+    if (saved) {
+      if (status) status.textContent = "";
+      return;
+    }
   }
-  if (tg && typeof tg.openLink === "function") {
+  if (tg && typeof tg.openLink === "function" && tg.initData) {
     if (status) status.textContent = L.pdfBrowser;
     tg.openLink(url);
     return;
   }
   await downloadBlob(probe, filename);
+  if (status) status.textContent = "";
 }
 
 async function redeemAppPromo(event) {
