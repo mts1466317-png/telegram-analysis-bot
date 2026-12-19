@@ -41,23 +41,14 @@ const UI = {
     advice: "Рекомендации",
     work: "Профессии",
     openFull: "Открыть полный доступ",
-    pairTitle: "Совместимость пары",
     pairYou: "Вы",
     pairThem: "Второй человек",
     pairLast: "Фамилия",
     pairFirst: "Имя",
     pairMiddle: "Отчество",
     pairDate: "Дата рождения",
-    pairSubmit: "Собрать разбор",
-    pairShare: "Поделиться разбором пары",
-    pairPdf: "Скачать PDF-разбор пары",
-    pairWait: "Собираем разбор…",
-    pairError: "Проверьте оба имени и обе даты.",
-    pairCopied: "Текст разбора скопирован.",
-    pairPdfLocked: "PDF-разбор пары открывается вместе с полным Паспортом Души.",
     pdfSaving: "Подтвердите сохранение файла в Telegram.",
     pdfBrowser: "PDF открыт в браузере. Сохраните его оттуда.",
-    pairAxes: { path: "Путь", emotional: "Эмоциональный резонанс", daily: "Быт и опора" },
     brandTitle: "Код бренда и даты запуска",
     brandName: "Название бренда",
     brandLaunch: "Дата запуска",
@@ -117,23 +108,14 @@ const UI = {
     advice: "Recommendations",
     work: "Professions",
     openFull: "Open full access",
-    pairTitle: "Pair compatibility",
     pairYou: "You",
     pairThem: "The other person",
     pairLast: "Last name",
     pairFirst: "First name",
     pairMiddle: "Middle name",
     pairDate: "Date of birth",
-    pairSubmit: "Assemble the reading",
-    pairShare: "Share the pair reading",
-    pairPdf: "Download the pair PDF",
-    pairWait: "Assembling the reading…",
-    pairError: "Check both names and both dates.",
-    pairCopied: "The reading text is copied.",
-    pairPdfLocked: "The pair PDF opens together with the full Soul Passport.",
     pdfSaving: "Confirm the download in Telegram.",
     pdfBrowser: "The PDF is open in the browser. Save it from there.",
-    pairAxes: { path: "Path", emotional: "Emotional resonance", daily: "Home and support" },
     brandTitle: "Brand code and launch date",
     brandName: "Brand name",
     brandLaunch: "Launch date",
@@ -986,33 +968,7 @@ function renderPairTab() {
   const profile = contentData?.profile || {};
   const name = splitProfileName(profile.fio);
   const date = splitProfileDate(profile.birth_date);
-  const field = (id, label, value, placeholder) => `
-    <label class="pair-field">${escapeHtml(label)}
-      <input id="${id}" type="text" value="${escapeHtml(value)}" placeholder="${escapeHtml(placeholder)}" autocomplete="off" spellcheck="false">
-    </label>`;
-  return `<form id="pair-form" class="pair-form">
-      <h2 class="pair-title">${escapeHtml(L.pairTitle)}</h2>
-      <div class="pair-people">
-        <fieldset>
-          <legend>${escapeHtml(L.pairYou)}</legend>
-          ${field("p1-last", L.pairLast, name.last, "")}
-          ${field("p1-first", L.pairFirst, name.first, "")}
-          ${field("p1-middle", L.pairMiddle, name.middle, "")}
-          ${field("p1-date", L.pairDate, date, "16.07.2000")}
-        </fieldset>
-        <fieldset>
-          <legend>${escapeHtml(L.pairThem)}</legend>
-          ${field("p2-last", L.pairLast, "", "")}
-          ${field("p2-first", L.pairFirst, "", "")}
-          ${field("p2-middle", L.pairMiddle, "", "")}
-          ${field("p2-date", L.pairDate, "", "03.11.1995")}
-        </fieldset>
-      </div>
-      <button type="submit" class="btn-primary">${escapeHtml(L.pairSubmit)}</button>
-      <p id="pair-status" class="muted"></p>
-      <div id="pair-cards"></div>
-    </form>
-    ${renderClosenessForm(name, date)}`;
+  return renderClosenessForm(name, date);
 }
 
 const closenessForm = {
@@ -1246,32 +1202,6 @@ function bindClosenessForm() {
   });
 }
 
-function renderPairCards(report) {
-  const root = document.getElementById("pair-cards");
-  if (!root) return;
-  const cards = (report.axes || []).map((axis) => `<article class="pair-card">
-      <h3>${escapeHtml(L.pairAxes[axis.id] || axis.title || "")}</h3>
-      ${block(L.how, axis.manifestation)}
-      ${block(L.risks, axis.risks)}
-      ${block(L.advice, axis.recommendations)}
-    </article>`).join("");
-  root.innerHTML = `${cards}
-    <button type="button" id="pair-pdf" class="btn-primary">${escapeHtml(L.pairPdf)}</button>
-    <button type="button" id="pair-share" class="btn-primary">${escapeHtml(L.pairShare)}</button>`;
-  document.getElementById("pair-pdf")?.addEventListener("click", downloadPairPdf);
-  document.getElementById("pair-share")?.addEventListener("click", () => sharePairReport(report));
-}
-
-function personFrom(prefix) {
-  const read = (id) => document.getElementById(id)?.value.trim() || "";
-  return {
-    last: read(`${prefix}-last`),
-    first: read(`${prefix}-first`),
-    middle: read(`${prefix}-middle`),
-    date: read(`${prefix}-date`),
-  };
-}
-
 function fileUrl(path, params) {
   const query = new URLSearchParams();
   Object.entries(params).forEach(([key, value]) => {
@@ -1317,72 +1247,6 @@ async function saveServerPdf(url, filename, status, failText) {
     return;
   }
   await downloadBlob(probe, filename);
-}
-
-async function downloadPairPdf() {
-  const status = document.getElementById("pair-status");
-  const first = personFrom("p1");
-  const second = personFrom("p2");
-  const url = fileUrl("/api/compatibility/pdf", {
-    user_id: Number(effectiveUid) || 0,
-    p1_last: first.last,
-    p1_first: first.first,
-    p1_middle: first.middle,
-    p1_date: first.date,
-    p2_last: second.last,
-    p2_first: second.first,
-    p2_middle: second.middle,
-    p2_date: second.date,
-  });
-  try {
-    await saveServerPdf(url, L.lang === "en" ? "Pair_compatibility.pdf" : "Совместимость_пары.pdf", status, L.pairPdfLocked);
-  } catch (err) {
-    console.error(err);
-    if (status) status.textContent = L.pairError;
-  }
-}
-
-async function sharePairReport(report) {
-  const text = report.share_text || report.share_summary || "";
-  const link = report.bot_url || reading?.pay?.bot_url || "";
-  if (tg?.openTelegramLink && link) {
-    tg.openTelegramLink(`https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(report.share_summary || text)}`);
-    return;
-  }
-  try {
-    await navigator.clipboard.writeText(text);
-    const status = document.getElementById("pair-status");
-    if (status) status.textContent = L.pairCopied;
-  } catch (err) {
-    console.error(err);
-  }
-}
-
-function bindPairForm() {
-  const form = document.getElementById("pair-form");
-  if (!form) return;
-  form.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    const status = document.getElementById("pair-status");
-    if (status) status.textContent = L.pairWait;
-    try {
-      const response = await fetch("/api/compatibility", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ person_1: personFrom("p1"), person_2: personFrom("p2") }),
-      });
-      const data = await response.json();
-      if (!response.ok || !Array.isArray(data.axes) || data.axes.length < 3) {
-        if (status) status.textContent = data.error || L.pairError;
-        return;
-      }
-      if (status) status.textContent = "";
-      renderPairCards(data);
-    } catch (err) {
-      console.error(err);
-      if (status) status.textContent = L.pairError;
-    }
-  });
 }
 
 async function redeemAppPromo(event) {
@@ -2056,7 +1920,6 @@ function showTab(id, options = {}) {
   if (activeTab === "codes") bindCodesForm();
   if (activeTab === "atlas") bindAtlas();
   if (activeTab === "pair") {
-    bindPairForm();
     bindClosenessForm();
   }
   if (activeTab === "brand") bindBrandForm();
