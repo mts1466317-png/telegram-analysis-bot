@@ -61,7 +61,7 @@ const UI = {
     brandRisks: "Риски",
     brandSynergy: "Синергия с основателем",
     brandEnergy: "Энергия даты запуска",
-    pdfReady: "Полный документ уже ваш. Его можно забрать файлом.",
+    pdfReady: "Портрет, паспорт и личные коды в одном файле.",
     kicker: "Небесная канцелярия",
     pdfLocked: "Полный паспорт собирает все семь слоёв, карту ресурсов, точки роста и четыре эпохи.",
     pdfDownload: "Скачать Паспорт души",
@@ -836,15 +836,10 @@ function bindPassport() {
 function renderPdf() {
   const pdf = reading?.tabs?.pdf || {};
   const pay = reading?.pay || {};
-  if (reading?.free_reading) {
-    if (!pdf.ready) return `<article class="story-card">
+  if (reading?.free_reading && !pdf.ready) {
+    return `<article class="story-card">
       <h2 class="pair-title">Читать в приложении</h2>
       <p>Паспорт открыт полностью. PDF доступен тем, у кого он уже открыт.</p>
-    </article>`;
-    return `<article class="story-card">
-      <h2 class="pair-title">Книга «Паспорт души»</h2>
-      <p>Твой портрет, оглавление и девять глав в одном PDF.</p>
-      <a id="passport-book-link" href="https://t.me/gotstatistics_bot?start=passport_pdf" class="btn-primary">Получить PDF в чате</a>
     </article>`;
   }
   if (pdf.ready) {

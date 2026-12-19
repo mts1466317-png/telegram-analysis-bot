@@ -1843,6 +1843,21 @@ def build_pdf_report(
     sections: list[dict],
     calc_snapshot: dict | None = None,
 ) -> str | None:
+    if not is_en():
+        identity = _identity_from_fio(fio, birth_date)
+        if identity:
+            try:
+                from soul_passport_pdf import build_soul_passport_pdf_from_person
+                pdf_bytes = build_soul_passport_pdf_from_person(identity)
+            except Exception as e:
+                print("ERROR soul_passport_pdf:", e)
+                return None
+            fd, pdf_path = tempfile.mkstemp(prefix="soul_report_", suffix=".pdf")
+            os.close(fd)
+            with open(pdf_path, "wb") as handle:
+                handle.write(pdf_bytes)
+            return pdf_path
+
     if not REPORTLAB_AVAILABLE:
         print("ReportLab недоступен (REPORTLAB_AVAILABLE=False), PDF не создаётся")
         return None
@@ -2676,21 +2691,9 @@ def register_retention_jobs(application) -> None:
 
 
 def _passport_book_bytes(identity: dict) -> bytes:
-    from passport_book_pdf import build_passport_book_pdf
-    from portrait_narrative import portrait_from_calc
-    import soul_codes
+    from soul_passport_pdf import build_soul_passport_pdf_from_person
 
-    person = (identity["last"], identity["first"], identity["middle"],
-              identity["day"], identity["month"], identity["year"])
-    calc, passport = build_user_narrative(*person)
-    portrait = portrait_from_calc(calc)
-    try:
-        series = soul_codes.calculate_codes(*person)["code"]
-    except soul_codes.CodesError:
-        series = None
-    if series:
-        passport = {**passport, "meta": {**passport["meta"], "personal_code": series}}
-    return build_passport_book_pdf(passport, portrait)
+    return build_soul_passport_pdf_from_person(identity)
 
 
 async def _send_requested_passport_book(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -2700,7 +2703,7 @@ async def _send_requested_passport_book(update: Update, context: ContextTypes.DE
     # A deep link is only a command, never an entitlement. Send only to the owner's private chat.
     if not user or not chat or not message or chat.type != "private" or chat.id != user.id:
         return
-    if not owns_full_passport(user):
+    if not owns_full_passport(user) and not free_ru_passport_enabled():
         await message.reply_text("Паспорт можно читать бесплатно в приложении. PDF доступен тем, у кого он уже открыт.")
         return
     payload = get_cached_webapp_payload(user.id) or {}
@@ -2717,14 +2720,14 @@ async def _send_requested_passport_book(update: Update, context: ContextTypes.DE
         return
     context.user_data["passport_book_pending"] = True
     try:
-        await message.reply_text("Собираю книгу с твоим портретом и главами паспорта…")
+        await message.reply_text("Собираю твой PDF: портрет, паспорт и личные коды…")
         pdf = await asyncio.to_thread(_passport_book_bytes, identity)
         if not pdf.startswith(b"%PDF-"):
             raise ValueError("invalid pdf")
         await context.bot.send_document(
             chat_id=user.id,
             document=InputFile(pdf, filename="Паспорт_души.pdf"),
-            caption="Твой портрет и девять глав «Паспорта души».",
+            caption="Портрет, паспорт и личные коды.",
             read_timeout=60, write_timeout=60,
         )
     except Exception:
@@ -5366,6 +5369,7 @@ async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE, identi
                 _uid, update=update,
                 prefix="Твой Паспорт души готов. Открой его бесплатно в приложении.",
             )
+            await send_pdf_report(update, fio, birth_date, pdf_sections, calc_snapshot)
             return
 
         if is_en():
