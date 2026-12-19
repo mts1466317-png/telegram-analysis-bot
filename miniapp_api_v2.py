@@ -150,7 +150,7 @@ def build_miniapp_payload(passport: dict, is_paid: bool = False, *, free_reading
     для 4 вкладок TG Mini App:
       1. today    — Ежедневный ритм (всегда бесплатно — Retention)
       2. passport — 7 слоёв (для free: Слой 1 + 1-я карточка Слоя 4 открыты, остальные — тизеры)
-      3. pair     — Точка входа в модуль совместимости
+      3. pair     — Духовная близость пары
       4. pdf      — Статус полного PDF-разбора и кнопка скачивания/покупки
     """
     full_reading = is_paid or free_reading

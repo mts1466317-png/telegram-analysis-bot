@@ -405,7 +405,7 @@ def api_codes():
 
 @app.route("/api/pair-closeness", methods=["POST"])
 def api_pair_closeness():
-    """Духовная близость по кодам. Текущий разбор пары этот маршрут не меняет."""
+    """Духовная близость по личному числу и цифрам кода."""
     payload = request.get_json(silent=True) or {}
     try:
         result = soul_closeness.compare_from_payload(payload)

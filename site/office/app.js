@@ -585,34 +585,7 @@ function renderPassportReading() {
 }
 
 function renderPairReading() {
-  const p = state.profile || {};
-  const field = (id, label, value, placeholder) => `
-    <div class="field"><label for="${id}">${esc(label)}</label>
-      <input id="${id}" type="text" value="${esc(value)}" placeholder="${esc(placeholder)}" autocomplete="off" spellcheck="false">
-    </div>`;
-  return `<form id="docPairForm" class="reading-form">
-      <h2 class="reading-h">${tr("Совместимость пары", "Pair compatibility")}</h2>
-      <div class="reading-people">
-        <div>
-          <h3>${tr("Вы", "You")}</h3>
-          ${field("doc-p1-last", tr("Фамилия", "Surname"), p.last || "", "")}
-          ${field("doc-p1-first", tr("Имя", "First name"), p.first || "", "")}
-          ${field("doc-p1-middle", tr("Отчество", "Middle name"), p.middle || "", "")}
-          ${field("doc-p1-date", tr("Дата рождения", "Date of birth"), profileDate(), "16.07.2000")}
-        </div>
-        <div>
-          <h3>${tr("Второй человек", "The other person")}</h3>
-          ${field("doc-p2-last", tr("Фамилия", "Surname"), "", "")}
-          ${field("doc-p2-first", tr("Имя", "First name"), "", "")}
-          ${field("doc-p2-middle", tr("Отчество", "Middle name"), "", "")}
-          ${field("doc-p2-date", tr("Дата рождения", "Date of birth"), "", "03.11.1995")}
-        </div>
-      </div>
-      <button class="btn solid" type="submit">${tr("Собрать разбор", "Assemble the reading")}</button>
-      <p id="doc-pair-status" class="reading-date"></p>
-      <div id="doc-pair-cards" class="reading-stack"></div>
-    </form>
-    ${renderClosenessReading(p)}`;
+  return renderClosenessReading(state.profile || {});
 }
 
 const closenessForm = {
@@ -1174,11 +1147,6 @@ function renderReading(id) {
   return renderPdfReading();
 }
 
-function docPerson(prefix) {
-  const read = (part) => $(`#doc-${prefix}-${part}`)?.value.trim() || "";
-  return { last: read("last"), first: read("first"), middle: read("middle"), date: read("date") };
-}
-
 function bindReading(id) {
   if (id === "codes") {
     bindCodesForm();
@@ -1260,49 +1228,6 @@ function bindReading(id) {
   }
   if (id === "pair") {
     bindClosenessForm();
-    $("#docPairForm")?.addEventListener("submit", async (event) => {
-      event.preventDefault();
-      const status = $("#doc-pair-status");
-      if (status) status.textContent = tr("Собираем разбор…", "Assembling the reading…");
-      try {
-        const response = await fetch("/api/compatibility", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ person_1: docPerson("p1"), person_2: docPerson("p2") }),
-        });
-        const data = await response.json();
-        if (!response.ok || !Array.isArray(data.axes) || data.axes.length < 3) {
-          if (status) status.textContent = data.error || tr("Проверьте оба имени и обе даты.", "Check both names and both dates.");
-          return;
-        }
-        if (status) status.textContent = "";
-        const root = $("#doc-pair-cards");
-        const titles = { path: tr("Путь", "Path"), emotional: tr("Эмоциональный резонанс", "Emotional resonance"), daily: tr("Быт и опора", "Home and support") };
-        root.innerHTML = (data.axes || []).map((axis) => `<article class="pair-card reading-card">
-            <h3>${esc(titles[axis.id] || axis.title || "")}</h3>
-            ${readingBlock(tr("Как проявляется", "How it shows up"), axis.manifestation)}
-            ${readingBlock(tr("Риски", "Risks"), axis.risks)}
-            ${readingBlock(tr("Рекомендации", "Recommendations"), axis.recommendations)}
-          </article>`).join("") + `<div class="form-actions"><button class="btn solid" id="docPairPdf" type="button">${tr("Скачать PDF-разбор пары", "Download the pair PDF")}</button></div>`;
-        $("#docPairPdf")?.addEventListener("click", () => {
-          if (!state.paid || !state.accessCode) {
-            toast(tr("PDF-разбор пары открывается вместе с полным Паспортом Души.", "The pair PDF opens together with the full Soul Passport."), "err");
-            setTab("pdf");
-            return;
-          }
-          const first = docPerson("p1");
-          const second = docPerson("p2");
-          const query = new URLSearchParams({
-            code: state.accessCode,
-            p1_last: first.last, p1_first: first.first, p1_middle: first.middle, p1_date: first.date,
-            p2_last: second.last, p2_first: second.first, p2_middle: second.middle, p2_date: second.date,
-          });
-          window.open("/api/compatibility/pdf?" + query.toString(), "_blank", "noopener");
-        });
-      } catch (err) {
-        if (status) status.textContent = tr("Разбор сейчас не собрался.", "The reading could not be assembled.");
-      }
-    });
   }
   if (id === "brand") {
     $("#docBrandForm")?.addEventListener("submit", async (event) => {
@@ -2154,126 +2079,12 @@ function faq() {
   const items = [
     [tr("Это гороскоп?", "Is this a horoscope?"), tr("Нет. Документ собирается из имени и даты рождения. Это инструмент самопознания, не предсказание.", "No. The document is assembled from the name and the date of birth. It is a tool of self-knowledge, not a prediction.")],
     [tr("Что открыто сразу?", "What is open at once?"), tr("Вкладка «Сегодня», ядро паспорта, форма пары и код бренда. Остальные слои и PDF открываются после подтверждения оплаты.", "The Today tab, the core of the passport, the pair form, and the brand code. The remaining layers and the PDF open after payment is confirmed.")],
-    [tr("Где пара и бренд?", "Where are the pair and the brand?"), tr("Во вкладках документа. Совместимость пары также собрана отдельным окном ниже на странице.", "In the document tabs. Pair compatibility is also collected in a separate window further down the page.")],
+    [tr("Где пара и бренд?", "Where are the pair and the brand?"), tr("Во вкладках документа. Духовная близость пары считается во вкладке «Пара».", "In the document tabs. Spiritual closeness of the pair is calculated in the Pair tab.")],
     [tr("Где хранятся данные?", "Where is the data kept?"), tr("Имя и дата остаются в этом браузере. На сервер они уходят, чтобы собрать текст паспорта.", "The name and the date stay in this browser. They are sent to the server to assemble the passport text.")],
   ];
   const root = $("#faq");
   if (!root) return;
   root.innerHTML = items.map(([q, a]) => `<div class="qa"><button type="button">${esc(q)}<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg></button><div class="a"><div><p>${esc(a)}</p></div></div></div>`).join("");
-}
-
-function pairPerson(prefix) {
-  return {
-    last: $("#" + prefix + "Last").value,
-    first: $("#" + prefix + "First").value,
-    middle: $("#" + prefix + "Middle").value,
-    d: Number($("#" + prefix + "Day").value),
-    m: Number($("#" + prefix + "Month").value),
-    y: Number($("#" + prefix + "Year").value),
-  };
-}
-
-function renderPairCards(report) {
-  const root = $("#pairResult");
-  if (!root) return;
-  const titles = {
-    path: tr("Путь", "Path"),
-    emotional: tr("Эмоциональный резонанс", "Emotional resonance"),
-    daily: tr("Быт и опора", "Home and support"),
-  };
-  const how = tr("Как проявляется", "How it shows up");
-  const risks = tr("Риски", "Risks");
-  const advice = tr("Рекомендации", "Recommendations");
-  const cards = (report.axes || []).map((axis) => `<article class="pair-card">
-      <h3>${esc(titles[axis.id] || axis.title || "")}</h3>
-      <p class="pair-k">${esc(how)}</p><p>${esc(axis.manifestation || "")}</p>
-      <p class="pair-k">${esc(risks)}</p><p>${esc(axis.risks || "")}</p>
-      <p class="pair-k">${esc(advice)}</p><p>${esc(axis.recommendations || "")}</p>
-    </article>`).join("");
-  root.hidden = false;
-  root.innerHTML = `${cards}<div class="form-actions"><button class="btn solid" id="pairPdf" type="button">${tr("Скачать PDF-разбор пары", "Download the pair PDF")}</button><button class="btn ghost" id="pairShare" type="button">${tr("Поделиться разбором пары", "Share the pair reading")}</button></div>`;
-  $("#pairPdf").addEventListener("click", () => {
-    if (!state.paid || !state.accessCode) {
-      toast(tr("PDF-разбор пары открывается вместе с полным Паспортом Души.", "The pair PDF opens together with the full Soul Passport."), "err");
-      return;
-    }
-    const first = pairPerson("p1");
-    const second = pairPerson("p2");
-    const query = new URLSearchParams({
-      code: state.accessCode,
-      p1_last: first.last,
-      p1_first: first.first,
-      p1_middle: first.middle || "",
-      p1_d: first.d,
-      p1_m: first.m,
-      p1_y: first.y,
-      p2_last: second.last,
-      p2_first: second.first,
-      p2_middle: second.middle || "",
-      p2_d: second.d,
-      p2_m: second.m,
-      p2_y: second.y,
-    });
-    window.open("/api/compatibility/pdf?" + query.toString(), "_blank", "noopener");
-  });
-  $("#pairShare").addEventListener("click", async () => {
-    const text = report.share_text || report.share_summary || "";
-    const link = report.bot_url || OFFICE.botUrl || "";
-    if (navigator.share) {
-      try {
-        await navigator.share({ text, url: link });
-        return;
-      } catch (err) {
-        if (err && err.name === "AbortError") return;
-      }
-    }
-    try {
-      await navigator.clipboard.writeText(text);
-      toast(tr("Текст разбора скопирован", "The reading text is copied."));
-    } catch (err) {
-      toast(tr("Не удалось скопировать текст", "The text could not be copied."), "err");
-    }
-  });
-}
-
-function bindPair() {
-  const form = $("#pairForm");
-  if (!form) return;
-  fillDateSelects($("#p1Day"), $("#p1Month"), $("#p1Year"), state.profile || null);
-  fillDateSelects($("#p2Day"), $("#p2Month"), $("#p2Year"), null);
-  if (state.profile) {
-    $("#p1Last").value = state.profile.last || "";
-    $("#p1First").value = state.profile.first || "";
-    $("#p1Middle").value = state.profile.middle || "";
-  }
-  form.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    const button = $("#pairSubmit");
-    button.disabled = true;
-    try {
-      const response = await fetch("/api/compatibility", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ person_1: pairPerson("p1"), person_2: pairPerson("p2") }),
-      });
-      const data = await response.json();
-      if (!response.ok || !Array.isArray(data.axes) || data.axes.length < 3) {
-        toast(data.error || tr("Проверьте оба имени и обе даты.", "Check both names and both dates."), "err");
-        return;
-      }
-      const empty = data.axes.some((axis) => !axis.manifestation || !axis.risks || !axis.recommendations);
-      if (empty) {
-        toast(tr("Разбор собрался не полностью.", "The reading came back incomplete."), "err");
-        return;
-      }
-      renderPairCards(data);
-      $("#pairResult").scrollIntoView({ behavior: "smooth", block: "start" });
-    } catch (err) {
-      toast(tr("Разбор сейчас не собрался.", "The reading could not be assembled."), "err");
-    } finally {
-      button.disabled = false;
-    }
-  });
 }
 
 function bind() {
@@ -2459,7 +2270,7 @@ function applyEnglishPage() {
   if (titleWord) titleWord.textContent = "Soul";
   setText("#chancellery .l2 em", "Passport");
   setText(".hero-sub", "A document issued once — and for life.");
-  setText(".hero-p", "A name and a date of birth become a document: today's rhythm, seven passport layers, pair compatibility, a brand code, and a PDF. Not a prediction and not a horoscope — a tool of self-knowledge.");
+  setText(".hero-p", "A name and a date of birth become a document: today's rhythm, seven passport layers, spiritual closeness of a pair, a brand code, and a PDF. Not a prediction and not a horoscope — a tool of self-knowledge.");
   const heroBtns = $$("#chancellery .hero-cta a");
   if (heroBtns[0]) heroBtns[0].textContent = "File a petition";
   if (heroBtns[1]) heroBtns[1].textContent = "Open the document";
@@ -2585,7 +2396,7 @@ function applyEnglishPage() {
     const lines = [
       "Today's rhythm: the stage, the year, the month, and the day",
       "The core at once, the remaining layers after confirmation",
-      "Pair compatibility and the brand code",
+      "Spiritual closeness of the pair and the brand code",
       "Risks and recommendations on the open cards",
       "A PDF in the browser after confirmation",
       "The same tabs in the Telegram app",
@@ -2638,27 +2449,16 @@ function applyEnglishPage() {
     if (span) span.textContent = row[1];
   });
   const pairH = $("#pair h2");
-  if (pairH) pairH.innerHTML = "Pair <em>compatibility</em>";
-  setText("#pairEyebrow", "Pair window · form 7-Σ");
-  setText("#pairLead", "Two names and two dates. Three cards: path, emotional resonance, home and support.");
-  setText("#pairYou", "You");
-  setText("#pairThem", "The other person");
-  setText("#pairSubmit", "Assemble the reading");
-  $$("#pair .field label").forEach((el, i) => {
-    const copy = ["Surname", "First name", "Middle name ", "Date of birth", "Surname", "First name", "Middle name ", "Date of birth"][i];
-    if (!copy) return;
-    if (el.firstChild && el.firstChild.nodeType === Node.TEXT_NODE) el.firstChild.textContent = copy;
-  });
-  $("#p2Last").placeholder = "Brown";
-  $("#p2First").placeholder = "Anna";
-  $("#p2Middle").placeholder = "Marie";
+  if (pairH) pairH.innerHTML = "Spiritual <em>closeness</em>";
+  setText("#pairEyebrow", "Pair window");
+  setText("#pairLead", "Comparison of personal numbers and code digits of two people opens in the Pair tab of the document.");
   $$("footer h5").forEach((el, i) => {
     el.textContent = ["Heavenly Chancellery", "Windows", "Order"][i] || el.textContent;
   });
   const footP = $("footer p");
   if (footP) footP.textContent = "A Soul Passport is a tool of self-knowledge. It is not a prediction and not medical, legal, or financial advice.";
   const footLinks = $$("footer .foot a");
-  ["File a petition", "Document", "Access", "Physical edition", "Compatibility", "Protocol", "Bot"].forEach((name, i) => {
+  ["File a petition", "Document", "Access", "Physical edition", "Spiritual closeness", "Protocol", "Bot"].forEach((name, i) => {
     if (footLinks[i]) footLinks[i].textContent = name;
   });
   const botLink = $$("footer a[href*='t.me']")[0];
@@ -2705,7 +2505,6 @@ async function main() {
     toast(tr("Тексты сфер не загрузились. Числа всё равно считаются.", "The sphere texts did not load. The numbers are still calculated."), "err");
   }
   fillDateSelects($("#iDay"), $("#iMonth"), $("#iYear"), state.profile || null);
-  bindPair();
   if (state.profile) {
     $("#iLast").value = state.profile.last || "";
     $("#iFirst").value = state.profile.first || "";
