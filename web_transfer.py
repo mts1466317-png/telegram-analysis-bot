@@ -10,6 +10,13 @@ import psycopg2
 def settings():
     amount = os.getenv("WEB_TRANSFER_RUB", "3333")
     details = os.getenv("WEB_TRANSFER_DETAILS", "").strip()
+    if os.getenv("WEB_TRANSFER_BANK") == "sber":
+        recipient = os.getenv("WEB_TRANSFER_RECIPIENT", "").strip()
+        card = re.sub(r"[ -]", "", os.getenv("WEB_TRANSFER_CARD", ""))
+        if not recipient or not details or not re.fullmatch(r"[0-9]{16}(?:[0-9]{3})?", card):
+            return None
+        grouped = " ".join(card[i:i+4] for i in range(0, len(card), 4))
+        details = f"Сбербанк\nПолучатель: {recipient}\nКарта: {grouped}\n{details}"
     if (os.getenv("WEB_TRANSFER_ENABLED") == "1" and os.getenv("DATABASE_URL")
             and re.fullmatch("[1-9][0-9]{0,5}", amount) and details):
         return int(amount), details

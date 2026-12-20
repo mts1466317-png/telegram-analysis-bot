@@ -1547,10 +1547,11 @@ async function showBuy() {
       if (code !== state.accessCode || state.paid) throw Error("profile");
       box.innerHTML = `<h3>Перевод · ${esc(String(data.rub))} ₽</h3>
         <p style="white-space:pre-wrap">${esc(data.details)}</p>
-        <p>Укажите номер заказа в комментарии к переводу
+        <p>Сверьте банк и имя получателя. Если данные отличаются или нет поля для сообщения, свяжитесь с поддержкой до оплаты.</p>
+        <p>В сообщении получателю укажите только номер заказа
         <strong>${esc(data.reference)}</strong></p>
         <button class="btn sm" id="copyRef">Скопировать номер заказа</button>
-        <p>Переведите сумму один раз. Сохраните этот браузер и данные сайта.
+        <p>Переведите сумму один раз. Вернитесь на эту страницу в том же браузере и не очищайте данные сайта.
         После ручной проверки поступления здесь откроются паспорт и PDF.</p>`;
       $("#copyRef").onclick = () => copyText(data.reference);
       watchAccess();

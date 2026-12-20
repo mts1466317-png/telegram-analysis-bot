@@ -42,3 +42,16 @@ def test_transfer(tmp_path, monkeypatch):
     with pytest.raises(psycopg2.IntegrityError):
         web_transfer.confirm(other, 3333, "tx1")
     assert not site_pass.load_site_pass(b)["paid"]
+
+
+def test_sber(monkeypatch):
+    for key, value in dict(DATABASE_URL="unused", WEB_TRANSFER_ENABLED="1",
+                           WEB_TRANSFER_BANK="sber", WEB_TRANSFER_DETAILS="Support",
+                           WEB_TRANSFER_RECIPIENT="Test", WEB_TRANSFER_CARD="invalid").items():
+        monkeypatch.setenv(key, value)
+    monkeypatch.delenv("WEB_TRANSFER_RUB", raising=False)
+    assert web_transfer.settings() is None
+    monkeypatch.setenv("WEB_TRANSFER_CARD", "0000 0000 0000 0000")
+    assert web_transfer.settings() == (3333, "Сбербанк\nПолучатель: Test\nКарта: 0000 0000 0000 0000\nSupport")
+    monkeypatch.delenv("WEB_TRANSFER_RECIPIENT")
+    assert web_transfer.settings() is None
