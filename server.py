@@ -625,8 +625,8 @@ def _miniapp_passport(payload: dict) -> dict:
 def api_miniapp_promo():
     payload = request.get_json(silent=True) or {}
     promo = str(payload.get("promo") or "").strip().lower()
-    expected = "egor" if is_en() else "егор"
-    if promo != expected:
+    expected = os.getenv("WEB_PROMO_CODE", "").strip().lower()
+    if not expected or promo != expected:
         message = "That code does not open the passport." if is_en() else "Этот код не открывает паспорт."
         return jsonify({"error": message}), 400
     try:
@@ -1000,8 +1000,8 @@ def office_promo():
     payload = request.get_json(silent=True) or {}
     promo = str(payload.get("promo") or "").strip().lower()
     code = str(payload.get("code") or "").strip()
-    expected = "egor" if is_en() else "егор"
-    if promo != expected:
+    expected = os.getenv("WEB_PROMO_CODE", "").strip().lower()
+    if not expected or promo != expected:
         message = "That code does not open the passport." if is_en() else "Этот код не открывает паспорт."
         return _no_store(jsonify({"error": message})), 400
     if not redeem_site_promo(code):
@@ -1020,7 +1020,7 @@ def office_full(code: str):
 
 @app.route("/mysoulpassport/boot.js", methods=["GET"])
 def office_boot():
-    body = "window.OFFICE=" + json.dumps(office_boot_payload(), ensure_ascii=False) + ";"
+    body = "window.OFFICE=" + json.dumps(dict(office_boot_payload(), promo=bool(os.getenv("WEB_PROMO_CODE", "").strip())), ensure_ascii=False) + ";"
     response = Response(body, mimetype="application/javascript")
     response.headers["Cache-Control"] = "no-store"
     return response

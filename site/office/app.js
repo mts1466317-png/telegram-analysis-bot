@@ -6,10 +6,14 @@ const TAU = Math.PI * 2;
 const pad = (n, l = 2) => String(n).padStart(l, "0");
 const MASTERS = new Set([11, 22, 33, 44, 55, 66, 77, 88, 99]);
 const KEY = "souloffice.v1";
-const PRICE = "3 333 ₽";
+const PRICE = "";
 const BOT_URL = "https://t.me/GodStatistics_bot";
-const OFFICE = window.OFFICE || { locale: "ru", pay: "card", price: PRICE, botUrl: BOT_URL };
+const OFFICE = window.OFFICE || { locale: "ru", pay: "bot", price: PRICE, botUrl: BOT_URL };
 const EN = OFFICE.locale === "en";
+
+const REGION = EN ? (navigator.languages || [navigator.language]).find(
+  lang => /^en-(US|GB|AU)$/i.test(lang)) || "en-GB" : "ru-RU";
+const US = REGION.toLowerCase() === "en-us";
 function tr(ru, en) { return EN ? en : ru; }
 
 const LETTER_RU = { 1: "АИСЪ", 2: "БЙТЫ", 3: "ВКУЬ", 4: "ГЛФЭ", 5: "ДМХЮ", 6: "ЕНЦЯ", 7: "ЁОЧ", 8: "ЖПШ", 9: "ЗРЩ" };
@@ -209,7 +213,7 @@ function updateStatus() {
     t.textContent = tr("Прошение не подано", "No petition yet");
     d.style.background = "#69719b";
     d.style.boxShadow = "none";
-    cta.textContent = tr("Подать прошение", "File a petition");
+    cta.textContent = tr("Подать прошение", "Create my passport");
   } else if (!state.paid) {
     t.textContent = tr("Базовая версия выдана", "Basic version issued");
     d.style.background = "#ff9f1c";
@@ -808,8 +812,8 @@ function renderPdfReading() {
       <p class="reading-price">${esc(pay.price || "")}</p>
       <p>${esc(pdf.cta_subtitle || "")}</p>
       ${card}
-      <div class="form-actions"><button class="btn solid" id="docPdfBot" type="button">${tr("Я оплатил в боте", "I paid in the bot")}</button></div>
-      <form id="pdfPromo" class="promo-form"><label for="pdfPromoCode">${tr("Промокод", "Promo code")}</label><input id="pdfPromoCode" type="text" autocomplete="off" spellcheck="false" placeholder="${tr("егор", "egor")}"><button class="btn sm" type="submit">${tr("Открыть паспорт", "Open the passport")}</button><p></p></form>
+      <div class="form-actions"><button class="btn solid" id="docPdfBot" type="button">${tr("Я оплатил в боте", "Continue to Telegram")}</button></div>
+      <form style="${OFFICE.promo ? "" : "display:none"}" id="pdfPromo" class="promo-form"><label for="pdfPromoCode">${tr("Промокод", "Promo code")}</label><input id="pdfPromoCode" type="text" autocomplete="off" spellcheck="false" placeholder=""><button class="btn sm" type="submit">${tr("Открыть паспорт", "Open the passport")}</button><p></p></form>
     </article>`;
 }
 
@@ -1314,7 +1318,7 @@ function renderPassport() {
   const panel = $("#p-reading");
   if (!panel) return;
   if (!state.profile) {
-    panel.innerHTML = `<div class="pad"><p class="lead">${tr("Подайте прошение — документ соберётся из фамилии, имени, отчества и даты.", "File a petition. The document is assembled from the surname, first name, middle name, and date.")}</p></div>`;
+    panel.innerHTML = `<div class="pad"><p class="lead">${tr("Подайте прошение — документ соберётся из фамилии, имени, отчества и даты.", "Create my passport. The document is assembled from the surname, first name, middle name, and date.")}</p></div>`;
     return;
   }
   if (!reading) {
@@ -1467,13 +1471,13 @@ async function redeemPromo(event) {
   const input = form.querySelector("input");
   const status = form.querySelector("p");
   if (!state.profile) {
-    toast(tr("Сначала подайте прошение", "File a petition first"), "err");
+    toast(tr("Сначала подайте прошение", "Enter your name and date of birth first"), "err");
     return;
   }
   try {
     await ensureAccessCode();
   } catch (err) {
-    if (status) status.textContent = tr("Сначала подайте прошение.", "File a petition first.");
+    if (status) status.textContent = tr("Сначала подайте прошение.", "Enter your name and date of birth first.");
     return;
   }
   try {
@@ -1497,7 +1501,7 @@ async function redeemPromo(event) {
 
 async function openBotPayment() {
   if (!state.profile) {
-    toast(tr("Сначала подайте прошение", "File a petition first"), "err");
+    toast(tr("Сначала подайте прошение", "Enter your name and date of birth first"), "err");
     return;
   }
   try {
@@ -2019,7 +2023,7 @@ function clock() {
   const el = $("#clockTxt");
   if (!el) return;
   const tick = () => {
-    el.textContent = new Date().toLocaleTimeString(EN ? "en-GB" : "ru-RU", { hour: "2-digit", minute: "2-digit" });
+    el.textContent = new Date().toLocaleTimeString(REGION, { hour: "2-digit", minute: "2-digit" });
   };
   tick();
   setInterval(tick, 30000);
@@ -2186,7 +2190,7 @@ function bind() {
   $("#cfClose").addEventListener("click", () => closeModal("confirm"));
   $("#coClose").addEventListener("click", () => closeModal("checkout"));
   $("#shareBtn").addEventListener("click", async () => {
-    if (!state.profile) { toast(tr("Сначала подайте прошение", "File a petition first"), "err"); return; }
+    if (!state.profile) { toast(tr("Сначала подайте прошение", "Enter your name and date of birth first"), "err"); return; }
     const q = new URLSearchParams({
       last: state.profile.last,
       first: state.profile.first,
@@ -2251,29 +2255,29 @@ function applyEnglishPage() {
   if (!EN) return;
   $$("[data-tab='atlas']").forEach((el) => { el.hidden = true; });
   document.documentElement.lang = "en";
-  document.title = "Soul Passport · Heavenly Chancellery";
+  document.title = "Soul Passport | Personal numerology reading";
   const meta = document.querySelector('meta[name="description"]');
-  if (meta) meta.setAttribute("content", "The Heavenly Chancellery issues a Soul Passport: today's rhythm, seven chapters, and a PDF.");
+  if (meta) meta.setAttribute("content", "Explore a personal numerology reading based on your name and birth date. Preview your first chapter for free.");
   setText(".brand-txt b", "Soul Passport");
   setText(".brand-txt span", "Heavenly Chancellery");
   $("#navlinks").setAttribute("aria-label", "Sections");
-  ["Chancellery", "Protocol", "Petition", "Passport", "Access", "Physical"].forEach((name, i) => {
+  ["Home", "How it works", "Start", "My reading", "Full access", "Print edition"].forEach((name, i) => {
     const link = $$("#navlinks a")[i];
     if (link) link.textContent = name;
   });
-  setText("#chancellery .eyebrow", "Registry of souls · desk VII · petition window");
+  setText("#chancellery .eyebrow", "Personal numerology reading");
   const titleWord = $("#chancellery .l1:not(.l2) span");
   if (titleWord) titleWord.textContent = "Soul";
   setText("#chancellery .l2 em", "Passport");
-  setText(".hero-sub", "A document issued once — and for life.");
-  setText(".hero-p", "A name and a date of birth become a document: today's rhythm, seven passport layers, spiritual closeness of a pair, a brand code, and a PDF. Not a prediction and not a horoscope — a tool of self-knowledge.");
+  setText(".hero-sub", "What feels like you?");
+  setText(".hero-p", "Explore patterns in your name and birth date. Read your first chapter for free, then decide what rings true. Use it for reflection, not prediction.");
   const heroBtns = $$("#chancellery .hero-cta a");
-  if (heroBtns[0]) heroBtns[0].textContent = "File a petition";
-  if (heroBtns[1]) heroBtns[1].textContent = "Open the document";
+  if (heroBtns[0]) heroBtns[0].textContent = "Create my passport";
+  if (heroBtns[1]) heroBtns[1].textContent = "View my reading";
   const chips = $$("#chancellery .hero-meta .chip");
   if (chips[0]) chips[0].lastChild.textContent = " Registry open";
   if (chips[1]) chips[1].firstChild.textContent = "Records: ";
-  if (chips[2]) chips[2].firstChild.textContent = "Chancellery time: ";
+  if (chips[2]) chips[2].firstChild.textContent = "Local time: ";
   const sealA = document.querySelector('textPath[href="#sealPathA"]');
   if (sealA) sealA.textContent = "ISSUED FOR LIFE · HEAVENLY CHANCELLERY · ISSUED FOR LIFE · HEAVENLY CHANCELLERY · ";
   const sealB = document.querySelector('textPath[href="#sealPathB"]');
@@ -2282,7 +2286,7 @@ function applyEnglishPage() {
   if (sealC) sealC.textContent = "EDITION OF 300 · NAME ENGRAVED · SOLSTICE · ";
   $$(".float-doc").forEach((el, i) => {
     const copy = [
-      ["FORM 7-Δ", "petition for issue"],
+      ["FORM 7-Δ", "reading request"],
       ["MARK", "term: ∞"],
       ["EDITION 300", "physical passport"],
     ][i];
@@ -2291,15 +2295,15 @@ function applyEnglishPage() {
     if (b) b.textContent = copy[0];
     el.lastChild.textContent = copy[1];
   });
-  setText("#protocol .eyebrow", "Issue protocol");
+  setText("#protocol .eyebrow", "How it works");
   const protoH = $("#protocol h2");
-  if (protoH) protoH.innerHTML = "Four windows<br><em>of one chancellery</em>";
+  if (protoH) protoH.innerHTML = "From your name<br><em>to your reading</em>";
   const steps = $$("#protocol .step");
   const stepCopy = [
-    ["Window 01", "Free", "Petition", "Surname, first name, middle name, and date of birth. No email and no password."],
-    ["Window 02", "Instant", "Calculation", ["Today's rhythm and the first chapter of the passport open at once.", "The other chapters wait until payment is confirmed."]],
-    ["Window 03", "Basic version", "Document in hand", "Five tabs: Today, Passport, Pair, Brand, and PDF. The pair and the brand are assembled at once."],
-    ["Window 04", "One payment", "Full access", "After confirmation in Telegram the remaining layers and the PDF open on the site. The same reading is in the bot and in the app."],
+    ["Step 01", "Free", "Enter your details", "Use your first and last names and your date of birth. Your middle name is optional."],
+    ["Step 02", "Instant", "Calculation", ["Today's rhythm and the first chapter of the passport open at once.", "The other chapters wait until payment is confirmed."]],
+    ["Step 03", "Basic version", "Explore your reading", "Five tabs: Today, Passport, Pair, Brand, and PDF. The pair and the brand are assembled at once."],
+    ["Step 04", "One payment", "Full access", "After confirmation in Telegram the remaining layers and the PDF open on the site. The same reading is in the bot and in the app."],
   ];
   steps.forEach((step, i) => {
     const row = stepCopy[i];
@@ -2314,14 +2318,14 @@ function applyEnglishPage() {
       if (texts[n]) p.textContent = texts[n];
     });
   });
-  setText("#registry .eyebrow", "Reception window · form 7-Δ");
+  setText("#registry .eyebrow", "Your details");
   const regH = $("#registry h2");
-  if (regH) regH.innerHTML = "Petition for a <em>Soul Passport</em>";
-  setText("#registry .lead", "As in your official document.");
+  if (regH) regH.innerHTML = "Create your <em>Soul Passport</em>";
+  setText("#registry .lead", "Use the spelling on your ID. Your name and date of birth are used for the reading.");
   setText("#registry h3", "Application");
   const formNote = $("#registry .form-head p");
-  if (formNote) formNote.textContent = "Every field is checked here";
-  setText("#fLast label", "Surname");
+  if (formNote) formNote.textContent = "Check your spelling and birth date before continuing.";
+  setText("#fLast label", US ? "Last name" : "Surname");
   setText("#fFirst label", "First name");
   const midLabel = $("#fMiddle label");
   if (midLabel) midLabel.innerHTML = "Middle name <span>— if you have one</span>";
@@ -2329,14 +2333,14 @@ function applyEnglishPage() {
   const consent = $("#fConsent span");
   if (consent) consent.textContent = "I understand that a Soul Passport is a tool of self-reflection, not a prediction and not medical advice.";
   const actions = $$("#regForm .form-actions .btn");
-  if (actions[0]) actions[0].textContent = "File a petition";
+  if (actions[0]) actions[0].textContent = "Create my passport";
   if (actions[1]) actions[1].textContent = "Example: Maleev";
   const formNo = $(".form-no");
   if (formNo) formNo.innerHTML = "FORM 7-Δ<br>REGISTRY OF SOULS<br><span id=\"formDate\">—</span>";
-  setText("#fLast .err", "Enter the surname in letters");
+  setText("#fLast .err", "Enter your last name");
   setText("#fFirst .err", "Enter the first name in letters");
   setText("#fMiddle .err", "Letters, a space, and a hyphen only");
-  setText("#fDob .err", "Choose a real date");
+  setText("#fDob .err", "Check the day, month and year");
   ["Day", "Month", "Year"].forEach((name, i) => {
     const sel = [$("#iDay"), $("#iMonth"), $("#iYear")][i];
     if (sel) sel.setAttribute("aria-label", name);
@@ -2364,16 +2368,16 @@ function applyEnglishPage() {
     const input = $("input", promo);
     const button = $("button", promo);
     if (label) label.textContent = "Promo code";
-    if (input) input.placeholder = "egor";
+    if (input) input.placeholder = "";
     if (button) button.textContent = "Open the passport";
   }
   setText("#shareBtn", "Link");
-  setText("#newBtn", "New petition");
-  setText("#access .eyebrow", "Chancellery till");
+  setText("#newBtn", "New reading");
+  setText("#access .eyebrow", "Full access");
   const accH = $("#access h2");
   if (accH) accH.innerHTML = "One payment. <em>Site, bot, and app.</em>";
   const accLead = $("#access .lead");
-  if (accLead) accLead.textContent = `One payment of ${OFFICE.price}. The button opens the bot with the name and date already filled in. Telegram Stars confirms it there. When the payment is confirmed, the remaining passport layers and the PDF open on this page.`;
+  if (accLead) accLead.textContent = `Pay ${OFFICE.price} once in Telegram. Continuing sends your name and birth date to the bot. Return here after payment to read all chapters and download your PDF.`;
   ["On the site", "In the bot", "In the app"].forEach((name, i) => {
     const card = $$("#access .unlock")[i];
     if (!card) return;
@@ -2403,7 +2407,7 @@ function applyEnglishPage() {
   const payCopies = $("#access .price-card .form-actions");
   if (payMeta) payMeta.remove();
   if (payCopies) payCopies.remove();
-  setText("#buyBtn", "Open my Soul Passport");
+  setText("#buyBtn", "Continue to Telegram");
   const heads = $$(".cmp th");
   ["Section", "On the site", "In the bot"].forEach((name, i) => { if (heads[i]) heads[i].textContent = name; });
   const rows = [
@@ -2454,7 +2458,7 @@ function applyEnglishPage() {
   const footP = $("footer p");
   if (footP) footP.textContent = "A Soul Passport is a tool of self-knowledge. It is not a prediction and not medical, legal, or financial advice.";
   const footLinks = $$("footer .foot a");
-  ["File a petition", "Document", "Access", "Physical edition", "Spiritual closeness", "Protocol", "Bot"].forEach((name, i) => {
+  ["Create my passport", "Document", "Access", "Physical edition", "Spiritual closeness", "Protocol", "Bot"].forEach((name, i) => {
     if (footLinks[i]) footLinks[i].textContent = name;
   });
   const botLink = $$("footer a[href*='t.me']")[0];
@@ -2462,7 +2466,7 @@ function applyEnglishPage() {
   const footB = $$(".foot-b span");
   if (footB[0]) footB[0].textContent = "The name stays in the browser";
   if (footB[1]) footB[1].textContent = "Registry of souls · desk VII";
-  setText("#issuing .iss-sub", "The chancellery is calculating");
+  setText("#issuing .iss-sub", "Preparing your reading");
   setText("#issuing h3", "The passport is being assembled");
   ["Letters of the name", "Seven layers", "Today's rhythm", "Document"].forEach((name, i) => {
     const span = $$("#issSteps span")[i];
@@ -2473,8 +2477,8 @@ function applyEnglishPage() {
   setText("#checkout .modal-h b", "Till");
   $("#checkout").setAttribute("aria-label", "Payment");
   $("#coClose").setAttribute("aria-label", "Close");
-  setText("#confirm .modal-h b", "New petition");
-  $("#confirm").setAttribute("aria-label", "New petition");
+  setText("#confirm .modal-h b", "New reading");
+  $("#confirm").setAttribute("aria-label", "New reading");
   $("#cfClose").setAttribute("aria-label", "Close");
   const confirmLead = $("#confirm .lead");
   if (confirmLead) confirmLead.textContent = "The current document will be erased from this browser.";
@@ -2485,6 +2489,12 @@ function applyEnglishPage() {
 
 async function main() {
   applyEnglishPage();
+  if (!OFFICE.promo) $("#promoForm").style.display = "none";
+  if (EN) {
+    document.documentElement.lang = REGION;
+    if (US) $("#iDay").before($("#iMonth"));
+    for (const key of ["Day", "Month", "Year"]) $("#i" + key).setAttribute("aria-label", key);
+  }
   load();
   fromQuery();
   accessFromQuery();
@@ -2507,7 +2517,7 @@ async function main() {
     $("#iMiddle").value = state.profile.middle || "";
     $("#iConsent").checked = true;
   }
-  $("#formDate").textContent = new Date().toLocaleDateString(EN ? "en-GB" : "ru-RU");
+  $("#formDate").textContent = new Date().toLocaleDateString(REGION);
   $("#priceVal").textContent = EN ? OFFICE.price : "В Telegram";
   faq();
   bind();

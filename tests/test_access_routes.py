@@ -254,8 +254,12 @@ def test_site_form_then_paid_pdf():
     code = opened.get_json()["code"]
     unpaid = client.get(f"/mysoulpassport/pdf/{code}")
     assert unpaid.status_code == 403
-    promo = "egor" if os.environ["APP_LOCALE"] == "en" else "егор"
-    paid = client.post("/mysoulpassport/promo", json={"code": code, "promo": promo})
+    from unittest.mock import patch
+    promo = "test-only-promo"
+    with patch.dict(os.environ, WEB_PROMO_CODE=""):
+        assert client.post("/mysoulpassport/promo", json={"code": code, "promo": promo}).status_code == 400
+    with patch.dict(os.environ, WEB_PROMO_CODE=promo):
+        paid = client.post("/mysoulpassport/promo", json={"code": code, "promo": promo})
     assert paid.status_code == 200
     pdf = client.get(f"/mysoulpassport/pdf/{code}")
     assert pdf.status_code == 200
