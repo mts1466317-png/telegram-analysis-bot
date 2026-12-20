@@ -43,6 +43,7 @@ from site_pass import init_site_pass
 from app_locale import free_ru_passport_enabled, get_locale, is_en
 from payment_config import manual_card_number
 import web_transfer
+import transfer_review
 
 print("📌 boot server.py (env_token resolver v2026-04-19)")
 print(f"📌 APP_LOCALE={get_locale()}")
@@ -130,6 +131,7 @@ tg_app.add_handler(CommandHandler("practitioner_grant", practitioner_grant_cmd))
 tg_app.add_handler(CommandHandler("practitioner_revoke", practitioner_revoke_cmd))
 tg_app.add_handler(CommandHandler("practitioner_status", practitioner_status_cmd))
 tg_app.add_handler(CommandHandler("practitioner_list", practitioner_list_cmd))
+tg_app.add_handler(CallbackQueryHandler(transfer_review.handler(ADMIN_ID), pattern=r"^wt:(check|yes|no):[a-f0-9]{24}$"))
 tg_app.add_handler(CallbackQueryHandler(admin_payment_callback, pattern=r"^(approve|reject)_\d+$"))
 tg_app.add_handler(CallbackQueryHandler(portal_callback_router, pattern=r"^(portal_|launcher_|map_|library_|path_|community_|circle_|practice_|support_|daily_|guide_|channel_|continue_)"))
 tg_app.add_handler(CallbackQueryHandler(main_menu_callback))
@@ -811,7 +813,7 @@ def office_boot_payload() -> dict:
         stars = passport_star_price()
         price = f"{stars:,}".replace(",", "\u00a0") + " Stars"
         return {"locale": "en", "pay": "stars", "price": price, "botUrl": PUBLIC_BOT_URL}
-    config = web_transfer.settings()
+    config = web_transfer.settings() if _webhook_secret else None
     if config:
         return {"locale": "ru", "pay": "transfer", "price": f"{config[0]} ₽"}
     pay = _public_pay()
@@ -820,7 +822,7 @@ def office_boot_payload() -> dict:
 
 @app.post("/mysoulpassport/transfer")
 def office_transfer():
-    config = web_transfer.settings()
+    config = web_transfer.settings() if _webhook_secret else None
     if is_en() or not config:
         return "", 404
     key = client_key(request.remote_addr, request.headers.get("X-Real-IP"))
@@ -836,6 +838,38 @@ def office_transfer():
     if not row:
         return "", 409
     return _no_store(jsonify(reference=row[0], rub=row[1], details=config[1]))
+
+
+@app.post("/mysoulpassport/transfer/report")
+def report_transfer():
+    if is_en() or not _webhook_secret or not web_transfer.settings():
+        return "", 404
+    key = client_key(request.remote_addr, request.headers.get("X-Real-IP"))
+    if not allow(f"report:{key}", limit=6):
+        return "", 429
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return "", 400
+    ref, code = data.get("reference"), data.get("code")
+    if not isinstance(ref, str) or not isinstance(code, str) or len(ref) != 14 or len(code) != 12:
+        return "", 400
+    source = "Threads" if data.get("source") == "threads" else "Сайт"
+    try:
+        result = transfer_review.reserve(code, ref, source)
+        if result is None:
+            return "", 409
+        if isinstance(result, str):
+            return jsonify(status=result)
+        ticket, rub = result
+        try:
+            _run_on_loop(transfer_review.notify(tg_app.bot, ADMIN_ID, ref, rub, ticket, source), timeout=15)
+        except Exception:
+            transfer_review.delivery(ticket, "failed")
+            return "", 503
+        transfer_review.delivery(ticket, "pending")
+        return jsonify(status="pending")
+    except Exception:
+        return "", 503
 
 
 def _trim_office_bodies(source: dict, full: bool) -> dict:

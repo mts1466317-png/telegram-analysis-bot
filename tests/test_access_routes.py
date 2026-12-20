@@ -599,3 +599,55 @@ def test_transfer_route(monkeypatch):
         monkeypatch.setenv("APP_LOCALE", region)
         assert client.post(url, json={}).status_code == 404
         assert server.office_boot_payload()["pay"] == "stars"
+
+
+def test_transfer_report_admin(tmp_path, monkeypatch):
+    import pytest
+    from types import SimpleNamespace as NS
+    from unittest.mock import AsyncMock
+    import site_pass
+    pg = pytest.importorskip("pgserver").get_server(tmp_path / "review")
+    reset_limits()
+    monkeypatch.setenv("DATABASE_URL", pg.get_uri())
+    monkeypatch.setenv("APP_LOCALE", "ru")
+    monkeypatch.setenv("WEB_TRANSFER_ENABLED", "1")
+    monkeypatch.setenv("WEB_TRANSFER_DETAILS", "Test")
+    monkeypatch.setattr(site_pass, "_STORE_READY", False)
+    monkeypatch.setattr(site_pass, "_STORE_ENABLED", False)
+    send = AsyncMock()
+    monkeypatch.setattr(type(server.tg_app.bot), "send_message", send)
+    monkeypatch.setattr(server, "_run_on_loop", lambda coro, timeout: asyncio.run(coro))
+    client = server.app.test_client()
+    profile = dict(first="Анна", last="Примерова", middle="", d=3, m=4, y=1990)
+    code = client.post("/mysoulpassport/handoff", json=profile).get_json()["code"]
+    assert client.get(f"/mysoulpassport/pdf/{code}").status_code == 403
+    url = "/mysoulpassport/transfer"
+    ref = client.post(url, json={"code": code}).get_json()["reference"]
+    payload = dict(reference=ref, code=code, source="threads")
+    assert client.post(url+"/report", json=dict(payload,code="000000000000")).status_code == 409
+    for _ in range(2):
+        assert client.post(url+"/report", json=payload).get_json()["status"] == "pending"
+    send.assert_awaited_once()
+    msg = send.await_args.kwargs
+    assert msg["chat_id"] == server.ADMIN_ID and ref in msg["text"] and "Threads" in msg["text"]
+    assert code not in msg["text"]
+    button = msg["reply_markup"].inline_keyboard[0][0].callback_data
+    review = server.transfer_review.handler(server.ADMIN_ID)
+    q = NS(from_user=NS(id=1), message=NS(chat=NS(id=server.ADMIN_ID)),
+           data=button.replace("check","yes"), answer=AsyncMock(),
+           edit_message_reply_markup=AsyncMock(), edit_message_text=AsyncMock())
+    def click():
+        asyncio.run(review(NS(callback_query=q), None))
+    click()
+    assert not site_pass.load_site_pass(code)["paid"]
+    q.from_user.id = server.ADMIN_ID
+    q.data = button
+    click()
+    assert not site_pass.load_site_pass(code)["paid"]
+    q.data = q.edit_message_reply_markup.await_args.kwargs["reply_markup"].inline_keyboard[0][0].callback_data
+    click()
+    assert site_pass.load_site_pass(code)["paid"]
+    assert client.get(f"/mysoulpassport/access/{code}").get_json()["paid"]
+    assert client.get(f"/mysoulpassport/pdf/{code}").data.startswith(b"%PDF")
+    assert server.transfer_review.decide(button.split(":")[-1], True) is None
+    assert client.post(url+"/report", json=payload).status_code == 409

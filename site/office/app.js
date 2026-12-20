@@ -1552,7 +1552,32 @@ async function showBuy() {
         <strong>${esc(data.reference)}</strong></p>
         <button class="btn sm" id="copyRef">Скопировать номер заказа</button>
         <p>Переведите сумму один раз. Вернитесь на эту страницу в том же браузере и не очищайте данные сайта.
-        После ручной проверки поступления здесь откроются паспорт и PDF.</p>`;
+        Нажмите «Я оплатил». После проверки здесь откроются паспорт и PDF.</p>
+        <button class="btn solid" id="reportTransfer" type="button">Я оплатил</button>
+        <p role="status" id="transferStatus"></p>`;
+      const report = $("#reportTransfer");
+      const status = $("#transferStatus");
+      report.onclick = async () => {
+        report.disabled = true;
+        status.textContent = "Проверяем статус заявки…";
+        try {
+          const response = await fetch("/mysoulpassport/transfer/report", {
+            method: "POST", headers: {"Content-Type":"application/json"},
+            body: JSON.stringify({code, reference: data.reference, source: sessionStorage.getItem("passportSource")})
+          });
+          if (!response.ok) throw Error("report");
+          const result = await response.json();
+          status.textContent = result.status === "pending"
+            ? "Заявка передана на проверку. Повторно платить не нужно."
+            : result.status === "declined"
+            ? "Перевод пока не найден. Свяжитесь с поддержкой и назовите номер заказа. Повторно не платите."
+            : "Заявка отправляется. Проверьте статус через две минуты.";
+          report.textContent = result.status === "declined" ? "Повторить заявку через 10 минут" : "Проверить заявку";
+          await refreshAccess();
+        } catch {
+          status.textContent = "Не удалось проверить заявку. Повторите запрос позже или сообщите поддержке номер заказа. Не платите повторно.";
+        } finally { report.disabled = false; }
+      };
       $("#copyRef").onclick = () => copyText(data.reference);
       watchAccess();
     } catch {
@@ -1576,14 +1601,15 @@ async function refreshAccess() {
 
 async function loadPaidPassport(note) {
   if (!state.accessCode || state.paid) return;
+  const requestedCode = state.accessCode;
   let data;
   try {
-    const res = await fetch("/mysoulpassport/access/" + state.accessCode, { cache: "no-store" });
+    const res = await fetch("/mysoulpassport/access/" + requestedCode, { cache: "no-store" });
     data = await res.json();
   } catch (e) {
     return;
   }
-  if (!data.paid || !data.reading) return;
+  if (requestedCode !== state.accessCode || !data.paid || !data.reading) return;
   reading = data.reading;
   state.paid = true;
   if (data.profile) state.profile = data.profile;
@@ -2518,6 +2544,9 @@ function applyEnglishPage() {
 }
 
 async function main() {
+  if (new URLSearchParams(location.search).get("utm_source") === "threads") {
+    try { sessionStorage.setItem("passportSource", "threads"); } catch {}
+  }
   applyEnglishPage();
   if (!OFFICE.promo) $("#promoForm").style.display = "none";
   if (TRANSFER) {
