@@ -15,7 +15,7 @@ _SUPPORTED = {"ru", "en"}
 
 def get_locale() -> str:
     raw = (os.getenv("APP_LOCALE") or os.getenv("BOT_LOCALE") or "ru").strip().lower()
-    if raw in ("eng", "english", "en-us", "en_us"):
+    if raw in ("eng", "english") or raw.replace("_", "-") in ("en-us", "en-gb", "en-au"):
         return "en"
     if raw in ("rus", "russian", "ru-ru", "ru_ru"):
         return "ru"

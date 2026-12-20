@@ -254,8 +254,12 @@ def test_site_form_then_paid_pdf():
     code = opened.get_json()["code"]
     unpaid = client.get(f"/mysoulpassport/pdf/{code}")
     assert unpaid.status_code == 403
-    promo = "egor" if os.environ["APP_LOCALE"] == "en" else "егор"
-    paid = client.post("/mysoulpassport/promo", json={"code": code, "promo": promo})
+    from unittest.mock import patch
+    promo = "test-only-promo"
+    with patch.dict(os.environ, WEB_PROMO_CODE=""):
+        assert client.post("/mysoulpassport/promo", json={"code": code, "promo": promo}).status_code == 400
+    with patch.dict(os.environ, WEB_PROMO_CODE=promo):
+        paid = client.post("/mysoulpassport/promo", json={"code": code, "promo": promo})
     assert paid.status_code == 200
     pdf = client.get(f"/mysoulpassport/pdf/{code}")
     assert pdf.status_code == 200
@@ -576,3 +580,22 @@ def test_passport_book_bytes_render_real_pdf_without_a_network(monkeypatch):
         {"last":"Тестова","first":"Мария","middle":"Алексеевна","day":21,"month":4,"year":1993}
     )
     assert data.startswith(b"%PDF-") and len(data) > 20_000
+
+
+def test_transfer_route(monkeypatch):
+    reset_limits()
+    client = server.app.test_client()
+    monkeypatch.setenv("WEB_TRANSFER_ENABLED", "1")
+    monkeypatch.setenv("WEB_TRANSFER_RUB", "1990")
+    monkeypatch.setenv("WEB_TRANSFER_DETAILS", "Demo bank")
+    monkeypatch.setenv("DATABASE_URL", "unused")
+    monkeypatch.setattr(server.web_transfer, "order", lambda code, amount: ("SP123", amount))
+    url = "/mysoulpassport/transfer"
+    monkeypatch.setenv("APP_LOCALE", "ru")
+    response = client.post(url, json={"code": "0123456789ab"})
+    assert response.get_json() == {"rub": 1990, "reference": "SP123", "details": "Demo bank"}
+    assert response.cache_control.no_store
+    for region in ("en-US", "en-GB", "en-AU"):
+        monkeypatch.setenv("APP_LOCALE", region)
+        assert client.post(url, json={}).status_code == 404
+        assert server.office_boot_payload()["pay"] == "stars"

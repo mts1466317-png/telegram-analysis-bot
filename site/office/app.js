@@ -6,10 +6,14 @@ const TAU = Math.PI * 2;
 const pad = (n, l = 2) => String(n).padStart(l, "0");
 const MASTERS = new Set([11, 22, 33, 44, 55, 66, 77, 88, 99]);
 const KEY = "souloffice.v1";
-const PRICE = "3 333 ₽";
+const PRICE = "";
 const BOT_URL = "https://t.me/GodStatistics_bot";
-const OFFICE = window.OFFICE || { locale: "ru", pay: "card", price: PRICE, botUrl: BOT_URL };
+const OFFICE = window.OFFICE || { locale: "ru", pay: "bot", price: PRICE, botUrl: BOT_URL };
 const EN = OFFICE.locale === "en";
+const TRANSFER = !EN && OFFICE.pay === "transfer";
+const REGION = EN ? (navigator.languages || [navigator.language]).find(
+  lang => /^en-(US|GB|AU)$/i.test(lang)) || "en-GB" : "ru-RU";
+const US = REGION.toLowerCase() === "en-us";
 function tr(ru, en) { return EN ? en : ru; }
 
 const LETTER_RU = { 1: "АИСЪ", 2: "БЙТЫ", 3: "ВКУЬ", 4: "ГЛФЭ", 5: "ДМХЮ", 6: "ЕНЦЯ", 7: "ЁОЧ", 8: "ЖПШ", 9: "ЗРЩ" };
@@ -209,7 +213,7 @@ function updateStatus() {
     t.textContent = tr("Прошение не подано", "No petition yet");
     d.style.background = "#69719b";
     d.style.boxShadow = "none";
-    cta.textContent = tr("Подать прошение", "File a petition");
+    cta.textContent = tr("Подать прошение", "Create my passport");
   } else if (!state.paid) {
     t.textContent = tr("Базовая версия выдана", "Basic version issued");
     d.style.background = "#ff9f1c";
@@ -797,6 +801,7 @@ function renderPdfReading() {
       <button class="btn solid" id="docPdfDownload" type="button">${tr("Скачать Паспорт души", "Download the Soul Passport")}</button>
     </article>`;
   }
+  if (TRANSFER) return '<button class="btn solid" id="docPdfBot" type="button">Оплатить переводом</button>';
   const card = pay.method === "card"
     ? `<p class="reading-k">${tr("Банк", "Bank")}</p><p>${esc(pay.bank || "Сбербанк")}</p>
        <p class="reading-k">${tr("Карта", "Card")}</p><p>${esc(pay.card || "")}</p>
@@ -808,8 +813,8 @@ function renderPdfReading() {
       <p class="reading-price">${esc(pay.price || "")}</p>
       <p>${esc(pdf.cta_subtitle || "")}</p>
       ${card}
-      <div class="form-actions"><button class="btn solid" id="docPdfBot" type="button">${tr("Я оплатил в боте", "I paid in the bot")}</button></div>
-      <form id="pdfPromo" class="promo-form"><label for="pdfPromoCode">${tr("Промокод", "Promo code")}</label><input id="pdfPromoCode" type="text" autocomplete="off" spellcheck="false" placeholder="${tr("егор", "egor")}"><button class="btn sm" type="submit">${tr("Открыть паспорт", "Open the passport")}</button><p></p></form>
+      <div class="form-actions"><button class="btn solid" id="docPdfBot" type="button">${tr("Я оплатил в боте", "Continue to Telegram")}</button></div>
+      <form style="${OFFICE.promo ? "" : "display:none"}" id="pdfPromo" class="promo-form"><label for="pdfPromoCode">${tr("Промокод", "Promo code")}</label><input id="pdfPromoCode" type="text" autocomplete="off" spellcheck="false" placeholder=""><button class="btn sm" type="submit">${tr("Открыть паспорт", "Open the passport")}</button><p></p></form>
     </article>`;
 }
 
@@ -1275,7 +1280,7 @@ function bindReading(id) {
     $("#docCopyCard")?.addEventListener("click", () => {
       copyText(String(reading?.pay?.card || "").replace(/\s/g, ""), tr("Номер карты скопирован", "Card number copied"));
     });
-    $("#docPdfBot")?.addEventListener("click", openBotPayment);
+    $("#docPdfBot")?.addEventListener("click", TRANSFER ? showBuy : openBotPayment);
     $("#pdfPromo")?.addEventListener("submit", redeemPromo);
   }
 }
@@ -1314,7 +1319,7 @@ function renderPassport() {
   const panel = $("#p-reading");
   if (!panel) return;
   if (!state.profile) {
-    panel.innerHTML = `<div class="pad"><p class="lead">${tr("Подайте прошение — документ соберётся из фамилии, имени, отчества и даты.", "File a petition. The document is assembled from the surname, first name, middle name, and date.")}</p></div>`;
+    panel.innerHTML = `<div class="pad"><p class="lead">${tr("Подайте прошение — документ соберётся из фамилии, имени, отчества и даты.", "Create my passport. The document is assembled from the surname, first name, middle name, and date.")}</p></div>`;
     return;
   }
   if (!reading) {
@@ -1467,13 +1472,13 @@ async function redeemPromo(event) {
   const input = form.querySelector("input");
   const status = form.querySelector("p");
   if (!state.profile) {
-    toast(tr("Сначала подайте прошение", "File a petition first"), "err");
+    toast(tr("Сначала подайте прошение", "Enter your name and date of birth first"), "err");
     return;
   }
   try {
     await ensureAccessCode();
   } catch (err) {
-    if (status) status.textContent = tr("Сначала подайте прошение.", "File a petition first.");
+    if (status) status.textContent = tr("Сначала подайте прошение.", "Enter your name and date of birth first.");
     return;
   }
   try {
@@ -1497,7 +1502,7 @@ async function redeemPromo(event) {
 
 async function openBotPayment() {
   if (!state.profile) {
-    toast(tr("Сначала подайте прошение", "File a petition first"), "err");
+    toast(tr("Сначала подайте прошение", "Enter your name and date of birth first"), "err");
     return;
   }
   try {
@@ -1525,7 +1530,35 @@ async function openBotPayment() {
   }
 }
 
-function showBuy() {
+async function showBuy() {
+  if (TRANSFER) {
+    if (!state.profile) return toast("Сначала заполните анкету", "err");
+    const box = $("#coBody");
+    box.textContent = "Готовим заказ…";
+    openModal("checkout");
+    try {
+      const code = await ensureAccessCode();
+      const response = await fetch("/mysoulpassport/transfer", {
+        method: "POST", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({code})
+      });
+      if (!response.ok) throw Error("order");
+      const data = await response.json();
+      if (code !== state.accessCode || state.paid) throw Error("profile");
+      box.innerHTML = `<h3>Перевод · ${esc(String(data.rub))} ₽</h3>
+        <p style="white-space:pre-wrap">${esc(data.details)}</p>
+        <p>Укажите номер заказа в комментарии к переводу
+        <strong>${esc(data.reference)}</strong></p>
+        <button class="btn sm" id="copyRef">Скопировать номер заказа</button>
+        <p>Переведите сумму один раз. Сохраните этот браузер и данные сайта.
+        После ручной проверки поступления здесь откроются паспорт и PDF.</p>`;
+      $("#copyRef").onclick = () => copyText(data.reference);
+      watchAccess();
+    } catch {
+      box.textContent = "Не удалось проверить заказ. Не переводите деньги повторно. Обновите страницу.";
+    }
+    return;
+  }
   $("#coBody").innerHTML = checkoutHTML();
   openModal("checkout");
   $("#payBotBtn").addEventListener("click", openBotPayment);
@@ -2019,7 +2052,7 @@ function clock() {
   const el = $("#clockTxt");
   if (!el) return;
   const tick = () => {
-    el.textContent = new Date().toLocaleTimeString(EN ? "en-GB" : "ru-RU", { hour: "2-digit", minute: "2-digit" });
+    el.textContent = new Date().toLocaleTimeString(REGION, { hour: "2-digit", minute: "2-digit" });
   };
   tick();
   setInterval(tick, 30000);
@@ -2186,7 +2219,7 @@ function bind() {
   $("#cfClose").addEventListener("click", () => closeModal("confirm"));
   $("#coClose").addEventListener("click", () => closeModal("checkout"));
   $("#shareBtn").addEventListener("click", async () => {
-    if (!state.profile) { toast(tr("Сначала подайте прошение", "File a petition first"), "err"); return; }
+    if (!state.profile) { toast(tr("Сначала подайте прошение", "Enter your name and date of birth first"), "err"); return; }
     const q = new URLSearchParams({
       last: state.profile.last,
       first: state.profile.first,
@@ -2210,7 +2243,7 @@ function bind() {
     }
     toast(tr("Полный PDF открывается в браузере после оплаты", "The full PDF opens in the browser after payment"), "info");
     if (EN) setTab("pdf");
-    else openBotPayment();
+    else showBuy();
   });
   $("#promoForm")?.addEventListener("submit", redeemPromo);
   document.addEventListener("keydown", (e) => {
@@ -2268,7 +2301,7 @@ function applyEnglishPage() {
   setText(".hero-sub", "A document issued once — and for life.");
   setText(".hero-p", "A name and a date of birth become a document: today's rhythm, seven passport layers, spiritual closeness of a pair, a brand code, and a PDF. Not a prediction and not a horoscope — a tool of self-knowledge.");
   const heroBtns = $$("#chancellery .hero-cta a");
-  if (heroBtns[0]) heroBtns[0].textContent = "File a petition";
+  if (heroBtns[0]) heroBtns[0].textContent = "Create my passport";
   if (heroBtns[1]) heroBtns[1].textContent = "Open the document";
   const chips = $$("#chancellery .hero-meta .chip");
   if (chips[0]) chips[0].lastChild.textContent = " Registry open";
@@ -2316,12 +2349,12 @@ function applyEnglishPage() {
   });
   setText("#registry .eyebrow", "Reception window · form 7-Δ");
   const regH = $("#registry h2");
-  if (regH) regH.innerHTML = "Petition for a <em>Soul Passport</em>";
-  setText("#registry .lead", "As in your official document.");
+  if (regH) regH.innerHTML = "Create your <em>Soul Passport</em>";
+  setText("#registry .lead", "Use the spelling on your ID. Your name and date of birth are used for the reading.");
   setText("#registry h3", "Application");
   const formNote = $("#registry .form-head p");
   if (formNote) formNote.textContent = "Every field is checked here";
-  setText("#fLast label", "Surname");
+  setText("#fLast label", US ? "Last name" : "Surname");
   setText("#fFirst label", "First name");
   const midLabel = $("#fMiddle label");
   if (midLabel) midLabel.innerHTML = "Middle name <span>— if you have one</span>";
@@ -2329,7 +2362,7 @@ function applyEnglishPage() {
   const consent = $("#fConsent span");
   if (consent) consent.textContent = "I understand that a Soul Passport is a tool of self-reflection, not a prediction and not medical advice.";
   const actions = $$("#regForm .form-actions .btn");
-  if (actions[0]) actions[0].textContent = "File a petition";
+  if (actions[0]) actions[0].textContent = "Create my passport";
   if (actions[1]) actions[1].textContent = "Example: Maleev";
   const formNo = $(".form-no");
   if (formNo) formNo.innerHTML = "FORM 7-Δ<br>REGISTRY OF SOULS<br><span id=\"formDate\">—</span>";
@@ -2364,12 +2397,12 @@ function applyEnglishPage() {
     const input = $("input", promo);
     const button = $("button", promo);
     if (label) label.textContent = "Promo code";
-    if (input) input.placeholder = "egor";
+    if (input) input.placeholder = "";
     if (button) button.textContent = "Open the passport";
   }
   setText("#shareBtn", "Link");
-  setText("#newBtn", "New petition");
-  setText("#access .eyebrow", "Chancellery till");
+  setText("#newBtn", "New reading");
+  setText("#access .eyebrow", "Full access");
   const accH = $("#access h2");
   if (accH) accH.innerHTML = "One payment. <em>Site, bot, and app.</em>";
   const accLead = $("#access .lead");
@@ -2454,7 +2487,7 @@ function applyEnglishPage() {
   const footP = $("footer p");
   if (footP) footP.textContent = "A Soul Passport is a tool of self-knowledge. It is not a prediction and not medical, legal, or financial advice.";
   const footLinks = $$("footer .foot a");
-  ["File a petition", "Document", "Access", "Physical edition", "Spiritual closeness", "Protocol", "Bot"].forEach((name, i) => {
+  ["Create my passport", "Document", "Access", "Physical edition", "Spiritual closeness", "Protocol", "Bot"].forEach((name, i) => {
     if (footLinks[i]) footLinks[i].textContent = name;
   });
   const botLink = $$("footer a[href*='t.me']")[0];
@@ -2473,8 +2506,8 @@ function applyEnglishPage() {
   setText("#checkout .modal-h b", "Till");
   $("#checkout").setAttribute("aria-label", "Payment");
   $("#coClose").setAttribute("aria-label", "Close");
-  setText("#confirm .modal-h b", "New petition");
-  $("#confirm").setAttribute("aria-label", "New petition");
+  setText("#confirm .modal-h b", "New reading");
+  $("#confirm").setAttribute("aria-label", "New reading");
   $("#cfClose").setAttribute("aria-label", "Close");
   const confirmLead = $("#confirm .lead");
   if (confirmLead) confirmLead.textContent = "The current document will be erased from this browser.";
@@ -2485,6 +2518,18 @@ function applyEnglishPage() {
 
 async function main() {
   applyEnglishPage();
+  if (!OFFICE.promo) $("#promoForm").style.display = "none";
+  if (TRANSFER) {
+    $("#access h2").textContent = "Полный паспорт и PDF на сайте";
+    $("#access .price-sub").textContent = "Разовый перевод · ручная проверка";
+    $$("#access .unlock").slice(1).forEach(el => el.style.display = "none");
+    $("#access .incl li:last-child").style.display = "none";
+  }
+  if (EN) {
+    document.documentElement.lang = REGION;
+    if (US) $("#iDay").before($("#iMonth"));
+    for (const key of ["Day", "Month", "Year"]) $("#i" + key).setAttribute("aria-label", key);
+  }
   load();
   fromQuery();
   accessFromQuery();
@@ -2507,8 +2552,8 @@ async function main() {
     $("#iMiddle").value = state.profile.middle || "";
     $("#iConsent").checked = true;
   }
-  $("#formDate").textContent = new Date().toLocaleDateString(EN ? "en-GB" : "ru-RU");
-  $("#priceVal").textContent = EN ? OFFICE.price : "В Telegram";
+  $("#formDate").textContent = new Date().toLocaleDateString(REGION);
+  $("#priceVal").textContent = EN || TRANSFER ? OFFICE.price : "В Telegram";
   faq();
   bind();
   bindNav();

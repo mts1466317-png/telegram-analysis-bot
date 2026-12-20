@@ -42,6 +42,7 @@ from site_pass import init_site_pass
 # По этому маркеру в логах видно, что задеплоена актуальная версия (не старый server.py:27)
 from app_locale import free_ru_passport_enabled, get_locale, is_en
 from payment_config import manual_card_number
+import web_transfer
 
 print("📌 boot server.py (env_token resolver v2026-04-19)")
 print(f"📌 APP_LOCALE={get_locale()}")
@@ -625,8 +626,8 @@ def _miniapp_passport(payload: dict) -> dict:
 def api_miniapp_promo():
     payload = request.get_json(silent=True) or {}
     promo = str(payload.get("promo") or "").strip().lower()
-    expected = "egor" if is_en() else "егор"
-    if promo != expected:
+    expected = os.getenv("WEB_PROMO_CODE", "").strip().lower()
+    if not expected or promo != expected:
         message = "That code does not open the passport." if is_en() else "Этот код не открывает паспорт."
         return jsonify({"error": message}), 400
     try:
@@ -810,7 +811,31 @@ def office_boot_payload() -> dict:
         stars = passport_star_price()
         price = f"{stars:,}".replace(",", "\u00a0") + " Stars"
         return {"locale": "en", "pay": "stars", "price": price, "botUrl": PUBLIC_BOT_URL}
-    return {"locale": "ru", "pay": "card", "price": "3 333 ₽", "botUrl": PUBLIC_BOT_URL}
+    config = web_transfer.settings()
+    if config:
+        return {"locale": "ru", "pay": "transfer", "price": f"{config[0]} ₽"}
+    pay = _public_pay()
+    return {"locale": "ru", "pay": pay["method"], "price": pay.get("price", ""), "botUrl": PUBLIC_BOT_URL}
+
+
+@app.post("/mysoulpassport/transfer")
+def office_transfer():
+    config = web_transfer.settings()
+    if is_en() or not config:
+        return "", 404
+    key = client_key(request.remote_addr, request.headers.get("X-Real-IP"))
+    if not allow(f"transfer:{key}", limit=20):
+        return "", 429
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return "", 400
+    try:
+        row = web_transfer.order(data.get("code"), config[0])
+    except Exception:
+        return "", 503
+    if not row:
+        return "", 409
+    return _no_store(jsonify(reference=row[0], rub=row[1], details=config[1]))
 
 
 def _trim_office_bodies(source: dict, full: bool) -> dict:
@@ -1000,8 +1025,8 @@ def office_promo():
     payload = request.get_json(silent=True) or {}
     promo = str(payload.get("promo") or "").strip().lower()
     code = str(payload.get("code") or "").strip()
-    expected = "egor" if is_en() else "егор"
-    if promo != expected:
+    expected = os.getenv("WEB_PROMO_CODE", "").strip().lower()
+    if not expected or promo != expected:
         message = "That code does not open the passport." if is_en() else "Этот код не открывает паспорт."
         return _no_store(jsonify({"error": message})), 400
     if not redeem_site_promo(code):
@@ -1020,7 +1045,7 @@ def office_full(code: str):
 
 @app.route("/mysoulpassport/boot.js", methods=["GET"])
 def office_boot():
-    body = "window.OFFICE=" + json.dumps(office_boot_payload(), ensure_ascii=False) + ";"
+    body = "window.OFFICE=" + json.dumps(dict(office_boot_payload(), promo=bool(os.getenv("WEB_PROMO_CODE", "").strip())), ensure_ascii=False) + ";"
     response = Response(body, mimetype="application/javascript")
     response.headers["Cache-Control"] = "no-store"
     return response
