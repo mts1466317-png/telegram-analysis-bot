@@ -586,14 +586,14 @@ def test_transfer_route(monkeypatch):
     reset_limits()
     client = server.app.test_client()
     monkeypatch.setenv("WEB_TRANSFER_ENABLED", "1")
-    monkeypatch.setenv("WEB_TRANSFER_RUB", "1990")
+    monkeypatch.delenv("WEB_TRANSFER_RUB", raising=False)
     monkeypatch.setenv("WEB_TRANSFER_DETAILS", "Demo bank")
     monkeypatch.setenv("DATABASE_URL", "unused")
     monkeypatch.setattr(server.web_transfer, "order", lambda code, amount: ("SP123", amount))
     url = "/mysoulpassport/transfer"
     monkeypatch.setenv("APP_LOCALE", "ru")
     response = client.post(url, json={"code": "0123456789ab"})
-    assert response.get_json() == {"rub": 1990, "reference": "SP123", "details": "Demo bank"}
+    assert response.get_json() == {"rub": 3333, "reference": "SP123", "details": "Demo bank"}
     assert response.cache_control.no_store
     for region in ("en-US", "en-GB", "en-AU"):
         monkeypatch.setenv("APP_LOCALE", region)

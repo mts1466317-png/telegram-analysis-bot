@@ -8,7 +8,7 @@ import psycopg2
 
 
 def settings():
-    amount = os.getenv("WEB_TRANSFER_RUB", "")
+    amount = os.getenv("WEB_TRANSFER_RUB", "3333")
     details = os.getenv("WEB_TRANSFER_DETAILS", "").strip()
     if (os.getenv("WEB_TRANSFER_ENABLED") == "1" and os.getenv("DATABASE_URL")
             and re.fullmatch("[1-9][0-9]{0,5}", amount) and details):
