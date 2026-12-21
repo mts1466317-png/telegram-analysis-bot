@@ -70,8 +70,10 @@ def _task_html(layer: dict, card: dict) -> str:
         f'<h2><span class="dot"></span>{title}</h2>',
         f'<p class="lead">{escape(layer["lead"])}</p>',
     ]
+    # В главе о роде практическая часть начинается с жизненных ситуаций.
+    practice_start = "situations" if "situations" in card else "practice"
     for key, label in card.get("task_topics") or card["social_topics"]:
-        if key == "practice":
+        if key == practice_start:
             parts.append(f'<h2 class="practice"><span class="dot"></span>{title} · Практика</h2>')
         kind = {"risks": "risk", "recommendations": "rec", "integration": "integration"}.get(key, "how")
         parts.append(f'<section class="box {kind}"><h3>{escape(label)}</h3>')

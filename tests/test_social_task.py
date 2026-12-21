@@ -54,7 +54,7 @@ def test_social_task_from_name_to_screen_and_pdf(monkeypatch, number, planet, la
         source = drevo_library.block(key, calc[key])
         if source:
             assert old["layers"][i]["cards"][0]["manifestation"] == source["manifestation"]
-        if i not in (3, 7, 8) and (key, calc[key]) not in drevo_library._APP_TEXT:
+        if i not in (3, 4, 7, 8) and (key, calc[key]) not in drevo_library._APP_TEXT:
             assert passport["layers"][i] == old["layers"][i]
     assert "social_topics" not in old["layers"][7]["cards"][0]
 

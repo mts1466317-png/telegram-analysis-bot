@@ -741,6 +741,9 @@ const TOC_DESC = {
 };
 
 function tocDescription(section, id) {
+  if (id === "drevo_5" && section.cards?.[0]?.task_topics?.length) {
+    return section.cards[0].task_topics[0][1];
+  }
   if (id === "layer_2" && L.lang !== "en" && Array.isArray(section?.lines) && SPHERE_PREP[section.lines.length]) {
     return `сильные стороны и их уровень по ${SPHERE_PREP[section.lines.length]}`;
   }
