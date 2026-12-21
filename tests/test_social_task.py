@@ -46,9 +46,9 @@ def test_social_task_from_name_to_screen_and_pdf(monkeypatch, number, planet, la
     for key, title in card["social_topics"]:
         assert card[key].strip() and title in html
 
-    old = content_v2.build_narrative_passport(calc, expanded_social=False)
+    old = content_v2.build_narrative_passport(calc, expanded_tasks=False)
     for i, layer in enumerate(passport["layers"]):
-        if i != 7:
+        if i not in (3, 7, 8):
             assert layer == old["layers"][i]
     assert "social_topics" not in old["layers"][7]["cards"][0]
 

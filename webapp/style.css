@@ -1348,11 +1348,11 @@ details[open] > .code-stage-summary::after, .code-period[open] > summary::after,
 #passport-book-link { display: block; text-align: center; text-decoration: none; }
 
 /* Keep long chapters readable as the title sticks to the top edge. */
-.app-screen:has(.social-task) {
+.app-screen:has(.task-intro) {
   scroll-padding-top: calc(76px + env(safe-area-inset-top));
   scroll-padding-bottom: calc(84px + env(safe-area-inset-bottom));
 }
-.app-screen:has(.social-task) .app-header {
+.app-screen:has(.task-intro) .app-header {
   background: #090e29;
   box-shadow: 0 -32px #090e29;
 }

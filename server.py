@@ -501,7 +501,7 @@ def _miniapp_pdf_allowed(payload: dict) -> bool:
     return (not is_en()) and free_ru_passport_enabled()
 
 
-def _passport_pdf_bytes(person: dict, payload: dict | None = None, *, expanded_social=True) -> bytes:
+def _passport_pdf_bytes(person: dict, payload: dict | None = None, *, expanded_tasks=True) -> bytes:
     if is_en():
         _, passport = build_user_narrative(
             person["last"], person["first"], person["middle"], person["day"], person["month"], person["year"]
@@ -509,7 +509,7 @@ def _passport_pdf_bytes(person: dict, payload: dict | None = None, *, expanded_s
         return pdf_v2.build_pdf_bytes(passport, fonts_dir=os.path.join(os.path.dirname(__file__), "fonts"))
     extra = dict(person)
     extra["father_name"] = str((payload or {}).get("father_name") or person.get("father_name") or "")
-    return soul_passport_pdf.build_soul_passport_pdf_from_person(extra, expanded_social=expanded_social)
+    return soul_passport_pdf.build_soul_passport_pdf_from_person(extra, expanded_tasks=expanded_tasks)
 
 
 def _pdf_response(pdf_bytes: bytes, filename: str, ascii_name: str = "passport.pdf") -> Response:
@@ -928,7 +928,7 @@ def office_access(code: str):
     try:
         calc, full = build_user_narrative(
             profile["last"], profile["first"], profile["middle"], profile["d"], profile["m"], profile["y"],
-            expanded_social=False,
+            expanded_tasks=False,
         )
         passport = visible_narrative(full, paid)
         reading = _reading_payload(full, paid, calc)
@@ -954,7 +954,7 @@ def office_narrative():
             payload.get("d"),
             payload.get("m"),
             payload.get("y"),
-            expanded_social=False,
+            expanded_tasks=False,
         )
     except (TypeError, ValueError, KeyError):
         message = "Check the name and the date" if is_en() else "Проверьте имя и дату"
@@ -989,7 +989,7 @@ def office_pdf(code: str):
             "year": profile["y"],
             "father_name": profile.get("father_name") or "",
         }
-        pdf_bytes = _passport_pdf_bytes(person, expanded_social=False)
+        pdf_bytes = _passport_pdf_bytes(person, expanded_tasks=False)
     except (TypeError, ValueError, KeyError, OSError):
         message = "Check the name and the date" if is_en() else "Проверьте имя и дату"
         return _no_store(jsonify({"error": message})), 400
