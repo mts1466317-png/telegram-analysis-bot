@@ -80,7 +80,9 @@ def test_init_data_rejects_bad_input_without_raising():
     assert signed_user_id(bad_hash, "123456:TESTTOKEN", now=now) is None
 
 
-def test_golden_profiles():
+def test_golden_profiles(monkeypatch):
+    # Проверки старой методики с мастер-числами. У Древа свой набор полей и эталоны.
+    monkeypatch.setattr(numerology_v2, "FOUNDATION_ONLY", False)
     ivan = numerology_v2.calculate_passport("Тестов", "Иван", "Петрович", 11, 2, 2000, today=TODAY)
     assert ivan["consciousness"] == 11
     assert ivan["life_task"] == 6

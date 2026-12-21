@@ -629,6 +629,16 @@ function isPhysicalChapter(section) {
   return L.lang === "ru" && section?.id === "drevo_1";
 }
 
+function socialParagraphs(key, text) {
+  return text.split("\n\n").map((paragraph) => {
+    const separator = paragraph.indexOf(" — ");
+    const content = (key === "professions" || key === "practice") && separator > 0
+      ? `<strong>${escapeHtml(paragraph.slice(0, separator))}</strong>${escapeHtml(paragraph.slice(separator))}`
+      : escapeHtml(paragraph);
+    return `<p class="passport-reader-copy">${content}</p>`;
+  }).join("");
+}
+
 function renderPassportReadingCard(card, { hideTitle = false } = {}) {
   const fold = (label, content) => {
     const text = String(content || "");
@@ -637,6 +647,16 @@ function renderPassportReadingCard(card, { hideTitle = false } = {}) {
       <div class="passport-reader-fold-body"><p class="passport-reader-copy">${escapeHtml(text)}</p></div>
     </details>`;
   };
+  if (card.social_topics?.length) {
+    return card.social_topics.map(([key, label]) => {
+      const body = socialParagraphs(key, card[key]);
+      if (key === "task") {
+        return `<article class="passport-reader-main social-task"><h3>${escapeHtml(card.planet)} · ${escapeHtml(label)}</h3>${body}</article>`;
+      }
+      return `<details class="passport-reader-fold"><summary>${escapeHtml(label)}</summary>
+        <div class="passport-reader-fold-body">${body}</div></details>`;
+    }).join("");
+  }
   const manifestation = String(card.manifestation || "");
   const title = !hideTitle && card.title ? `<h3 class="passport-reader-card-title">${escapeHtml(card.title)}</h3>` : "";
   return `${title}${manifestation.trim() ? `<article class="passport-reader-main"><h3>${escapeHtml(L.how)}</h3>

@@ -162,13 +162,13 @@ def _foundation_meta(calc: dict) -> dict:
     }
 
 
-def _foundation_passport(calc: dict) -> dict:
+def _foundation_passport(calc: dict, *, expanded_social: bool) -> dict:
     """Девять разделов Древа. Старые слои сюда не подставляются."""
     from app_locale import is_en
 
     if is_en():
         return _foundation_passport_numbers(calc)
-    return _foundation_passport_drevo(calc)
+    return _foundation_passport_drevo(calc, expanded_social=expanded_social)
 
 
 def _foundation_passport_numbers(calc: dict) -> dict:
@@ -192,13 +192,18 @@ def _foundation_passport_numbers(calc: dict) -> dict:
     }
 
 
-def _foundation_passport_drevo(calc: dict) -> dict:
+def _foundation_passport_drevo(calc: dict, *, expanded_social: bool) -> dict:
     import drevo_library
+    import social_tasks
 
     layers = []
     for index, row in enumerate(drevo_library.SECTIONS, start=1):
         text = drevo_library.block(row["key"], calc.get(row["key"]))
-        if text is None:
+        lead = row["lead"]
+        if expanded_social and row["key"] == "social" and text is not None:
+            card = social_tasks.social_card(calc["social"])
+            lead = social_tasks.LEAD
+        elif text is None:
             card = {
                 "title": "",
                 "manifestation": "Недостаточно данных.",
@@ -217,7 +222,7 @@ def _foundation_passport_drevo(calc: dict) -> dict:
         layers.append({
             "id": f"drevo_{index}",
             "title": row["title"],
-            "lead": row["lead"],
+            "lead": lead,
             "cards": [card],
         })
     return {
@@ -253,7 +258,7 @@ def foundation_today_cards(calc: dict) -> list:
     return cards
 
 
-def build_narrative_passport(calc: dict, legacy_dicts: dict = None) -> dict:
+def build_narrative_passport(calc: dict, legacy_dicts: dict = None, *, expanded_social: bool = True) -> dict:
     """
     Собирает полный повествовательный «Паспорт души 2.0» (все 7 слоёв + синтез).
     `legacy_dicts` — опциональный словарь со ссылками на существующие словари из `bot.py`:
@@ -263,7 +268,7 @@ def build_narrative_passport(calc: dict, legacy_dicts: dict = None) -> dict:
     Если `legacy_dicts` не передан, используются встроенные фолбэки из новых словарей.
     """
     if calc.get("foundation_only"):
-        return _foundation_passport(calc)
+        return _foundation_passport(calc, expanded_social=expanded_social)
     legacy = legacy_dicts or {}
 
     def _legacy_or(name: str, title: str, num: int, fallback_dict: dict) -> dict:

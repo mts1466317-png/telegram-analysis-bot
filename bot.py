@@ -1680,11 +1680,13 @@ def narrative_legacy_dicts() -> dict:
     }
 
 
-def build_user_narrative(last, first, middle, day, month, year, today=None) -> tuple[dict, dict]:
+def build_user_narrative(last, first, middle, day, month, year, today=None, *, expanded_social=True) -> tuple[dict, dict]:
     if today is None:
         today = passport_today()
     calc = numerology_v2.calculate_passport(last, first, middle or "", int(day), int(month), int(year), today=today)
-    passport = content_v2.build_narrative_passport(calc, legacy_dicts=narrative_legacy_dicts())
+    passport = content_v2.build_narrative_passport(
+        calc, legacy_dicts=narrative_legacy_dicts(), expanded_social=expanded_social
+    )
     return calc, passport
 
 

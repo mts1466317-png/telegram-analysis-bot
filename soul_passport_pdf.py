@@ -62,10 +62,37 @@ def _box(kind: str, label: str, text: str) -> str:
     )
 
 
+def _social_html(layer: dict, card: dict) -> str:
+    title = escape(layer["title"])
+    planet = escape(card["planet"])
+    parts = [
+        '<section class="chapter social">',
+        f'<h2><span class="dot"></span>{title} · {planet}</h2>',
+        f'<p class="lead">{escape(layer["lead"])}</p>',
+    ]
+    for key, label in card["social_topics"]:
+        if key == "practice":
+            parts.append(f'<h2 class="practice"><span class="dot"></span>{planet} · Практика</h2>')
+        kind = {"risks": "risk", "recommendations": "rec"}.get(key, "how")
+        parts.append(f'<section class="box {kind}"><h3>{escape(label)}</h3>')
+        for paragraph in card[key].split("\n\n"):
+            prefix, sep, body = paragraph.partition(" — ")
+            if key in ("professions", "practice") and sep:
+                parts.append(f"<p><strong>{escape(prefix)}</strong> — {escape(body)}</p>")
+            else:
+                parts.append(f"<p>{_rich(paragraph)}</p>")
+        parts.append("</section>")
+    parts.append("</section>")
+    return "".join(parts)
+
+
 def _passport_html(passport: dict) -> str:
     blocks = ['<article class="sheet" id="passport"><h1>Паспорт</h1><div class="rule"></div>']
     for index, layer in enumerate(passport.get("layers") or [], start=1):
         card = (layer.get("cards") or [{}])[0]
+        if card.get("social_topics"):
+            blocks.append(_social_html(layer, card))
+            continue
         note = f'<p class="note">{escape(PHYSICAL_NOTE)}</p>' if index == 1 else ""
         lead = f'<p class="lead">{escape(layer.get("lead") or "")}</p>' if layer.get("lead") else ""
         blocks.append(
@@ -169,6 +196,11 @@ def _page_css() -> str:
     .box.risk h3{color:#c07838}
     .box.rec{background:#eef6ef; border-color:#6a9a74}
     .box.rec h3{color:#4f8660}
+    .social,.social .practice,.social + .chapter{break-before:page}
+    .social .lead,.social h2{margin-bottom:3mm}
+    .social .box{break-inside:avoid; padding:2.6mm 3.5mm}
+    .social .box p{font-size:10pt; line-height:1.5}
+    .social .box p + p{margin-top:1.7mm}
     .names{display:flex; gap:3mm; background:#f6f4f1; border-radius:3mm; padding:3.4mm 4mm; margin:0 0 5mm}
     .names div{flex:1}
     .names span{display:block; color:#c4a265; font:700 7.2pt/1.3 Manrope; letter-spacing:1.1pt; text-transform:uppercase}
@@ -218,6 +250,7 @@ def collect_soul_passport_parts(
     father_name: str = "",
     *,
     today: date | None = None,
+    expanded_social: bool = True,
 ) -> dict:
     """Готовит содержание PDF этого человека без отрисовки файла."""
     import numerology_v2
@@ -229,7 +262,7 @@ def collect_soul_passport_parts(
     if middle == "-":
         middle = ""
     calc = numerology_v2.calculate_passport(last, first, middle, int(day), int(month), int(year))
-    passport = content_v2.build_narrative_passport(calc)
+    passport = content_v2.build_narrative_passport(calc, expanded_social=expanded_social)
     if not passport.get("foundation_only") or len(passport.get("layers") or []) != 9:
         raise ValueError("Expected the nine canonical Russian foundation chapters")
 
@@ -267,12 +300,14 @@ def build_soul_passport_pdf(
     father_name: str = "",
     *,
     today: date | None = None,
+    expanded_social: bool = True,
 ) -> bytes:
     """Собирает индивидуальный PDF этого человека. Раздел «Пара» сюда не входит."""
     from weasyprint import HTML
 
     parts = collect_soul_passport_parts(
-        last, first, middle, day, month, year, father_name=father_name, today=today
+        last, first, middle, day, month, year, father_name=father_name, today=today,
+        expanded_social=expanded_social,
     )
     root = Path(__file__).resolve().parent
     fonts = (root / "design" / "fonts").resolve()
@@ -294,7 +329,9 @@ def build_soul_passport_pdf(
     return HTML(string=html, url_fetcher=_asset_fetcher(fonts)).write_pdf()
 
 
-def build_soul_passport_pdf_from_person(person: dict, *, today: date | None = None) -> bytes:
+def build_soul_passport_pdf_from_person(
+    person: dict, *, today: date | None = None, expanded_social: bool = True
+) -> bytes:
     return build_soul_passport_pdf(
         person.get("last") or "",
         person.get("first") or "",
@@ -304,4 +341,5 @@ def build_soul_passport_pdf_from_person(person: dict, *, today: date | None = No
         person.get("year"),
         father_name=person.get("father_name") or "",
         today=today,
+        expanded_social=expanded_social,
     )

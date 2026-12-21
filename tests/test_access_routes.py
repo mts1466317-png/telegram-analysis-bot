@@ -576,3 +576,15 @@ def test_passport_book_bytes_render_real_pdf_without_a_network(monkeypatch):
         {"last":"Тестова","first":"Мария","middle":"Алексеевна","day":21,"month":4,"year":1993}
     )
     assert data.startswith(b"%PDF-") and len(data) > 20_000
+
+
+def test_social_task_is_expanded_only_in_russian_app(monkeypatch):
+    monkeypatch.setenv("APP_LOCALE", "ru")
+    client = server.app.test_client()
+    data = {"last": "Тестов", "first": "Иван", "middle": "Петрович", "d": 11, "m": 2, "y": 2000}
+    app = client.post("/api/miniapp/passport", json=data).get_json()
+    web = client.post("/mysoulpassport/narrative", json=data).get_json()["reading"]
+    mobile = app["tabs"]["passport"]["sections"][7]["cards"][0]
+    assert mobile["planet"] == "Марс"
+    assert len(mobile["social_topics"]) == 9
+    assert "social_topics" not in web["tabs"]["passport"]["sections"][7]["cards"][0]
