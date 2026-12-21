@@ -64,16 +64,15 @@ def _box(kind: str, label: str, text: str) -> str:
 
 def _task_html(layer: dict, card: dict) -> str:
     title = escape(layer["title"])
-    planet = escape(card["planet"])
     personal = " personal-task" if card.get("task_topics") else ""
     parts = [
         f'<section class="chapter task-chapter{personal}">',
-        f'<h2><span class="dot"></span>{title} · {planet}</h2>',
+        f'<h2><span class="dot"></span>{title}</h2>',
         f'<p class="lead">{escape(layer["lead"])}</p>',
     ]
     for key, label in card.get("task_topics") or card["social_topics"]:
         if key == "practice":
-            parts.append(f'<h2 class="practice"><span class="dot"></span>{planet} · Практика</h2>')
+            parts.append(f'<h2 class="practice"><span class="dot"></span>{title} · Практика</h2>')
         kind = {"risks": "risk", "recommendations": "rec", "integration": "integration"}.get(key, "how")
         parts.append(f'<section class="box {kind}"><h3>{escape(label)}</h3>')
         for paragraph in card[key].split("\n\n"):

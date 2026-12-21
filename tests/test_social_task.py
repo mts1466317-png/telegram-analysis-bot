@@ -3,10 +3,12 @@
 import pytest
 
 import content_v2
+import drevo_library
 import foundation
 import miniapp_api_v2
 import numerology_v2
 import soul_passport_pdf
+import task_cards
 
 
 @pytest.mark.parametrize("number,planet,last,first,middle,total", [
@@ -33,7 +35,8 @@ def test_social_task_from_name_to_screen_and_pdf(monkeypatch, number, planet, la
     chapter = payload["tabs"]["passport"]["sections"][7]
     assert chapter["title"] == "Социальная задача"
     card = chapter["cards"][0]
-    assert card["planet"] == planet
+    assert "planet" not in card
+    assert card["task"] == task_cards._TEXTS["social"][planet]["task"]
     fields = [key for key, label in card["social_topics"] if label]
     assert fields == ["task", "expectations", "manifestation", "value", "professions",
                       "practice", "finance", "risks", "recommendations"]
@@ -47,9 +50,12 @@ def test_social_task_from_name_to_screen_and_pdf(monkeypatch, number, planet, la
         assert card[key].strip() and title in html
 
     old = content_v2.build_narrative_passport(calc, expanded_tasks=False)
-    for i, layer in enumerate(passport["layers"]):
-        if i not in (3, 7, 8):
-            assert layer == old["layers"][i]
+    for i, key in enumerate(foundation.SLOT_KEYS):
+        source = drevo_library.block(key, calc[key])
+        if source:
+            assert old["layers"][i]["cards"][0]["manifestation"] == source["manifestation"]
+        if i not in (3, 7, 8) and (key, calc[key]) not in drevo_library._APP_TEXT:
+            assert passport["layers"][i] == old["layers"][i]
     assert "social_topics" not in old["layers"][7]["cards"][0]
 
 

@@ -585,6 +585,7 @@ def test_social_task_is_expanded_only_in_russian_app(monkeypatch):
     app = client.post("/api/miniapp/passport", json=data).get_json()
     web = client.post("/mysoulpassport/narrative", json=data).get_json()["reading"]
     mobile = app["tabs"]["passport"]["sections"][7]["cards"][0]
-    assert mobile["planet"] == "Марс"
+    assert "planet" not in mobile
+    assert mobile["social_topics"][0] == ["task", "Преодолевать препятствия и защищать"]
     assert len(mobile["social_topics"]) == 9
     assert "social_topics" not in web["tabs"]["passport"]["sections"][7]["cards"][0]

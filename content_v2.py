@@ -212,6 +212,8 @@ def _foundation_passport_drevo(calc: dict, *, expanded_tasks: bool) -> dict:
                 "professions": "",
             }
         else:
+            if expanded_tasks:
+                text = drevo_library.app_text(row["key"], calc[row["key"]], text)
             card = {
                 "title": "",
                 "manifestation": text["manifestation"],

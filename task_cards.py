@@ -20,7 +20,7 @@ _EXAMPLE = _load("task_example_ru.json")
 LEADS = {
     "life_task": "Какие качества важно развить в этом воплощении? Посмотрите, как их можно проявлять в повседневных решениях.",
     "social": (
-        "Одна профессия может раскрывать разные энергии. "
+        "Люди одной профессии могут приносить пользу по-разному. "
         "Обратите внимание, какие задачи вам знакомы и за какой помощью к вам обращаются люди."
     ),
     "spiritual_task": (
@@ -32,7 +32,6 @@ LEADS = {
 # Единый порядок для экрана и печати. На странице «Практика» начинается вторая часть главы.
 _TOPICS = {
     "life_task": (
-        ("task", "Суть жизненной задачи"),
         ("qualities", "Какие качества развивать"),
         ("manifestation", "Как это проявляется в жизни"),
         ("relationships", "В отношениях с близкими"),
@@ -43,8 +42,7 @@ _TOPICS = {
         ("recommendations", "Три шага на неделю"),
     ),
     "social": (
-        ("task", "Суть задачи"),
-        ("expectations", "Чего ждут земные эгрегоры"),
+        ("expectations", "Чего от вас ждут окружающие"),
         ("manifestation", "Как это проявляется в жизни"),
         ("value", "Что вы даёте другим"),
         ("professions", "Профессии и направления"),
@@ -54,7 +52,6 @@ _TOPICS = {
         ("recommendations", "Три шага для начала"),
     ),
     "spiritual_task": (
-        ("task", "Суть духовного пути"),
         ("intention", "Внутреннее намерение"),
         ("manifestation", "Момент выбора"),
         ("discernment", "Как распознать самообман"),
@@ -70,18 +67,23 @@ _TOPICS = {
 def _shared_example(calc: dict) -> str:
     """Один сюжет для трёх уже рассчитанных планет, в том числе совпадающих."""
     lines = ["Близкий человек хочет сменить работу и просит вашей помощи."]
-    for key, label in (("life_task", "Жизненная"), ("social", "Социальная"), ("spiritual_task", "Духовная")):
+    for key, label in (
+        ("life_task", "Жизненная задача"),
+        ("social", "Социальная задача"),
+        ("spiritual_task", "Вопрос для духовного роста"),
+    ):
         planet = PLANETS.get(calc.get(key))
         if not planet:
             return ""
-        lines.append(f"{label} · {planet} — {_EXAMPLE[key][planet]}")
+        lines.append(f"{label} — {_EXAMPLE[key][planet]}")
     return "\n\n".join(lines)
 
 
 def build_card(key: str, calc: dict) -> dict:
     planet = PLANETS[calc[key]]
-    card = {"title": "", "planet": planet, **_TEXTS[key][planet]}
-    topics = _TOPICS[key]
+    # Название планеты остаётся ключом справочника. Клиент получает только текст для чтения.
+    card = {"title": "", **_TEXTS[key][planet]}
+    topics = (("task", card.pop("heading")),) + _TOPICS[key]
     if key == "spiritual_task":
         example = _shared_example(calc)
         if example:

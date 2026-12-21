@@ -653,7 +653,7 @@ function renderPassportReadingCard(card, { hideTitle = false } = {}) {
     return topics.map(([key, label]) => {
       const body = taskParagraphs(key, card[key], card.social_topics);
       if (key === "task") {
-        return `<article class="passport-reader-main task-intro"><h3>${escapeHtml(card.planet)} · ${escapeHtml(label)}</h3>${body}</article>`;
+        return `<article class="passport-reader-main task-intro"><h3>${escapeHtml(label)}</h3>${body}</article>`;
       }
       return `<details class="passport-reader-fold"><summary>${escapeHtml(label)}</summary>
         <div class="passport-reader-fold-body">${body}</div></details>`;
