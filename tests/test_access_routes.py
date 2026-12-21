@@ -589,3 +589,14 @@ def test_social_task_is_expanded_only_in_russian_app(monkeypatch):
     assert mobile["social_topics"][0] == ["task", "Преодолевать препятствия и защищать"]
     assert len(mobile["social_topics"]) == 9
     assert "social_topics" not in web["tabs"]["passport"]["sections"][7]["cards"][0]
+
+
+def test_combined_example_is_not_sent_to_the_app(monkeypatch):
+    monkeypatch.setenv("APP_LOCALE", "ru")
+    client = server.app.test_client()
+    data = {"fio": "Тестов Иван Петрович", "date": "11.02.2000", "preview_integration": True}
+    response = client.post("/api/miniapp/passport", json=data).get_json()
+    card = response["tabs"]["passport"]["sections"][8]["cards"][0]
+    assert len(card["task_topics"]) == 9
+    assert "integration" not in card
+    assert "Как связаны ваши три задачи" not in json.dumps(response, ensure_ascii=False)

@@ -79,12 +79,13 @@ def _shared_example(calc: dict) -> str:
     return "\n\n".join(lines)
 
 
-def build_card(key: str, calc: dict) -> dict:
+def build_card(key: str, calc: dict, *, preview_integration: bool = False) -> dict:
+    """Совместный пример оставлен для редакторского просмотра вне приложения и PDF."""
     planet = PLANETS[calc[key]]
     # Название планеты остаётся ключом справочника. Клиент получает только текст для чтения.
     card = {"title": "", **_TEXTS[key][planet]}
     topics = (("task", card.pop("heading")),) + _TOPICS[key]
-    if key == "spiritual_task":
+    if preview_integration and key == "spiritual_task":
         example = _shared_example(calc)
         if example:
             card["integration"] = example

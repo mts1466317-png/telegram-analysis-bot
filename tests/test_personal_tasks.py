@@ -36,14 +36,20 @@ def test_three_tasks(monkeypatch, life, social):
         assert (card.get("task_topics") or card["social_topics"])[0] == ("task", source["heading"])
     assert len({c["task"] for c in (life_card, social_card, spirit_card)}) == 3
     assert len(life_card["task_topics"]) == 9
-    assert len(spirit_card["task_topics"]) == 10
+    assert len(spirit_card["task_topics"]) == 9
+    assert spirit_card["task_topics"][-1][0] == "recommendations"
+    assert "integration" not in spirit_card
     html = soul_passport_pdf._passport_html(passport)
     for card in (life_card, spirit_card):
         for key, label in card["task_topics"]:
             assert card[key].strip() and label in html
         assert len(card["recommendations"].split("\n\n")) == 3
+    assert "Как связаны ваши три задачи" not in html
+    preview = task_cards.build_card("spiritual_task", calc, preview_integration=True)
+    assert preview["task_topics"][:-1] == spirit_card["task_topics"]
     for key, planet in zip(keys, planets):
-        assert task_cards._EXAMPLE[key][planet] in spirit_card["integration"]
+        assert task_cards._EXAMPLE[key][planet] in preview["integration"]
+        assert task_cards._EXAMPLE[key][planet] not in html
     assert not PLANET_WORD.search(html)
 
 
