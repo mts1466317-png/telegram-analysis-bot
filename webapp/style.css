@@ -852,8 +852,8 @@ button:focus-visible, input:focus-visible, a:focus-visible {
 .filter-chip { flex: 0 0 auto; border-radius: 999px; padding: 8px 12px; color: var(--muted); font-weight: 600; }
 .filter-chip.on { background: var(--accent); color: var(--ink); border-color: var(--accent); }
 .atlas-title { font-family: var(--serif); font-size: 1.8rem; font-weight: 600; line-height: 1.15; margin: 0 0 14px; }
-.atlas-search { position: relative; margin: 2px 0 12px; }
-.atlas-search input {
+.atlas-search, .profession-search { position: relative; margin: 2px 0 12px; }
+.atlas-search input, .profession-search input {
   width: 100%;
   min-height: 48px;
   font-size: 16px;
@@ -863,7 +863,7 @@ button:focus-visible, input:focus-visible, a:focus-visible {
   color: var(--text);
   padding: 0 46px 0 14px;
 }
-.atlas-clear {
+.atlas-clear, .profession-search button {
   position: absolute;
   right: 6px;
   top: 6px;
@@ -1316,6 +1316,14 @@ details[open] > .code-stage-summary::after, .code-period[open] > summary::after,
 }
 .passport-reader-copy { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .98rem; line-height: 1.7; }
 .passport-reader-copy + .passport-reader-copy { margin-top: 1em; }
+.profession-guide { margin-bottom: 14px; font-size: .96rem; line-height: 1.6; }
+.profession-search input { border: 1px solid var(--border); }
+.profession-search input::placeholder { color: var(--muted); }
+.profession-status { color: var(--muted); font-size: .88rem; }
+.profession-status:not(:empty) { margin-bottom: 12px; }
+.profession-list .passport-reader-copy { margin-top: 0; border-top: 1px solid var(--border); padding-top: 12px; }
+.profession-list .passport-reader-copy:not(:last-child) { margin-bottom: 14px; }
+.profession-list strong { color: var(--accent); }
 .passport-reader-fold > summary {
   min-height: 50px;
   cursor: pointer;

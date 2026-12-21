@@ -63,8 +63,9 @@ def test_tasks_without_full_name(monkeypatch):
         assert layers[index]["cards"][0]["manifestation"] == "Недостаточно данных."
 
 
+# «Астролог» и «гуманистическая астрология» входят в исходный перечень профессий.
 PLANET_WORD = re.compile(
-    r"\b(?:планет|солнц|лун|марс|меркур|юпитер|венер|сатурн|уран|нептун|астрол)\w*", re.I
+    r"\b(?:планет|солнц|лун|марс|меркур|юпитер|венер|сатурн|уран|нептун)\w*", re.I
 )
 
 
@@ -75,3 +76,9 @@ def test_no_planet_labels_in_any_reading_chapter(monkeypatch, number):
     passport = content_v2.build_narrative_passport(calc)
     assert not PLANET_WORD.search(json.dumps(passport["layers"], ensure_ascii=False))
     assert not PLANET_WORD.search(soul_passport_pdf._passport_html(passport))
+    for layer in passport["layers"]:
+        for card in layer["cards"]:
+            for key, value in card.items():
+                if key == "professions" and layer["id"] == "drevo_8" and number in (4, 8, 9):
+                    continue
+                assert "астрол" not in str(value).lower()

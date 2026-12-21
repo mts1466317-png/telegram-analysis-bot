@@ -640,6 +640,52 @@ function taskParagraphs(key, text, social) {
   }).join("");
 }
 
+function professionList(guide, body) {
+  return `<div class="profession-list">
+    <p class="profession-guide">${escapeHtml(guide)}</p>
+    <div class="profession-search">
+      <input type="text" autocomplete="off" enterkeyhint="search" aria-label="Поиск по профессиям и направлениям" placeholder="Поиск по списку">
+      <button type="button" aria-label="Очистить поиск" hidden>×</button>
+    </div>
+    <p class="profession-status" role="status"></p>
+    ${body}
+  </div>`;
+}
+
+function bindProfessionList(list) {
+  const input = list.querySelector("input");
+  const clear = list.querySelector("button");
+  const status = list.querySelector('[role="status"]');
+  const rows = [...list.querySelectorAll(".passport-reader-copy")];
+  const normalize = (text) => text.toLowerCase().replace(/ё/g, "е").replace(/[\s‐‑–—-]+/g, " ").trim();
+  const texts = rows.map((row) => normalize(row.textContent));
+  const filter = () => {
+    const query = normalize(input.value);
+    let count = 0;
+    rows.forEach((row, i) => {
+      row.hidden = !texts[i].includes(query);
+      if (!row.hidden) count++;
+    });
+    clear.hidden = !input.value;
+    status.textContent = !query ? "" : count
+      ? `Показано направлений ${count} из ${rows.length}`
+      : "Совпадений нет. Попробуйте часть слова или посмотрите весь список.";
+  };
+  input.addEventListener("input", filter);
+  clear.addEventListener("click", () => {
+    input.value = "";
+    filter();
+    input.focus();
+  });
+  const fold = list.closest("details");
+  fold.addEventListener("toggle", () => {
+    if (!fold.open && input.value) {
+      input.value = "";
+      filter();
+    }
+  });
+}
+
 function renderPassportReadingCard(card, { hideTitle = false } = {}) {
   const fold = (label, content) => {
     const text = String(content || "");
@@ -655,8 +701,10 @@ function renderPassportReadingCard(card, { hideTitle = false } = {}) {
       if (key === "task") {
         return `<article class="passport-reader-main task-intro"><h3>${escapeHtml(label)}</h3>${body}</article>`;
       }
+      const content = key === "professions" && card.profession_guide
+        ? professionList(card.profession_guide, body) : body;
       return `<details class="passport-reader-fold"><summary>${escapeHtml(label)}</summary>
-        <div class="passport-reader-fold-body">${body}</div></details>`;
+        <div class="passport-reader-fold-body">${content}</div></details>`;
     }).join("");
   }
   const manifestation = String(card.manifestation || "");
@@ -846,6 +894,7 @@ function bindMorningNotes(root) {
 }
 
 function bindPassport() {
+  tabPanel.querySelectorAll(".profession-list").forEach(bindProfessionList);
   document.getElementById("toc-back")?.addEventListener("click", () => goBack());
   document.querySelectorAll("[data-chapter]").forEach((button) => {
     button.addEventListener("click", () => {

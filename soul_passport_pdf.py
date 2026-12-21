@@ -64,19 +64,24 @@ def _box(kind: str, label: str, text: str) -> str:
 
 def _task_html(layer: dict, card: dict) -> str:
     title = escape(layer["title"])
-    personal = " personal-task" if card.get("task_topics") else ""
     parts = [
-        f'<section class="chapter task-chapter{personal}">',
+        '<section class="chapter task-chapter">',
         f'<h2><span class="dot"></span>{title}</h2>',
         f'<p class="lead">{escape(layer["lead"])}</p>',
     ]
     # В главе о роде практическая часть начинается с жизненных ситуаций.
     practice_start = "situations" if "situations" in card else "practice"
     for key, label in card.get("task_topics") or card["social_topics"]:
-        if key == practice_start:
-            parts.append(f'<h2 class="practice"><span class="dot"></span>{title} · Практика</h2>')
-        kind = {"risks": "risk", "recommendations": "rec", "integration": "integration"}.get(key, "how")
-        parts.append(f'<section class="box {kind}"><h3>{escape(label)}</h3>')
+        if key == "professions":
+            parts.append(_box("rec", "Как узнать свою задачу в работе", card["profession_guide"]))
+            parts.append(f'<h2 class="practice"><span class="dot"></span>{escape(label)}</h2>')
+            parts.append(f'<p class="lead">{title} · {escape(card["social_topics"][0][1])}</p>')
+            parts.append('<section class="profession-list">')
+        else:
+            if key == practice_start:
+                parts.append(f'<h2 class="practice"><span class="dot"></span>{title} · Практика</h2>')
+            kind = {"risks": "risk", "recommendations": "rec", "integration": "integration"}.get(key, "how")
+            parts.append(f'<section class="box {kind}"><h3>{escape(label)}</h3>')
         for paragraph in card[key].split("\n\n"):
             prefix, sep, body = paragraph.partition(" — ")
             if sep and (key == "integration" or (card.get("social_topics") and key in ("professions", "practice"))):
@@ -200,12 +205,14 @@ def _page_css() -> str:
     .box.rec h3{color:#4f8660}
     .task-chapter,.task-chapter .practice,.task-chapter + .chapter{break-before:page}
     .task-chapter .lead,.task-chapter h2{margin-bottom:3mm}
-    .task-chapter .box{break-inside:avoid; padding:2.6mm 3.5mm}
-    .task-chapter .box p{font-size:10pt; line-height:1.5}
+    .task-chapter .box{break-inside:avoid; padding:3.4mm 3.8mm; margin-bottom:3mm}
+    .task-chapter .box p{font-size:10.6pt; line-height:1.55}
     .task-chapter .box p + p{margin-top:1.7mm}
-    .personal-task .box{padding:3.4mm 3.8mm; margin-bottom:3mm}
-    .personal-task .box p{font-size:10.6pt; line-height:1.55}
-    .personal-task .box h3{font-size:8pt}
+    .task-chapter .box h3{font-size:8pt}
+    .profession-list p{break-inside:avoid; font-size:10pt; line-height:1.44;
+      padding:1.5mm 3mm; border-left:1mm solid #c8bce6}
+    .profession-list p:nth-child(odd){background:#f5f2fb}
+    .profession-list strong{color:#59458c}
     .box.integration{background:#f1f5fa; border-color:#497693}
     .box.integration h3{color:#345e8c}
     .names{display:flex; gap:3mm; background:#f6f4f1; border-radius:3mm; padding:3.4mm 4mm; margin:0 0 5mm}
