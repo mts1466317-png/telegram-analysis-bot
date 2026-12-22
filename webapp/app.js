@@ -883,14 +883,12 @@ function passportContents(sections, family) {
     }
     return tocLine(index, chapterTitle(section.title), desc, section.locked, position++);
   };
-  return sections.map((_, index) => {
-    if (index === family[1]) return "";
-    if (index !== family[0]) return row(index);
-    return `<section class="family-group" aria-labelledby="family-heading">
-      <h3 id="family-heading">${FAMILY_TREE}Род</h3>
-      ${family.map(row).join("")}
-    </section>`;
-  }).join("");
+  const rows = sections.map((_, index) => family.includes(index) ? "" : row(index)).join("");
+  if (!family.length) return rows;
+  return `${rows}<section class="family-group" aria-labelledby="family-heading">
+    <h3 id="family-heading">${FAMILY_TREE}Род</h3>
+    ${family.map(row).join("")}
+  </section>`;
 }
 
 function familySwitcher(family) {
