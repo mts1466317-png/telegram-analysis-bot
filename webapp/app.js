@@ -630,16 +630,24 @@ function isPhysicalChapter(section) {
 }
 
 function taskParagraphs(key, text, card) {
+  const paragraphs = text.split("\n\n");
+  if (key === "questions" && card.balance) {
+    // Topic values stay plain text for readers already open in Telegram.
+    const items = paragraphs.map((q) => `<li>${escapeHtml(q.replace(/^\d+\.\s*/, ""))}</li>`);
+    return `<ol class="spirit-questions">${items.join("")}</ol>`;
+  }
+  const examples = key === "manifestation" && (card.week_steps || card.balance);
   const highlight = key === "integration"
     || (card.social_topics && (key === "professions" || key === "practice"))
-    || (card.week_steps && key === "manifestation");
-  return text.split("\n\n").map((paragraph) => {
+    || examples;
+  const body = paragraphs.map((paragraph) => {
     const separator = paragraph.indexOf(" — ");
     const content = highlight && separator > 0
       ? `<strong>${escapeHtml(paragraph.slice(0, separator))}</strong>${escapeHtml(paragraph.slice(separator))}`
       : escapeHtml(paragraph);
     return `<p class="passport-reader-copy">${content}</p>`;
   }).join("");
+  return examples ? `<div class="life-examples">${body}</div>` : body;
 }
 
 function lifeTaskPractice(steps) {
@@ -712,7 +720,6 @@ function renderPassportReadingCard(card, { hideTitle = false } = {}) {
       }
       let content = body;
       if (key === "professions" && card.profession_guide) content = professionList(card.profession_guide, body);
-      if (key === "manifestation" && card.week_steps) content = `<div class="life-examples">${body}</div>`;
       if (key === "practice" && card.week_steps) content += lifeTaskPractice(card.week_steps);
       if (key === "progress" && card.reflection) {
         content += `<aside class="life-reflection"><h3>Вопрос для себя</h3><p>${escapeHtml(card.reflection)}</p></aside>`;

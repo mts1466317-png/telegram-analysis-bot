@@ -8,6 +8,7 @@
 """
 
 import json
+from copy import deepcopy
 from functools import lru_cache
 from pathlib import Path
 
@@ -38,31 +39,62 @@ _LIFE_TOPICS = (
     ("practice", "Как развивать эти качества"),
     ("progress", "Как заметить свой рост"),
 )
+_SPIRITUAL_TOPICS = (
+    ("qualities", "Какие духовные качества развивать"),
+    ("balance", "Что важно гармонизировать"),
+    ("starting_point", "Что может быть трудно вначале"),
+    ("harmony", "Как проявляется внутренняя гармония"),
+    ("manifestation", "Духовный рост в повседневной жизни"),
+    ("risks", "Как распознать самообман"),
+    ("practice", "Духовная практика"),
+    ("progress", "Признаки внутренней зрелости"),
+    ("questions", "Три вопроса для самопознания"),
+)
 
 
-@lru_cache(maxsize=1)
-def _life_tasks_ru() -> dict:
-    return json.loads(Path(__file__).with_name("life_tasks_app_ru.json").read_text(encoding="utf-8"))
+@lru_cache(maxsize=2)
+def _app_tasks_ru(filename: str) -> dict:
+    return json.loads(Path(__file__).with_name(filename).read_text(encoding="utf-8"))
+
+
+def _apply_miniapp_task(payload: dict, number: int | None, *, section_id: str, filename: str,
+                        topics: tuple, description: str, lead: str) -> None:
+    """Меняет только открытый раздел русского мини-приложения, сохраняя общий паспорт."""
+    if not payload.get("foundation_only") or not number:
+        return
+    for section in payload["tabs"]["passport"]["sections"]:
+        if section["id"] != section_id or section.get("locked"):
+            continue
+        source = _app_tasks_ru(filename).get(str(number))
+        if not source:
+            return
+        card = {"title": "", **deepcopy(source)}
+        card["task_topics"] = (("task", card.pop("heading")),) + topics
+        section.update(toc_description=description, lead=lead, cards=[card])
+        return
 
 
 def apply_miniapp_life_task(payload: dict, number: int | None) -> None:
-    """Обновляет только готовый ответ русского мини-приложения. Общий паспорт остаётся прежним."""
-    if not payload.get("foundation_only") or not number:
-        return
-    source = _life_tasks_ru().get(str(number))
-    if not source:
-        return
-    for section in payload["tabs"]["passport"]["sections"]:
-        if section["id"] == "drevo_4" and not section.get("locked"):
-            card = {"title": "", **source, "week_steps": list(source["week_steps"])}
-            card["task_topics"] = (("task", card.pop("heading")),) + _LIFE_TOPICS
-            section["toc_description"] = "Качества, которые вам предстоит приобрести в этом воплощении."
-            section["lead"] = (
-                "Жизненная задача показывает, какие качества вам предстоит приобрести в этом воплощении. "
-                "Вы нарабатываете их в течение всей жизни. Что уже получается, а чему вы только учитесь?"
-            )
-            section["cards"] = [card]
-            return
+    _apply_miniapp_task(
+        payload, number, section_id="drevo_4", filename="life_tasks_app_ru.json", topics=_LIFE_TOPICS,
+        description="Качества, которые вам предстоит приобрести в этом воплощении.",
+        lead=(
+            "Жизненная задача показывает, какие качества вам предстоит приобрести в этом воплощении. "
+            "Вы нарабатываете их в течение всей жизни. Что уже получается, а чему вы только учитесь?"
+        ),
+    )
+
+
+def apply_miniapp_spiritual_task(payload: dict, number: int | None) -> None:
+    _apply_miniapp_task(
+        payload, number, section_id="drevo_9", filename="spiritual_tasks_app_ru.json", topics=_SPIRITUAL_TOPICS,
+        description="Какие качества важно развивать и гармонизировать на духовном пути.",
+        lead=(
+            "Задача духовного развития показывает, какие качества вам важно развивать и гармонизировать. "
+            "Иногда нужно решиться предложить помощь. А иногда — вовремя заметить, что вы уже решаете за другого. "
+            "Вспомните недавний выбор. Что вами двигало и к чему привёл ваш поступок?"
+        ),
+    )
 
 
 def _teaser_text(text: str, max_chars: int = 95) -> str:

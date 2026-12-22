@@ -605,6 +605,7 @@ def _miniapp_passport(payload: dict) -> dict:
     if is_en():
         return result
     miniapp_api_v2.apply_miniapp_life_task(result, calc.get("life_task"))
+    miniapp_api_v2.apply_miniapp_spiritual_task(result, calc.get("spiritual_task"))
     # Use the same calculation as the Codes tab; an incomplete code must not block opening the passport.
     try:
         code = soul_codes.calculate_codes(

@@ -1321,10 +1321,11 @@ details[open] > .code-stage-summary::after, .code-period[open] > summary::after,
 .life-week { border-top: 1px solid var(--border); padding-top: 14px; }
 .life-week, .life-reflection { margin-top: 18px; line-height: 1.6; font-size: .98rem; }
 .life-week h3, .life-reflection h3 { font: 700 1rem/1.4 var(--sans); color: var(--accent); margin-bottom: 9px; }
-.life-week ol { margin: 0; padding-left: 1.45em; }
-.life-week li { padding-left: .25em; }
-.life-week li + li { margin-top: 10px; }
-.life-week li::marker { font-weight: 700; color: var(--accent); }
+.spirit-questions { font-size: .98rem; line-height: 1.7; overflow-wrap: anywhere; }
+.life-week ol, .spirit-questions { margin: 0; padding-left: 1.45em; }
+.life-week li, .spirit-questions li { padding-left: .25em; }
+.life-week li + li, .spirit-questions li + li { margin-top: 10px; }
+.life-week li::marker, .spirit-questions li::marker { font-weight: 700; color: var(--accent); }
 .life-reflection { border-left: 2px solid var(--accent); padding-left: 13px; }
 .profession-guide { margin-bottom: 14px; font-size: .96rem; line-height: 1.6; }
 .profession-search input { border: 1px solid var(--border); }

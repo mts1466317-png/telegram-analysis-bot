@@ -601,7 +601,7 @@ def test_combined_example_is_not_sent_to_the_app(monkeypatch):
     data = {"fio": "Тестов Иван Петрович", "date": "11.02.2000", "preview_integration": True}
     response = client.post("/api/miniapp/passport", json=data).get_json()
     card = response["tabs"]["passport"]["sections"][8]["cards"][0]
-    assert len(card["task_topics"]) == 9
+    assert len(card["task_topics"]) == 10
     assert "integration" not in card
     assert "Как связаны ваши три задачи" not in json.dumps(response, ensure_ascii=False)
 
@@ -660,3 +660,79 @@ def test_life_task_preserves_shared_narrative_and_other_sections(monkeypatch):
     data = {"last": "Тестов", "first": "Иван", "middle": "Петрович", "d": 16, "m": 7, "y": 2000}
     web = server.app.test_client().post("/mysoulpassport/narrative", json=data).get_json()["reading"]
     assert "week_steps" not in web["tabs"]["passport"]["sections"][3]["cards"][0]
+
+
+@pytest.mark.parametrize("day, themes", [
+    (7, ("цельность", "духовная гордыня", "совест", "без свидетелей")),
+    (8, ("милосерди", "обряд памяти", "взаимност", "усталост")),
+    (9, ("рыцарство духа", "справедливост", "защит", "достоинств")),
+    (1, ("знани", "опыт", "раскаяни", "возмещу расходы", "простить")),
+    (2, ("вера", "наставничество", "фанатизм", "личный пример", "совету")),
+    (3, ("любовь", "красот", "границ", "песн", "творчеств")),
+    (4, ("дисциплина духа", "самопознани", "высшее я", "совест", "вину")),
+    (5, ("пробуждени", "озарени", "семи дней", "свобод")),
+    (6, ("чуткост", "сострадани", "догадк", "знака", "пожелание добра")),
+])
+def test_spiritual_development_in_russian_app(monkeypatch, day, themes):
+    monkeypatch.setenv("APP_LOCALE", "ru")
+    data = {"fio": "Тестов Иван Петрович", "date": f"{day:02d}.09.1998"}
+    response = server.app.test_client().post("/api/miniapp/passport", json=data).get_json()
+    section = response["tabs"]["passport"]["sections"][8]
+    assert section["id"] == "drevo_9" and not section["locked"]
+    assert "развивать и гармонизировать" in section["lead"]
+    assert "развивать и гармонизировать" in section["toc_description"]
+    card, = section["cards"]
+    keys = [key for key, label in card["task_topics"] if label.strip()]
+    assert keys == ["task", "qualities", "balance", "starting_point", "harmony",
+                    "manifestation", "risks", "practice", "progress", "questions"]
+    # Уже открытые версии приложения разбивают каждую тему на абзацы как строку.
+    assert all(card[key].strip() for key in keys)
+    examples = card["manifestation"].split("\n\n")
+    assert len(examples) == 4
+    assert len({s.split(" — ", 1)[0] for s in examples if " — " in s}) == 4
+    questions = card["questions"].split("\n\n")
+    assert len(questions) == 3
+    assert all(q.startswith(f"{i}. ") and q.endswith("?") for i, q in enumerate(questions, 1))
+    text = json.dumps(section, ensure_ascii=False).lower()
+    assert all(theme in text for theme in themes)
+    assert "integration" not in card and "planet" not in card
+    assert all(not re.search(rf"\b{planet.lower()}\b", text) for planet in PLANETS.values())
+
+
+@pytest.mark.parametrize("day", range(1, 10))
+@pytest.mark.parametrize("social", range(1, 10))
+def test_spiritual_app_text_matches_calculation(monkeypatch, day, social):
+    monkeypatch.setenv("APP_LOCALE", "ru")
+    # Фамилия З добавляет 9, месяц и год добавляют 36. Отчество отсутствует.
+    data = {"last": "З", "first": "АБВГДЕЁЖЗ"[social - 1], "middle": "", "d": day, "m": 9, "y": 1998}
+    section = server._miniapp_passport(data)["tabs"]["passport"]["sections"][8]
+    expected = (day + social - 1) % 9 + 1
+    source = server.miniapp_api_v2._app_tasks_ru("spiritual_tasks_app_ru.json")[str(expected)]
+    card, = section["cards"]
+    assert card["task_topics"][0] == ("task", source["heading"])
+    assert all(card[k] == source[k] for k, _ in card["task_topics"])
+
+
+def test_spiritual_app_text_is_isolated(monkeypatch):
+    monkeypatch.setenv("APP_LOCALE", "ru")
+    api = server.miniapp_api_v2
+    calc, original = server.build_user_narrative("Тестов", "Иван", "Петрович", 29, 2, 2000)
+    saved = json.dumps(original, ensure_ascii=False)
+    mobile = api.build_miniapp_payload(original, free_reading=True)
+    before = api.build_miniapp_payload(original, free_reading=True)
+    for missing in (None, 0, 10):
+        api.apply_miniapp_spiritual_task(mobile, missing)
+        assert mobile == before
+    sections = mobile["tabs"]["passport"]["sections"]
+    sections[8]["locked"] = True
+    api.apply_miniapp_spiritual_task(mobile, calc["spiritual_task"])
+    sections[8]["locked"] = False
+    assert mobile == before
+    api.apply_miniapp_spiritual_task(mobile, calc["spiritual_task"])
+    assert json.dumps(original, ensure_ascii=False) == saved
+    assert "balance" in sections[8]["cards"][0]
+    assert "balance" not in before["tabs"]["passport"]["sections"][8]["cards"][0]
+    assert sections[:8] == before["tabs"]["passport"]["sections"][:8]
+    data = {"last": "Тестов", "first": "Иван", "middle": "Петрович", "d": 29, "m": 2, "y": 2000}
+    web = server.app.test_client().post("/mysoulpassport/narrative", json=data).get_json()["reading"]
+    assert "task_topics" not in web["tabs"]["passport"]["sections"][8]["cards"][0]
