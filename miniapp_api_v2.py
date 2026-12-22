@@ -39,6 +39,18 @@ _LIFE_TOPICS = (
     ("practice", "Как развивать эти качества"),
     ("progress", "Как заметить свой рост"),
 )
+_EGREGOR_TOPICS = (
+    ("resources", "Какую поддержку даёт род"),
+    ("family", "Как эта сила проявляется в семье"),
+    ("manifestation", "Как узнать её в себе"),
+    ("conditions", "Когда ощущается поддержка рода"),
+    ("tuning", "Как настроиться на эту вибрацию"),
+    ("situations", "Как опереться на неё в своём деле"),
+    ("risks", "Какие семейные сценарии могут мешать"),
+    ("practice", "Практика настройки"),
+    ("progress", "Как заметить результат"),
+    ("questions", "Вопросы для самопознания"),
+)
 _SPIRITUAL_TOPICS = (
     ("qualities", "Какие духовные качества развивать"),
     ("balance", "Что важно гармонизировать"),
@@ -52,13 +64,13 @@ _SPIRITUAL_TOPICS = (
 )
 
 
-@lru_cache(maxsize=2)
+@lru_cache(maxsize=3)
 def _app_tasks_ru(filename: str) -> dict:
     return json.loads(Path(__file__).with_name(filename).read_text(encoding="utf-8"))
 
 
 def _apply_miniapp_task(payload: dict, number: int | None, *, section_id: str, filename: str,
-                        topics: tuple, description: str, lead: str) -> None:
+                        topics: tuple, lead: str, description: str = "", intro_note: str = "") -> None:
     """Меняет только открытый раздел русского мини-приложения, сохраняя общий паспорт."""
     if not payload.get("foundation_only") or not number:
         return
@@ -70,7 +82,9 @@ def _apply_miniapp_task(payload: dict, number: int | None, *, section_id: str, f
             return
         card = {"title": "", **deepcopy(source)}
         card["task_topics"] = (("task", card.pop("heading")),) + topics
-        section.update(toc_description=description, lead=lead, cards=[card])
+        if intro_note:
+            card["intro_note"] = intro_note
+        section.update(toc_description=description or source["heading"], lead=lead, cards=[card])
         return
 
 
@@ -81,6 +95,22 @@ def apply_miniapp_life_task(payload: dict, number: int | None) -> None:
         lead=(
             "Жизненная задача показывает, какие качества вам предстоит приобрести в этом воплощении. "
             "Вы нарабатываете их в течение всей жизни. Что уже получается, а чему вы только учитесь?"
+        ),
+    )
+
+
+def apply_miniapp_egregor(payload: dict, number: int | None) -> None:
+    _apply_miniapp_task(
+        payload, number, section_id="drevo_5", filename="egregor_app_ru.json", topics=_EGREGOR_TOPICS,
+        lead=(
+            "В «Паспорте души» родовой эгрегор — общее энергетическое поле, которое связывает поколения рода. "
+            "По месяцу рождения мы определяем, на какую вибрацию вы можете настроиться. "
+            "Согласно методике, такая настройка помогает решать жизненные задачи в этом воплощении."
+        ),
+        intro_note=(
+            "История вашей семьи может отличаться от этих примеров. Если вы мало знаете о родных "
+            "или хотите сохранить дистанцию, опирайтесь на свой опыт или вспомните тех, кто вас поддерживал. "
+            "С вас тоже может начаться добрая семейная традиция."
         ),
     )
 

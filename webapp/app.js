@@ -631,7 +631,7 @@ function isPhysicalChapter(section) {
 
 function taskParagraphs(key, text, card) {
   const paragraphs = text.split("\n\n");
-  if (key === "questions" && card.balance) {
+  if (key === "questions" && (card.balance || card.tuning)) {
     // Topic values stay plain text for readers already open in Telegram.
     const items = paragraphs.map((q) => `<li>${escapeHtml(q.replace(/^\d+\.\s*/, ""))}</li>`);
     return `<ol class="spirit-questions">${items.join("")}</ol>`;
@@ -716,11 +716,20 @@ function renderPassportReadingCard(card, { hideTitle = false } = {}) {
     return topics.map(([key, label]) => {
       const body = taskParagraphs(key, card[key], card);
       if (key === "task") {
-        return `<article class="passport-reader-main task-intro"><h3>${escapeHtml(label)}</h3>${body}</article>`;
+        const note = card.intro_note ? `<p class="family-note">${escapeHtml(card.intro_note)}</p>` : "";
+        return `<article class="passport-reader-main task-intro"><h3>${escapeHtml(label)}</h3>${body}</article>${note}`;
       }
       let content = body;
       if (key === "professions" && card.profession_guide) content = professionList(card.profession_guide, body);
       if (key === "practice" && card.week_steps) content += lifeTaskPractice(card.week_steps);
+      if (key === "situations" && card.goal) {
+        content += `<aside class="life-reflection"><h3>Пример из жизни</h3>${taskParagraphs("goal", card.goal, card)}</aside>`;
+      }
+      if (key === "practice" && card.action) {
+        content += ["action", "recommendations"].map((step) => `
+          <section class="life-week"><h3>${escapeHtml(card[step + "_title"])}</h3>
+            ${taskParagraphs(step, card[step], card)}</section>`).join("");
+      }
       if (key === "progress" && card.reflection) {
         content += `<aside class="life-reflection"><h3>Вопрос для себя</h3><p>${escapeHtml(card.reflection)}</p></aside>`;
       }
@@ -739,6 +748,13 @@ function renderPassportReadingCard(card, { hideTitle = false } = {}) {
 
 function renderSection(section) {
   if (section.locked) return lockedCard(section.title, section.teaser);
+  if (missingFamilyProgram(section)) {
+    return `<section class="passport-section passport-reader-chapter">
+      <h2 class="pair-title" id="passport-reader-heading" tabindex="-1">${escapeHtml(section.title)}</h2>
+      <p class="resource-lead">Для расчёта родовой программы нужно отчество. Если у вас его нет, эту главу можно пропустить.</p>
+      <p class="resource-lead">Вибрация родового эгрегора определяется по месяцу рождения и доступна без отчества.</p>
+    </section>`;
+  }
   const physical = isPhysicalChapter(section);
   const entries = section.cards || [];
   const firstTopic = entries.findIndex((card) => !card.locked && card.title);
@@ -821,13 +837,69 @@ function tocDescription(section, id) {
   return pack[id] || String(section?.lead || "");
 }
 
-function tocLine(index, title, desc, locked) {
-  const num = String(index + 1).padStart(2, "0");
+function tocLine(index, title, desc, locked, position = index) {
+  const num = String(position + 1).padStart(2, "0");
   return `<button type="button" class="toc-line${locked ? " is-locked" : ""}" data-chapter="${index}" style="--c:${TOC_COLOR[index % TOC_COLOR.length]}">
       <span class="toc-badge">${num}</span>
       <span class="toc-title">${escapeHtml(title)}</span>
       <span class="toc-desc">${escapeHtml(desc)}</span>
     </button>`;
+}
+
+// Only group the two entries for display. The reader keeps the original API indices.
+function familyChapters(sections) {
+  if (L.lang !== "ru") return [];
+  const pair = ["drevo_5", "drevo_7"].map((id) => sections.findIndex((s) => s.id === id));
+  return pair.includes(-1) ? [] : pair;
+}
+
+function missingFamilyProgram(section) {
+  return L.lang === "ru" && section.id === "drevo_7" && !section.locked
+    && reading?.meta?.patronymic_missing === true;
+}
+
+const FAMILY_TREE = `<svg viewBox="0 0 48 48" width="44" height="44" aria-hidden="true" fill="none"
+  stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+  <path opacity=".5" d="M10 37a20 20 0 1 1 28 0M15 41q9 5 18 0"/>
+  <path d="M24 12v15q0 8-11 10m11-10q0 8 11 10m-11-6v9m-6-1 6-5 6 5
+    M11 22q13 1 13 9 0-8 13-9M15 15q9 3 9 9 0-6 9-9M17 23l-1-4m15 4 1-4"/>
+  <g fill="currentColor" stroke="none">
+    <path d="M24 6q-4 5 0 9 4-4 0-9M13 10q-1 6 6 7-1-6-6-7M35 10q1 6-6 7 1-6 6-7
+      M7 18q1 6 7 5-2-5-7-5M41 18q-1 6-7 5 2-5 7-5M10 29q6-5 10-2-3 5-10 2M38 29q-6-5-10-2 3 5 10 2"/>
+    <circle cx="24" cy="31" r="2"/><circle cx="13" cy="33" r="1"/><circle cx="35" cy="33" r="1"/>
+  </g>
+</svg>`;
+
+function passportContents(sections, family) {
+  let position = 0;
+  const row = (index) => {
+    const section = sections[index];
+    let desc = tocDescription(section, section.id);
+    if (index === family[0] && !section.locked && desc) {
+      desc = "Ваша опора — " + desc[0].toLowerCase() + desc.slice(1);
+    }
+    if (index === family[1]) {
+      desc = missingFamilyProgram(section) ? "Для расчёта нужно отчество" : "Что вы можете сделать для своего рода";
+    }
+    return tocLine(index, chapterTitle(section.title), desc, section.locked, position++);
+  };
+  return sections.map((_, index) => {
+    if (index === family[1]) return "";
+    if (index !== family[0]) return row(index);
+    return `<section class="family-group" aria-labelledby="family-heading">
+      <h3 id="family-heading">${FAMILY_TREE}Род</h3>
+      ${family.map(row).join("")}
+    </section>`;
+  }).join("");
+}
+
+function familySwitcher(family) {
+  if (!family.includes(passportChapter)) return "";
+  const names = ["Опора рода<small>По месяцу рождения</small>", "Задача для рода<small>По отчеству</small>"];
+  return `<nav class="family-switch" aria-label="Род">${family.map((index, i) =>
+    index === passportChapter ? `<span aria-current="page">${names[i]}</span>`
+      : `<button type="button" data-family-link="${index}">${names[i]}</button>`
+  ).join("")}</nav>`;
 }
 
 function renderEnergies(slice) {
@@ -864,6 +936,7 @@ function renderPassport() {
   const sections = tab.sections || [];
   const synthesis = tab.synthesis || {};
   const contentsLabel = L.lang === "en" ? "Contents" : "Содержание";
+  const family = familyChapters(sections);
   if (passportChapter !== null) {
     const body = passportChapter >= sections.length
       ? (synthesis.locked ? lockedCard(synthesis.title, synthesis.teaser) : `<section class="passport-section passport-reader-chapter">
@@ -871,14 +944,9 @@ function renderPassport() {
           ${renderPassportReadingCard(synthesis, { hideTitle: true })}
         </section>`)
       : renderSection(sections[passportChapter]);
-    return `<button type="button" class="toc-back passport-reader-back" id="toc-back">← ${escapeHtml(contentsLabel)}</button>${body}`;
+    return `<button type="button" class="toc-back passport-reader-back" id="toc-back">← ${escapeHtml(contentsLabel)}</button>${familySwitcher(family)}${body}`;
   }
-  const rows = sections.map((section, index) => tocLine(
-    index,
-    chapterTitle(section.title),
-    tocDescription(section, section.id),
-    section.locked,
-  )).join("");
+  const rows = passportContents(sections, family);
   const synthesisBody = String(synthesis.manifestation || synthesis.recommendations || synthesis.teaser || "").trim();
   const showSynthesis = Boolean(synthesisBody);
   const closingIndex = sections.length;
@@ -918,11 +986,14 @@ function bindMorningNotes(root) {
 function bindPassport() {
   tabPanel.querySelectorAll(".profession-list").forEach(bindProfessionList);
   document.getElementById("toc-back")?.addEventListener("click", () => goBack());
-  document.querySelectorAll("[data-chapter]").forEach((button) => {
+  tabPanel.querySelectorAll("[data-chapter], [data-family-link]").forEach((button) => {
     button.addEventListener("click", () => {
-      const chapter = Number(button.dataset.chapter);
-      const restorePassport = SCREENS.app?.scrollTop;
-      showTab("passport", { chapter, restorePassport });
+      const switching = button.hasAttribute("data-family-link");
+      const chapter = Number(button.dataset.familyLink ?? button.dataset.chapter);
+      // Switching within the pair still returns to the same spot in Contents.
+      const previous = navStack[navStack.length - 1];
+      if (switching && previous?.restorePassport != null) previous.readerChapter = chapter;
+      showTab("passport", { chapter, remember: !switching, restorePassport: SCREENS.app?.scrollTop });
       if (SCREENS.app) SCREENS.app.scrollTop = 0;
       tabPanel.querySelector("#passport-reader-heading")?.focus({ preventScroll: true });
     });

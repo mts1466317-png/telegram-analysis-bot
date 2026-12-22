@@ -605,7 +605,10 @@ def _miniapp_passport(payload: dict) -> dict:
     if is_en():
         return result
     miniapp_api_v2.apply_miniapp_life_task(result, calc.get("life_task"))
+    miniapp_api_v2.apply_miniapp_egregor(result, calc.get("egregor"))
     miniapp_api_v2.apply_miniapp_spiritual_task(result, calc.get("spiritual_task"))
+    if result.get("foundation_only") and calc.get("ancestral_program") is None:
+        result["meta"] = {**result["meta"], "patronymic_missing": True}
     # Use the same calculation as the Codes tab; an incomplete code must not block opening the passport.
     try:
         code = soul_codes.calculate_codes(

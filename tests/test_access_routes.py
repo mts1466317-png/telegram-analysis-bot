@@ -50,6 +50,7 @@ Application.initialize = _init_offline
 Application.start = _noop
 
 import server  # noqa: E402
+import drevo_library  # noqa: E402
 from app_locale import get_locale  # noqa: E402
 from foundation import PLANETS  # noqa: E402
 from request_guard import reset_limits  # noqa: E402
@@ -736,3 +737,96 @@ def test_spiritual_app_text_is_isolated(monkeypatch):
     data = {"last": "Тестов", "first": "Иван", "middle": "Петрович", "d": 29, "m": 2, "y": 2000}
     web = server.app.test_client().post("/mysoulpassport/narrative", json=data).get_json()["reading"]
     assert "task_topics" not in web["tabs"]["passport"]["sections"][8]["cards"][0]
+
+
+@pytest.mark.parametrize("month", range(1, 13))
+@pytest.mark.parametrize("middle, program", [
+    ("Денисович", 1), ("Иванович", 2), ("Олегович", 3),
+    ("Антонович", 4), ("Фёдорович", 5), ("Степанович", 6),
+    ("Петрович", 7), ("Андреевич", 8), ("Григорьевич", 9), ("", None),
+])
+def test_family_chapters_keep_independent_sources(monkeypatch, month, middle, program):
+    monkeypatch.setenv("APP_LOCALE", "ru")
+    monkeypatch.setenv("PASSPORT_FREE_RU", "1")
+    data = {"last": "Тестов", "first": "Иван", "middle": middle, "d": 16, "m": month, "y": 2000}
+    passport = server._miniapp_passport(data)
+    assert passport["meta"].get("patronymic_missing", False) is (program is None)
+    sections = passport["tabs"]["passport"]["sections"]
+    # Группировка в оглавлении не должна менять порядок расчётов и глав в API.
+    assert [s["id"] for s in sections] == [f"drevo_{i}" for i in range(1, 10)]
+    assert [s["title"] for s in sections[4:7]] == [
+        "Вибрация родового эгрегора", "Энергетика Высшего Я", "Родовая программа",
+    ]
+    number = (month - 1) % 9 + 1
+    source = server.miniapp_api_v2._app_tasks_ru("egregor_app_ru.json")[str(number)]
+    card, = sections[4]["cards"]
+    assert card["task_topics"][0] == ("task", source["heading"])
+    assert all(card[key] == source[key] for key, _ in card["task_topics"])
+    program_card, = sections[6]["cards"]
+    if program is None:
+        assert program_card["manifestation"] == "Недостаточно данных."
+        assert not program_card["risks"] and not program_card["recommendations"]
+    else:
+        expected = drevo_library.block("ancestral_program", program)
+        assert all(program_card[key] == value for key, value in expected.items())
+
+
+@pytest.mark.parametrize("month, themes", [
+    (1, ("достоинств", "первые места", "собственную идею")),
+    (2, ("открытке", "обиды", "эту историю своим голосом")),
+    (3, ("защит", "девять дыханий", "безопасн")),
+    (4, ("смекалка", "своими руками", "обещали")),
+    (5, ("щедрость", "проверить совет на опыте", "решение по-своему")),
+    (6, ("творчество", "мирить людей", "ревност", "честную вещь")),
+    (7, ("яблони", "тёплые слова", "терпеть")),
+    (8, ("свобода выбора", "сначала завершить начатое", "обычай")),
+    (9, ("интуиция", "молитв", "разрешени", "помолчать")),
+])
+def test_egregor_reading_in_russian_app(monkeypatch, month, themes):
+    monkeypatch.setenv("APP_LOCALE", "ru")
+    monkeypatch.setenv("PASSPORT_FREE_RU", "1")
+    data = {"fio": "Тестов Иван Петрович", "date": f"16.{month:02d}.2000"}
+    response = server.app.test_client().post("/api/miniapp/passport", json=data).get_json()
+    section = response["tabs"]["passport"]["sections"][4]
+    assert "месяцу рождения" in section["lead"] and "жизненн" in section["lead"]
+    card, = section["cards"]
+    keys = [key for key, label in card["task_topics"] if label.strip()]
+    assert keys == ["task", "resources", "family", "manifestation", "conditions", "tuning",
+                    "situations", "risks", "practice", "progress", "questions"]
+    assert all(card[key].strip() for key in keys)
+    assert all(card[key].strip() for key in ("intro_note", "goal", "action_title", "action",
+                                              "recommendations_title", "recommendations", "reflection"))
+    assert card["reflection"].endswith("?")
+    assert section["toc_description"] == card["task_topics"][0][1]
+    questions = card["questions"].split("\n\n")
+    assert len(set(questions)) == len(questions) == 4
+    assert all(q.endswith("?") and not q[0].isdigit() for q in questions)
+    text = json.dumps(section, ensure_ascii=False).lower()
+    assert all(theme in text for theme in themes)
+    assert "planet" not in card and "integration" not in card
+    assert all(not re.search(rf"\b{planet.lower()}\b", text) for planet in PLANETS.values())
+
+
+def test_egregor_app_text_is_isolated(monkeypatch):
+    monkeypatch.setenv("APP_LOCALE", "ru")
+    api = server.miniapp_api_v2
+    calc, original = server.build_user_narrative("Тестов", "Иван", "Петрович", 29, 2, 2000)
+    saved = json.dumps(original, ensure_ascii=False)
+    mobile = api.build_miniapp_payload(original, free_reading=True)
+    before = api.build_miniapp_payload(original, free_reading=True)
+    for missing in (None, 0, 10):
+        api.apply_miniapp_egregor(mobile, missing)
+        assert mobile == before
+    sections = mobile["tabs"]["passport"]["sections"]
+    sections[4]["locked"] = True
+    api.apply_miniapp_egregor(mobile, calc["egregor"])
+    sections[4]["locked"] = False
+    assert mobile == before
+    api.apply_miniapp_egregor(mobile, calc["egregor"])
+    assert json.dumps(original, ensure_ascii=False) == saved
+    common = before["tabs"]["passport"]["sections"]
+    assert "tuning" in sections[4]["cards"][0] and "tuning" not in common[4]["cards"][0]
+    assert sections[:4] + sections[5:] == common[:4] + common[5:]
+    data = {"last": "Тестов", "first": "Иван", "middle": "Петрович", "d": 29, "m": 2, "y": 2000}
+    web = server.app.test_client().post("/mysoulpassport/narrative", json=data).get_json()["reading"]
+    assert "task_topics" not in web["tabs"]["passport"]["sections"][4]["cards"][0]
