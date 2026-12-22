@@ -28,6 +28,42 @@ PLAIN_TITLES = {
 }
 SYNTHESIS_TITLE = "Итог — твоя формула баланса"
 
+_LIFE_TOPICS = (
+    ("qualities", "Какие качества развивать"),
+    ("purpose", "Зачем вам эти качества"),
+    ("starting_point", "Что пока может даваться трудно"),
+    ("manifestation", "В каких ситуациях можно учиться"),
+    ("harmony", "Как выглядит гармоничное проявление"),
+    ("risks", "Что может помешать"),
+    ("practice", "Как развивать эти качества"),
+    ("progress", "Как заметить свой рост"),
+)
+
+
+@lru_cache(maxsize=1)
+def _life_tasks_ru() -> dict:
+    return json.loads(Path(__file__).with_name("life_tasks_app_ru.json").read_text(encoding="utf-8"))
+
+
+def apply_miniapp_life_task(payload: dict, number: int | None) -> None:
+    """Обновляет только готовый ответ русского мини-приложения. Общий паспорт остаётся прежним."""
+    if not payload.get("foundation_only") or not number:
+        return
+    source = _life_tasks_ru().get(str(number))
+    if not source:
+        return
+    for section in payload["tabs"]["passport"]["sections"]:
+        if section["id"] == "drevo_4" and not section.get("locked"):
+            card = {"title": "", **source, "week_steps": list(source["week_steps"])}
+            card["task_topics"] = (("task", card.pop("heading")),) + _LIFE_TOPICS
+            section["toc_description"] = "Качества, которые вам предстоит приобрести в этом воплощении."
+            section["lead"] = (
+                "Жизненная задача показывает, какие качества вам предстоит приобрести в этом воплощении. "
+                "Вы нарабатываете их в течение всей жизни. Что уже получается, а чему вы только учитесь?"
+            )
+            section["cards"] = [card]
+            return
+
 
 def _teaser_text(text: str, max_chars: int = 95) -> str:
     text = (text or "").strip()

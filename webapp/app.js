@@ -629,15 +629,24 @@ function isPhysicalChapter(section) {
   return L.lang === "ru" && section?.id === "drevo_1";
 }
 
-function taskParagraphs(key, text, social) {
+function taskParagraphs(key, text, card) {
+  const highlight = key === "integration"
+    || (card.social_topics && (key === "professions" || key === "practice"))
+    || (card.week_steps && key === "manifestation");
   return text.split("\n\n").map((paragraph) => {
     const separator = paragraph.indexOf(" — ");
-    const highlight = key === "integration" || (social && (key === "professions" || key === "practice"));
     const content = highlight && separator > 0
       ? `<strong>${escapeHtml(paragraph.slice(0, separator))}</strong>${escapeHtml(paragraph.slice(separator))}`
       : escapeHtml(paragraph);
     return `<p class="passport-reader-copy">${content}</p>`;
   }).join("");
+}
+
+function lifeTaskPractice(steps) {
+  return `<section class="life-week">
+    <h3>Три шага на неделю</h3>
+    <ol>${steps.map((step) => `<li>${escapeHtml(step)}</li>`).join("")}</ol>
+  </section>`;
 }
 
 function professionList(guide, body) {
@@ -697,12 +706,17 @@ function renderPassportReadingCard(card, { hideTitle = false } = {}) {
   const topics = card.task_topics || card.social_topics;
   if (topics?.length) {
     return topics.map(([key, label]) => {
-      const body = taskParagraphs(key, card[key], card.social_topics);
+      const body = taskParagraphs(key, card[key], card);
       if (key === "task") {
         return `<article class="passport-reader-main task-intro"><h3>${escapeHtml(label)}</h3>${body}</article>`;
       }
-      const content = key === "professions" && card.profession_guide
-        ? professionList(card.profession_guide, body) : body;
+      let content = body;
+      if (key === "professions" && card.profession_guide) content = professionList(card.profession_guide, body);
+      if (key === "manifestation" && card.week_steps) content = `<div class="life-examples">${body}</div>`;
+      if (key === "practice" && card.week_steps) content += lifeTaskPractice(card.week_steps);
+      if (key === "progress" && card.reflection) {
+        content += `<aside class="life-reflection"><h3>Вопрос для себя</h3><p>${escapeHtml(card.reflection)}</p></aside>`;
+      }
       return `<details class="passport-reader-fold"><summary>${escapeHtml(label)}</summary>
         <div class="passport-reader-fold-body">${content}</div></details>`;
     }).join("");
@@ -789,6 +803,7 @@ const TOC_DESC = {
 };
 
 function tocDescription(section, id) {
+  if (section.toc_description) return section.toc_description;
   if (id === "drevo_5" && section.cards?.[0]?.task_topics?.length) {
     return section.cards[0].task_topics[0][1];
   }
@@ -863,7 +878,7 @@ function renderPassport() {
   const closingTitle = chapterTitle(synthesis.title) || (L.lang === "en" ? "Summary" : "Итог");
   const kicker = L.lang === "en" ? "Soul Passport" : "Паспорт души";
   const legendTitle = L.lang === "en" ? "How the document is built" : "Как устроен документ";
-  const legendHow = L.lang === "en" ? "the quality itself: what is built into your nature." : "суть качества: что встроено в твою природу.";
+  const legendHow = L.lang === "en" ? "the quality itself: what is built into your nature." : "примеры из повседневной жизни и отношений.";
   const legendRisk = L.lang === "en" ? "what to watch, and what can get in the way." : "на что смотреть внимательно и что может мешать.";
   const legendRec = L.lang === "en" ? "what helps, and which steps work." : "что помогает и какие шаги работают.";
   return `${identityCard()}

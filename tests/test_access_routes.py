@@ -5,8 +5,11 @@ import hashlib
 import hmac
 import json
 import os
+import re
 import time
 from urllib.parse import urlencode
+
+import pytest
 
 os.environ.pop("DATABASE_URL", None)
 os.environ.pop("PUBLIC_WEBHOOK_URL", None)
@@ -48,6 +51,7 @@ Application.start = _noop
 
 import server  # noqa: E402
 from app_locale import get_locale  # noqa: E402
+from foundation import PLANETS  # noqa: E402
 from request_guard import reset_limits  # noqa: E402
 
 FAKE_TOKEN = "123456:TESTTOKEN"
@@ -600,3 +604,59 @@ def test_combined_example_is_not_sent_to_the_app(monkeypatch):
     assert len(card["task_topics"]) == 9
     assert "integration" not in card
     assert "Как связаны ваши три задачи" not in json.dumps(response, ensure_ascii=False)
+
+
+@pytest.mark.parametrize("day, themes", [
+    (1, ("первопроходц", "достоинств", "авторств", "ответственност")),
+    (2, ("приняти", "забот", "помощ", "коллег")),
+    (3, ("мужеств", "защищ", "инициатив")),
+    (4, ("ясно мыслить", "инструкци", "письме")),
+    (5, ("мудрост", "щедрост", "организаци", "примером", "наставничеств")),
+    (6, ("чувство меры", "красот", "разборчивост")),
+    (7, ("терпен", "стойкост", "дисциплин", "мастерств")),
+    (8, ("свободу мысли", "страшно", "замен", "провер")),
+    (9, ("сострадан", "вдохновен", "веру и смысл", "духовн")),
+])
+def test_life_task_development_in_russian_app(monkeypatch, day, themes):
+    # В сентябре 1998 сумма цифр месяца и года равна 36. Дни с 1 по 9 дают все девять задач.
+    monkeypatch.setenv("APP_LOCALE", "ru")
+    client = server.app.test_client()
+    data = {"fio": "Тестов Иван Петрович", "date": f"{day:02d}.09.1998"}
+    response = client.post("/api/miniapp/passport", json=data).get_json()
+    section = response["tabs"]["passport"]["sections"][3]
+    assert section["id"] == "drevo_4"
+    assert "приобрести в этом воплощении" in section["toc_description"]
+    assert "в течение всей жизни" in section["lead"]
+    card, = section["cards"]
+    keys = [key for key, label in card["task_topics"] if label.strip()]
+    assert keys == ["task", "qualities", "purpose", "starting_point", "manifestation",
+                    "harmony", "risks", "practice", "progress"]
+    assert all(card[key].strip() for key in keys)
+    examples = card["manifestation"].split("\n\n")
+    assert len(examples) == 4 and all(" — " in text for text in examples)
+    assert len(card["week_steps"]) == len(set(card["week_steps"])) == 3
+    assert all(step.strip() for step in card["week_steps"])
+    assert card["reflection"].endswith("?")
+    text = json.dumps(section, ensure_ascii=False).lower()
+    assert all(theme in text for theme in themes)
+    assert "planet" not in card
+    assert all(not re.search(rf"\b{planet.lower()}\b", text) for planet in PLANETS.values())
+
+
+def test_life_task_preserves_shared_narrative_and_other_sections(monkeypatch):
+    monkeypatch.setenv("APP_LOCALE", "ru")
+    calc, original = server.build_user_narrative("Тестов", "Иван", "Петрович", 16, 7, 2000)
+    saved = json.dumps(original, ensure_ascii=False)
+    api = server.miniapp_api_v2
+    mobile = api.build_miniapp_payload(original, free_reading=True)
+    api.apply_miniapp_life_task(mobile, calc["life_task"])
+    assert json.dumps(original, ensure_ascii=False) == saved
+    common = api.build_miniapp_payload(original, free_reading=True)
+    sections = common["tabs"]["passport"]["sections"]
+    changed = mobile["tabs"]["passport"]["sections"]
+    assert "week_steps" not in sections[3]["cards"][0]
+    assert "week_steps" in changed[3]["cards"][0]
+    assert sections[:3] + sections[4:] == changed[:3] + changed[4:]
+    data = {"last": "Тестов", "first": "Иван", "middle": "Петрович", "d": 16, "m": 7, "y": 2000}
+    web = server.app.test_client().post("/mysoulpassport/narrative", json=data).get_json()["reading"]
+    assert "week_steps" not in web["tabs"]["passport"]["sections"][3]["cards"][0]

@@ -604,6 +604,7 @@ def _miniapp_passport(payload: dict) -> dict:
     result = _reading_payload(passport, _miniapp_paid(payload), calc, free_reading=free_ru_passport_enabled())
     if is_en():
         return result
+    miniapp_api_v2.apply_miniapp_life_task(result, calc.get("life_task"))
     # Use the same calculation as the Codes tab; an incomplete code must not block opening the passport.
     try:
         code = soul_codes.calculate_codes(
