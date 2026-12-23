@@ -748,11 +748,13 @@ function renderPassportReadingCard(card, { hideTitle = false } = {}) {
 
 function renderSection(section) {
   if (section.locked) return lockedCard(section.title, section.teaser);
+  const lead = section.lead ? `<p class="resource-lead">${escapeHtml(section.lead)}</p>` : "";
   if (missingFamilyProgram(section)) {
     return `<section class="passport-section passport-reader-chapter">
       <h2 class="pair-title" id="passport-reader-heading" tabindex="-1">${escapeHtml(section.title)}</h2>
-      <p class="resource-lead">Для расчёта родовой программы нужно отчество. Если у вас его нет, эту главу можно пропустить.</p>
-      <p class="resource-lead">Вибрация родового эгрегора определяется по месяцу рождения и доступна без отчества.</p>
+      ${lead}
+      <p class="family-note">Для расчёта родовой программы нужно отчество. Если у вас его нет, эту главу можно пропустить.</p>
+      <p class="family-note">Вибрация родового эгрегора определяется по месяцу рождения и доступна без отчества.</p>
     </section>`;
   }
   const physical = isPhysicalChapter(section);
@@ -766,7 +768,10 @@ function renderSection(section) {
       <div class="passport-reader-fold-body">${renderPassportReadingCard(card, { hideTitle: true })}</div>
     </details>`;
   }).join("");
-  const lead = section.lead ? `<p class="resource-lead">${escapeHtml(section.lead)}</p>` : "";
+  const definition = section.definition ? `<details class="passport-reader-fold">
+    <summary>Что такое родовой эгрегор?</summary>
+    <div class="passport-reader-fold-body"><p class="passport-reader-copy">${escapeHtml(section.definition)}</p></div>
+  </details>` : "";
   const lines = (section.lines || []).map((line) => `<article class="story-card">
       <h3>${escapeHtml(line.title || "")}</h3>
       ${resourceLevel(line)}
@@ -788,7 +793,7 @@ function renderSection(section) {
   const physicalContext = physical
     ? '<p class="passport-reader-context">Авторский текст для самонаблюдения, не оценка здоровья и не медицинская рекомендация.</p>'
     : "";
-  return `<section class="passport-section passport-reader-chapter"><h2 class="pair-title" id="passport-reader-heading" tabindex="-1">${escapeHtml(section.title || "")}</h2>${lead}${physicalContext}${cards}${lines}${timeline}${epochs}${note}</section>`;
+  return `<section class="passport-section passport-reader-chapter"><h2 class="pair-title" id="passport-reader-heading" tabindex="-1">${escapeHtml(section.title || "")}</h2>${lead}${definition}${physicalContext}${cards}${lines}${timeline}${epochs}${note}</section>`;
 }
 
 function chapterTitle(title) {
@@ -827,9 +832,6 @@ const TOC_DESC = {
 
 function tocDescription(section, id) {
   if (section.toc_description) return section.toc_description;
-  if (id === "drevo_5" && section.cards?.[0]?.task_topics?.length) {
-    return section.cards[0].task_topics[0][1];
-  }
   if (id === "layer_2" && L.lang !== "en" && Array.isArray(section?.lines) && SPHERE_PREP[section.lines.length]) {
     return `сильные стороны и их уровень по ${SPHERE_PREP[section.lines.length]}`;
   }
@@ -874,13 +876,7 @@ function passportContents(sections, family) {
   let position = 0;
   const row = (index) => {
     const section = sections[index];
-    let desc = tocDescription(section, section.id);
-    if (index === family[0] && !section.locked && desc) {
-      desc = "Ваша опора — " + desc[0].toLowerCase() + desc.slice(1);
-    }
-    if (index === family[1]) {
-      desc = missingFamilyProgram(section) ? "Для расчёта нужно отчество" : "Что вы можете сделать для своего рода";
-    }
+    const desc = tocDescription(section, section.id);
     return tocLine(index, chapterTitle(section.title), desc, section.locked, position++);
   };
   const rows = sections.map((_, index) => family.includes(index) ? "" : row(index)).join("");

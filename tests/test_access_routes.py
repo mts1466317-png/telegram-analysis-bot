@@ -757,6 +757,17 @@ def test_family_chapters_keep_independent_sources(monkeypatch, month, middle, pr
     assert [s["title"] for s in sections[4:7]] == [
         "Вибрация родового эгрегора", "Энергетика Высшего Я", "Родовая программа",
     ]
+    # Авторские описания одинаковы для всех вариантов, в том числе без отчества.
+    assert sections[4]["lead"] == (
+        "Настрой на вибрации родового эгрегора помогает в достижении жизненных задач воплощённого духа."
+    )
+    assert sections[6]["lead"] == (
+        "Задача рода, выполнение которой будет возмещением энергозатрат на воплощение через родовой эгрегор. "
+        "Это даёт усиление энергии для выполнения задачи духа и увеличивает жизненную силу и естественную "
+        "защиту от негатива других людей."
+    )
+    for chapter in (sections[4], sections[6]):
+        assert chapter.get("toc_description", chapter["lead"]) == chapter["lead"]
     number = (month - 1) % 9 + 1
     source = server.miniapp_api_v2._app_tasks_ru("egregor_app_ru.json")[str(number)]
     card, = sections[4]["cards"]
@@ -788,7 +799,8 @@ def test_egregor_reading_in_russian_app(monkeypatch, month, themes):
     data = {"fio": "Тестов Иван Петрович", "date": f"16.{month:02d}.2000"}
     response = server.app.test_client().post("/api/miniapp/passport", json=data).get_json()
     section = response["tabs"]["passport"]["sections"][4]
-    assert "месяцу рождения" in section["lead"] and "жизненн" in section["lead"]
+    assert section["lead"] == drevo_library.BY_KEY["egregor"]["lead"]
+    assert "месяцу рождения" in section["definition"]
     card, = section["cards"]
     keys = [key for key, label in card["task_topics"] if label.strip()]
     assert keys == ["task", "resources", "family", "manifestation", "conditions", "tuning",
@@ -797,7 +809,8 @@ def test_egregor_reading_in_russian_app(monkeypatch, month, themes):
     assert all(card[key].strip() for key in ("intro_note", "goal", "action_title", "action",
                                               "recommendations_title", "recommendations", "reflection"))
     assert card["reflection"].endswith("?")
-    assert section["toc_description"] == card["task_topics"][0][1]
+    assert section["toc_description"] == section["lead"]
+    assert card["task_topics"][0][1] != section["lead"]
     questions = card["questions"].split("\n\n")
     assert len(set(questions)) == len(questions) == 4
     assert all(q.endswith("?") and not q[0].isdigit() for q in questions)

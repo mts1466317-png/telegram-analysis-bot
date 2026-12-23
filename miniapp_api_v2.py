@@ -70,7 +70,8 @@ def _app_tasks_ru(filename: str) -> dict:
 
 
 def _apply_miniapp_task(payload: dict, number: int | None, *, section_id: str, filename: str,
-                        topics: tuple, lead: str, description: str = "", intro_note: str = "") -> None:
+                        topics: tuple, lead: str, description: str = "", intro_note: str = "",
+                        definition: str = "") -> None:
     """Меняет только открытый раздел русского мини-приложения, сохраняя общий паспорт."""
     if not payload.get("foundation_only") or not number:
         return
@@ -84,7 +85,9 @@ def _apply_miniapp_task(payload: dict, number: int | None, *, section_id: str, f
         card["task_topics"] = (("task", card.pop("heading")),) + topics
         if intro_note:
             card["intro_note"] = intro_note
-        section.update(toc_description=description or source["heading"], lead=lead, cards=[card])
+        if definition:
+            section["definition"] = definition
+        section.update(toc_description=description or lead, lead=lead, cards=[card])
         return
 
 
@@ -100,12 +103,14 @@ def apply_miniapp_life_task(payload: dict, number: int | None) -> None:
 
 
 def apply_miniapp_egregor(payload: dict, number: int | None) -> None:
+    from drevo_library import BY_KEY
+
     _apply_miniapp_task(
         payload, number, section_id="drevo_5", filename="egregor_app_ru.json", topics=_EGREGOR_TOPICS,
-        lead=(
+        lead=BY_KEY["egregor"]["lead"],
+        definition=(
             "В «Паспорте души» родовой эгрегор — общее энергетическое поле, которое связывает поколения рода. "
-            "По месяцу рождения мы определяем, на какую вибрацию вы можете настроиться. "
-            "Согласно методике, такая настройка помогает решать жизненные задачи в этом воплощении."
+            "По месяцу рождения мы определяем, на какую вибрацию вы можете настроиться."
         ),
         intro_note=(
             "История вашей семьи может отличаться от этих примеров. Если вы мало знаете о родных "
