@@ -754,6 +754,7 @@ button:focus-visible, input:focus-visible, a:focus-visible {
   font-size: 13px;
   font-weight: 800;
 }
+.toc-symbol { background: transparent; color: var(--accent); }
 .toc-title { font-family: var(--serif); font-size: 18px; font-weight: 700; line-height: 1.2; }
 .toc-desc { color: var(--muted); font-size: 13px; line-height: 1.4; }
 .toc-line.is-locked .toc-title { color: var(--muted); }

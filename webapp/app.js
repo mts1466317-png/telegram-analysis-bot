@@ -839,10 +839,66 @@ function tocDescription(section, id) {
   return pack[id] || String(section?.lead || "");
 }
 
-function tocLine(index, title, desc, locked, position = index) {
+function chapterSymbol(drawing) {
+  return `<svg viewBox="0 0 48 48" width="36" height="36" fill="currentColor" aria-hidden="true" focusable="false">
+  <circle cx="24" cy="24" r="22.4" fill="#30265a" stroke="currentColor" stroke-opacity=".9" stroke-width="1.5"/>
+  ${drawing}
+</svg>`;
+}
+
+// The contents display order can change independently of the chapter IDs.
+const CHAPTER_SYMBOLS = new Map([
+  // Физическое тело
+  ["drevo_1", chapterSymbol(`
+    <circle cx="24" cy="11.3" r="3.4"/>
+    <path d="M7.8 13.4c.5-.8 1.2-.6 2.3-.1 4.7 2.3 9.1 3.3 13.9 3.3s9.2-1 13.9-3.3c1.1-.5 1.8-.7 2.3.1
+      .4.7-.2 1.4-1.2 2.1-2.4 1.7-6.4 3.4-9.2 4.4-1.6.5-2.3 2-2.1 4.4.2 3.2 2.1 8.2 4.7 13.4
+      .8 1.5-1.3 2.5-2.3 1.2-2.5-3.3-4.1-7.3-6.1-10.9-2 3.6-3.6 7.6-6.1 10.9-1 1.3-3.1.3-2.3-1.2
+      2.6-5.2 4.5-10.2 4.7-13.4.2-2.4-.5-3.9-2.1-4.4-2.8-1-6.8-2.7-9.2-4.4-1-.7-1.6-1.4-1.2-2.1Z"/>
+    <path fill="#30265a" d="M24 17.6c.4 2.2 1 2.9 3 3.3-2 .4-2.6 1-3 3.4-.4-2.4-1-3-3-3.4 2-.4 2.6-1.1 3-3.3Z"/>
+    <path fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.4" d="M12.6 40.1q11.4-4 22.8 0"/>`)],
+  // Астральное тело
+  ["drevo_2", chapterSymbol(`
+    <path d="M24 27C20 23.9 13 19.5 13 14.8 13 9 20.2 7 24 12.3 27.8 7 35 9 35 14.8 35 19.5 28 23.9 24 27Z"/>
+    <path fill="#30265a" d="M24 13.7Q24.6 17 27.8 17.5 24.6 18.2 24 21.7 23.4 18.2 20.2 17.5 23.4 17 24 13.7Z"/>
+    <path d="M9.5 30.4q3.6-3 7.25 0t7.25 0 7.25 0 7.25 0M13.5 35.4q3.5 2.7 7 0t7 0 7 0" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>`)],
+  // Ментальное тело
+  ["drevo_3", chapterSymbol(`
+    <path d="M7.7 24.5Q24 5.7 40.3 24.5 24 43.3 7.7 24.5Z" fill="none" stroke="currentColor" stroke-width="2.35" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="24" cy="24.5" r="6.3"/>
+    <path fill="#30265a" d="M24 20q.7 3.8 4.2 4.5-3.5.7-4.2 4.5-.7-3.8-4.2-4.5 3.5-.7 4.2-4.5Z"/>
+    <path d="M24 8v3.3M14.8 10.8l1.8 2.8m16.6-2.8-1.8 2.8" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="24" cy="38.1" r="1.4"/>`)],
+  // Жизненная задача
+  ["drevo_4", chapterSymbol(`
+    <path d="M17 40C15 32 30 32.5 28.5 29 27.3 26.1 14 25.3 24.9 20.8 19 25 33.9 24.6 33.5 29.7 33.2 34 23.6 35.9 25.8 40Z"/>
+    <path d="M7.7 21q5.2-2.6 11.1-.6m10.4 0q5.9-2 11.1.6M24 6.8v2.4M14.4 10.3l1.9 2m17.3-2-1.9 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M18 18a6 6 0 0 1 12 0q-6-.9-12 0Z"/>`)],
+  // Энергетика Высшего Я
+  ["drevo_6", chapterSymbol(`
+    <path d="M24 6l3.5 11.6L36 12l-5.6 8.5L42 24l-11.6 3.5L36 36l-8.5-5.6L24 42l-3.5-11.6L12 36l5.6-8.5L6 24l11.6-3.5L12 12l8.5 5.6Z"/>
+    <path fill="#30265a" d="M24 14q1 9 10 10-9 1-10 10-1-9-10-10 9-1 10-10Z"/>
+    <circle cx="24" cy="24" r="2.2"/>`)],
+  // Социальная задача
+  ["drevo_8", chapterSymbol(`
+    <circle cx="24" cy="14" r="4"/>
+    <circle cx="11.5" cy="20.7" r="3.1"/>
+    <circle cx="36.5" cy="20.7" r="3.1"/>
+    <path d="M16 31v-3.8a8 8 0 0 1 16 0V31Q24 33 16 31ZM8 29.6q.7-4.8 6.2-5.1-.6 2.5-.4 6.3-2.6 0-5.8-1.2ZM40 29.6q-.7-4.8-6.2-5.1.6 2.5.4 6.3 2.6 0 5.8-1.2Z"/>
+    <path fill="#30265a" d="M24 21q.7 3.9 4 4.5-3.3.6-4 4.5-.7-3.9-4-4.5 3.3-.6 4-4.5Z"/>
+    <path d="M11 33.7q13 5.8 26 0" fill="none" stroke="currentColor" stroke-width="2.15" stroke-linecap="round" stroke-linejoin="round"/>`)],
+  // Задача духовного развития
+  ["drevo_9", chapterSymbol(`
+    <path d="M24 9.2Q14.6 20.3 24 31.2 33.4 20.3 24 9.2ZM11.6 15.5c2.7.8 4.8 2 5.9 3.6-.1 4.7 1.4 7.9 3.5 11.3-6.6-2.9-9.6-8-9.4-14.9Z
+      M36.4 15.5c-2.7.8-4.8 2-5.9 3.6.1 4.7-1.4 7.9-3.5 11.3 6.6-2.9 9.6-8 9.4-14.9ZM7.3 24.6C10 25 11.7 26 14 28q3.2 3.5 8.6 5.1Q12 35 7.3 24.6ZM40.7 24.6C38 25 36.3 26 34 28q-3.2 3.5-8.6 5.1Q36 35 40.7 24.6Z"/>
+    <path d="M14.5 36q9.5 2.3 19 0" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+    <path fill="#30265a" d="M24 15.9q.4 3.7 2.8 4.3-2.4.6-2.8 4.3-.4-3.7-2.8-4.3 2.4-.6 2.8-4.3Z"/>`)],
+]);
+
+function tocLine(index, title, desc, locked, { position = index, symbol = "" } = {}) {
   const num = String(position + 1).padStart(2, "0");
   return `<button type="button" class="toc-line${locked ? " is-locked" : ""}" data-chapter="${index}" style="--c:${TOC_COLOR[index % TOC_COLOR.length]}">
-      <span class="toc-badge">${num}</span>
+      <span class="toc-badge${symbol ? " toc-symbol" : ""}">${symbol || num}</span>
       <span class="toc-title">${escapeHtml(title)}</span>
       <span class="toc-desc">${escapeHtml(desc)}</span>
     </button>`;
@@ -877,7 +933,10 @@ function passportContents(sections, family) {
   const row = (index) => {
     const section = sections[index];
     const desc = tocDescription(section, section.id);
-    return tocLine(index, chapterTitle(section.title), desc, section.locked, position++);
+    return tocLine(index, chapterTitle(section.title), desc, section.locked, {
+      position: position++,
+      symbol: L.lang === "ru" ? CHAPTER_SYMBOLS.get(section.id) : "",
+    });
   };
   const rows = sections.map((_, index) => family.includes(index) ? "" : row(index)).join("");
   if (!family.length) return rows;
