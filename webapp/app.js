@@ -1102,10 +1102,6 @@ function renderPassport() {
   const closingIndex = sections.length;
   const closingTitle = chapterTitle(synthesis.title) || (L.lang === "en" ? "Summary" : "Итог");
   const kicker = L.lang === "en" ? "Soul Passport" : "Паспорт души";
-  const legendTitle = L.lang === "en" ? "How the document is built" : "Как устроен документ";
-  const legendHow = L.lang === "en" ? "the quality itself: what is built into your nature." : "примеры из повседневной жизни и отношений.";
-  const legendRisk = L.lang === "en" ? "what to watch, and what can get in the way." : "на что смотреть внимательно и что может мешать.";
-  const legendRec = L.lang === "en" ? "what helps, and which steps work." : "что помогает и какие шаги работают.";
   return `${identityCard()}
     ${renderPortraitQuick(tab.portrait)}
     <div class="toc-head">
@@ -1116,12 +1112,6 @@ function renderPassport() {
     <nav class="toc" aria-label="${escapeHtml(contentsLabel)}">${rows}
       ${showSynthesis ? tocLine(closingIndex, closingTitle, tocDescription(synthesis, "synthesis"), synthesis.locked) : ""}
     </nav>
-    <aside class="toc-legend">
-      <h3>${escapeHtml(legendTitle)}</h3>
-      <p><span class="lg-chip lg-how"></span><b>${escapeHtml(L.how)}</b> — ${escapeHtml(legendHow)}</p>
-      <p><span class="lg-chip lg-risk"></span><b>${escapeHtml(L.risks)}</b> — ${escapeHtml(legendRisk)}</p>
-      <p><span class="lg-chip lg-rec"></span><b>${escapeHtml(L.advice)}</b> — ${escapeHtml(legendRec)}</p>
-    </aside>
     ${renderEnergies(tab.energies)}
     ${renderPortrait(tab.portrait)}`;
 }

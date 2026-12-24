@@ -50,6 +50,8 @@ def visit(browser, identity, payload, width):
     data = quote(json.dumps(identity, ensure_ascii=False), safe="")
     page.goto(f"http://portrait.test/webapp/?data={data}&tab=passport")
     expect(page.locator("#screen-app")).to_be_visible()
+    expect(page.locator(".toc-legend")).to_have_count(0)
+    expect(page.locator("nav.toc")).to_be_visible()
     return page, errors
 
 
