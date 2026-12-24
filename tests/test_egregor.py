@@ -1,4 +1,4 @@
-"""Месяц рождения выбирает силу рода независимо от программы по отчеству."""
+"""Фамилия выбирает силу рода независимо от месяца и от программы по отчеству."""
 
 from html import escape
 from pathlib import Path
@@ -13,18 +13,37 @@ import soul_passport_pdf as pdf
 import task_cards
 
 
-MONTHS = ("Солнце", "Луна", "Марс", "Меркурий", "Юпитер", "Венера", "Сатурн", "Уран", "Нептун",
-          "Солнце", "Луна", "Марс")
+# Таблица букв фундамента: эгрегор = свёртка суммы букв фамилии.
+RU = {letter: number for number, letters in {
+    1: "АИСЪ", 2: "БЙТЫ", 3: "ВКУЬ", 4: "ГЛФЭ", 5: "ДМХЮ",
+    6: "ЕНЦЯ", 7: "ЁОЧ", 8: "ЖПШ", 9: "ЗРЩ",
+}.items() for letter in letters}
+PLANETS = ("Солнце", "Луна", "Марс", "Меркурий", "Юпитер", "Венера", "Сатурн", "Уран", "Нептун")
 FIELDS = ("task", "family", "resources", "manifestation", "situations", "risks", "practice",
           "recommendations", "questions")
 
 
-@pytest.mark.parametrize("month,planet", list(enumerate(MONTHS, 1)))
-def test_month_selects_the_same_chapter_on_screen_and_in_print(monkeypatch, month, planet):
+def _strict(n):
+    n = abs(int(n))
+    while n > 9:
+        n = sum(int(d) for d in str(n))
+    return n
+
+
+def _last_number(last):
+    return _strict(sum(RU.get(ch.upper(), 0) for ch in last if ch.isalpha()))
+
+
+@pytest.mark.parametrize("month", range(1, 13))
+def test_last_name_selects_the_same_chapter_on_screen_and_in_print(monkeypatch, month):
     monkeypatch.setenv("APP_LOCALE", "ru")
     person = ("Тестов", "Иван", "Олегович", 16, month, 2000)
     calc = numerology_v2.calculate_passport(*person)
-    assert calc["egregor"] == (month - 1) % 9 + 1
+    number = _last_number("Тестов")
+    planet = PLANETS[number - 1]
+    assert calc["egregor"] == number
+    assert calc["physical"] == _strict(16)
+    assert calc["astral"] == _strict(month)
     assert calc["ancestral_program"] == 3
     reading = content_v2.build_narrative_passport(calc)
     app = miniapp_api_v2.build_miniapp_payload(reading, free_reading=True)
@@ -32,7 +51,7 @@ def test_month_selects_the_same_chapter_on_screen_and_in_print(monkeypatch, mont
     chapter = sections[4]
     card = chapter["cards"][0]
     assert chapter["title"] == "Вибрация родового эгрегора"
-    assert "месяцу рождения" in chapter["lead"]
+    assert "фамилии" in chapter["lead"]
     assert card["task_topics"][0] == ("task", task_cards._TEXTS["egregor"][planet]["heading"])
     assert tuple(key for key, _ in card["task_topics"]) == FIELDS
     assert len(card["questions"].split("\n\n")) == 4
@@ -57,7 +76,8 @@ def test_family_strength_without_patronymic(monkeypatch):
     monkeypatch.setenv("APP_LOCALE", "ru")
     calc = numerology_v2.calculate_passport("Тестов", "Иван", "", 16, 3, 2000)
     layers = content_v2.build_narrative_passport(calc)["layers"]
-    assert layers[4]["cards"][0]["task"] == task_cards._TEXTS["egregor"]["Марс"]["task"]
+    planet = PLANETS[_last_number("Тестов") - 1]
+    assert layers[4]["cards"][0]["task"] == task_cards._TEXTS["egregor"][planet]["task"]
     assert layers[6]["cards"][0]["manifestation"] == "Недостаточно данных."
 
 

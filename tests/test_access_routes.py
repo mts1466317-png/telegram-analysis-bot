@@ -768,7 +768,8 @@ def test_family_chapters_keep_independent_sources(monkeypatch, month, middle, pr
     )
     for chapter in (sections[4], sections[6]):
         assert chapter.get("toc_description", chapter["lead"]) == chapter["lead"]
-    number = (month - 1) % 9 + 1
+    # Эгрегор = свёртка суммы букв фамилии. Тестов: 2+6+1+2+7+3 = 21 → 3.
+    number = 3
     source = server.miniapp_api_v2._app_tasks_ru("egregor_app_ru.json")[str(number)]
     card, = sections[4]["cards"]
     assert card["task_topics"][0] == ("task", source["heading"])
@@ -782,25 +783,21 @@ def test_family_chapters_keep_independent_sources(monkeypatch, month, middle, pr
         assert all(program_card[key] == value for key, value in expected.items())
 
 
-@pytest.mark.parametrize("month, themes", [
-    (1, ("достоинств", "первые места", "собственную идею")),
-    (2, ("открытке", "обиды", "эту историю своим голосом")),
-    (3, ("защит", "девять дыханий", "безопасн")),
-    (4, ("смекалка", "своими руками", "обещали")),
-    (5, ("щедрость", "проверить совет на опыте", "решение по-своему")),
-    (6, ("творчество", "мирить людей", "ревност", "честную вещь")),
-    (7, ("яблони", "тёплые слова", "терпеть")),
-    (8, ("свобода выбора", "сначала завершить начатое", "обычай")),
-    (9, ("интуиция", "молитв", "разрешени", "помолчать")),
-])
-def test_egregor_reading_in_russian_app(monkeypatch, month, themes):
+@pytest.mark.parametrize("month", range(1, 10))
+def test_egregor_reading_in_russian_app(monkeypatch, month):
     monkeypatch.setenv("APP_LOCALE", "ru")
     monkeypatch.setenv("PASSPORT_FREE_RU", "1")
+    # Тестов → 3, глава Марса: те же темы при любом месяце.
+    themes = ("защит", "девять дыханий", "безопасн")
     data = {"fio": "Тестов Иван Петрович", "date": f"16.{month:02d}.2000"}
     response = server.app.test_client().post("/api/miniapp/passport", json=data).get_json()
     section = response["tabs"]["passport"]["sections"][4]
     assert section["lead"] == drevo_library.BY_KEY["egregor"]["lead"]
-    assert "месяцу рождения" in section["definition"]
+    assert "фамилии" in section["definition"]
+    physical = response["tabs"]["passport"]["sections"][0]
+    astral = response["tabs"]["passport"]["sections"][1]
+    assert "дню рождения" in physical["definition"]
+    assert "месяцу рождения" in astral["definition"]
     card, = section["cards"]
     keys = [key for key, label in card["task_topics"] if label.strip()]
     assert keys == ["task", "resources", "family", "manifestation", "conditions", "tuning",

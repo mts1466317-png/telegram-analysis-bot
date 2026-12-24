@@ -110,7 +110,7 @@ def apply_miniapp_egregor(payload: dict, number: int | None) -> None:
         lead=BY_KEY["egregor"]["lead"],
         definition=(
             "В «Паспорте души» родовой эгрегор — общее энергетическое поле, которое связывает поколения рода. "
-            "По месяцу рождения мы определяем, на какую вибрацию вы можете настроиться."
+            "По фамилии мы определяем, на какую вибрацию вы можете настроиться."
         ),
         intro_note=(
             "История вашей семьи может отличаться от этих примеров. Если вы мало знаете о родных "
@@ -345,6 +345,14 @@ def build_miniapp_payload(passport: dict, is_paid: bool = False, *, free_reading
         plain = PLAIN_TITLES.get(section.get("id"))
         if plain:
             section["title"] = plain
+
+    if passport.get("foundation_only"):
+        from task_cards import ASTRAL_LEAD, PHYSICAL_LEAD
+        body_leads = {"drevo_1": PHYSICAL_LEAD, "drevo_2": ASTRAL_LEAD}
+        for section in passport_sections:
+            lead = body_leads.get(section.get("id"))
+            if lead and not section.get("locked"):
+                section["definition"] = lead
 
     synthesis = passport.get("synthesis", {})
     synthesis_block = (
