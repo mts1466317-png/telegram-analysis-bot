@@ -976,11 +976,109 @@ function renderEnergies(slice) {
   return `<section class="energy-cut"><h2>${escapeHtml(slice.title || "")}</h2><div class="energy-list">${rows}</div></section>`;
 }
 
+// Static artwork and icons copied from the approved demo. No demo profile data.
+const PORTRAIT_DIVIDER = "<svg viewBox=\"0 0 137 14\" fill=\"none\" aria-hidden=\"true\"><path d=\"M0 7H56M78 7h59\" stroke=\"#e9c97b\" stroke-width=\".75\"/><path d=\"M67 0q.65 6 6.7 7Q67.6 7.7 67 14 66.4 7.7 60.3 7 66.35 6 67 0\" fill=\"#ffe09a\"/><g fill=\"#ffe09a\"><circle cx=\"55.5\" cy=\"7\" r=\"1.5\"/><circle cx=\"78\" cy=\"7\" r=\"1.5\"/></g></svg>";
+const PORTRAIT_LIST_ICON = "<svg viewBox=\"0 0 24 24\" fill=\"none\" aria-hidden=\"true\" width=\"17\" height=\"17\" stroke=\"currentColor\" stroke-width=\"1.45\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M9 5h12M9 12h12M9 19h12\"/><path d=\"M3 5h1M3 12h1M3 19h1\" stroke-width=\"3\"/></svg>";
+const PORTRAIT_BOOK_ICON = "<svg viewBox=\"0 0 24 24\" fill=\"none\" aria-hidden=\"true\" width=\"17\" height=\"17\" stroke=\"currentColor\" stroke-width=\"1.45\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 6C9 4 6 3.5 2 4v15c3.8-.8 6.8-.2 10 1.5 3.2-1.7 6.2-2.3 10-1.5V4c-4-.5-7 0-10 2v14\"/></svg>";
+const PORTRAIT_CHEVRON = "<svg viewBox=\"0 0 24 24\" fill=\"none\" aria-hidden=\"true\" width=\"17\" height=\"17\" stroke=\"currentColor\" stroke-width=\"1.45\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m5 9 7 7 7-7\"/></svg>";
+const PORTRAIT_JUMP_ICON = "<svg viewBox=\"0 0 24 24\" fill=\"none\" aria-hidden=\"true\" width=\"19\" height=\"19\" stroke=\"currentColor\" stroke-width=\"1.45\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m9 5 7 7-7 7\"/></svg>";
+const PORTRAIT_THEMES = {
+  "talents": {
+    "ru": "Таланты и навыки",
+    "en": "Talents and skills",
+    "icon": "<svg viewBox=\"0 0 24 24\" fill=\"none\" aria-hidden=\"true\" width=\"23\" height=\"23\" stroke=\"currentColor\" stroke-width=\"1.45\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M2 9 6.2 3.5h11.6L22 9 12 21zM2 9h20M12 21 7.6 9 12 3.5 16.4 9 12 21M6.2 3.5 7.6 9m10.2-5.5L16.4 9\"/></svg>"
+  },
+  "money": {
+    "ru": "Деньги",
+    "en": "Money",
+    "icon": "<svg viewBox=\"0 0 24 24\" fill=\"none\" aria-hidden=\"true\" width=\"23\" height=\"23\" stroke=\"currentColor\" stroke-width=\"1.45\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><ellipse cx=\"8.4\" cy=\"12.5\" rx=\"6\" ry=\"2.5\"/><path d=\"M2.4 12.5v6.2c0 3.3 12 3.3 12 0v-6.2m-12 3.1c0 3.3 12 3.3 12 0M9 8V6c0-3.5 12-3.5 12 0v9.6c0 1.5-2.2 2.3-4.2 2.5M9 6c0 3.3 12 3.3 12 0m0 3.2c0 1.2-1.8 2.2-4.5 2.5M21 12.4c0 1.2-1.8 2.2-4.5 2.5\"/></svg>"
+  },
+  "relationships": {
+    "ru": "Отношения",
+    "en": "Relationships",
+    "icon": "<svg viewBox=\"0 0 24 24\" fill=\"none\" aria-hidden=\"true\" width=\"23\" height=\"23\" stroke=\"currentColor\" stroke-width=\"1.45\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 20.4C9.7 18.6 2.4 14 2.4 8.9 2.4 3.5 9 2.1 12 7c3-4.9 9.6-3.5 9.6 1.9 0 5.1-7.3 9.7-9.6 11.5Z\"/><path d=\"M6 9c.2-1.2.9-1.8 2-1.9\"/></svg>"
+  },
+  "balance": {
+    "ru": "Трудности и баланс",
+    "en": "Challenges and balance",
+    "icon": "<svg viewBox=\"0 0 24 24\" fill=\"none\" aria-hidden=\"true\" width=\"23\" height=\"23\" stroke=\"currentColor\" stroke-width=\"1.45\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 2v18.7M8 21h8M3.5 7C7 7 9.4 5 12 5s5 2 8.5 2M5 7.2l-3.5 8c1.1 3.1 5.9 3.1 7 0L5 7.2ZM1.6 15.2h6.8M19 7.2l-3.5 8c1.1 3.1 5.9 3.1 7 0L19 7.2ZM15.6 15.2h6.8\"/><circle cx=\"12\" cy=\"5\" r=\"1.45\" fill=\"currentColor\"/></svg>"
+  },
+  "growth": {
+    "ru": "Этапы жизни",
+    "en": "Life stages",
+    "icon": "<svg viewBox=\"0 0 24 24\" fill=\"none\" aria-hidden=\"true\" width=\"23\" height=\"23\" stroke=\"currentColor\" stroke-width=\"1.45\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M1.7 18 8.3 7.2l4.1 6.6L16 9l6.3 9H1.7ZM6.1 11l2.3 1.3 2.1-1.4M10 18l2.4-4.2M2 21h20\"/><path d=\"M15.7 1.2c.3 2.6 1.1 3.4 3.5 3.7-2.5.2-3.2 1-3.5 3.1-.3-2.1-1.1-2.9-3.4-3.1 2.3-.2 3.1-1.1 3.4-3.7Z\" fill=\"currentColor\" stroke-width=\".45\"/></svg>"
+  }
+};
+function portraitSections(portrait, text) {
+  // Old payloads have only text. Never guess a missing theme or drop a word.
+  const blocks = portrait?.sections;
+  const order = ["intro", ...Object.keys(PORTRAIT_THEMES)];
+  if (!Array.isArray(blocks) || !blocks.length) return null;
+  let last = -1;
+  for (const block of blocks) {
+    const index = order.indexOf(block?.id);
+    if (index <= last || typeof block?.text !== "string" || !block.text.trim()) return null;
+    last = index;
+  }
+  return blocks.map((block) => block.text).join("\n\n") === text ? blocks : null;
+}
+function portraitIntro(text) {
+  const identity = text.match(/^([^\n()]+\(\d{2}\.\d{2}\.\d{4}\))/u)?.[0] || "";
+  const rest = text.slice(identity.length);
+  const sentenceEnd = rest.search(/[.!?](?:\s|$)/u);
+  const firstLength = sentenceEnd === -1 ? rest.length : sentenceEnd + 1;
+  const first = rest.slice(0, firstLength);
+  const remaining = rest.slice(firstLength);
+  return `<p class="intro para portrait-text"><span class="lead">${identity ? `<b>${escapeHtml(identity)}</b>` : ""}${escapeHtml(first)}</span><span class="more">${escapeHtml(remaining)}</span></p>`;
+}
+function renderPortraitQuick(portrait) {
+  if (!String(portrait?.text || "").trim()) return "";
+  const label = L.lang === "en" ? "Open portrait" : "Открыть портрет";
+  return `<button type="button" id="portrait-quick" aria-controls="passport-portrait"><span class="cameo" aria-hidden="true"></span>${escapeHtml(label)}${PORTRAIT_JUMP_ICON}</button>`;
+}
 function renderPortrait(portrait) {
   const text = String(portrait?.text || "").trim();
   if (!text) return "";
-  const title = portrait.title || (L.lang === "en" ? "Portrait" : "Портрет");
-  return `<article class="story-card"><h2>${escapeHtml(title)}</h2><p class="story-copy">${escapeHtml(text)}</p></article>`;
+  const en = L.lang === "en";
+  const title = portrait.title || (en ? "Portrait" : "Портрет");
+  const blocks = portraitSections(portrait, text);
+  const intro = blocks?.find(block => block.id === "intro");
+  const topics = blocks?.filter(block => block.id !== "intro") || [];
+  const modes = topics.length ? `<div class="modes" role="group" aria-label="${en ? "Reading mode" : "Как читать"}">
+    <button type="button" data-portrait-mode="themes" aria-pressed="true">${PORTRAIT_LIST_ICON}${en ? "By topic" : "По темам"}</button><button type="button" data-portrait-mode="full" aria-pressed="false">${PORTRAIT_BOOK_ICON}${en ? "In full" : "Целиком"}</button></div>` : "";
+  const cards = topics.map(block => `<details class="portrait-topic" data-portrait-topic="${block.id}">
+    <summary>${PORTRAIT_THEMES[block.id].icon}<span>${escapeHtml(PORTRAIT_THEMES[block.id][L.lang] || PORTRAIT_THEMES[block.id].ru)}</span>${PORTRAIT_CHEVRON}</summary><p class="para portrait-text">${escapeHtml(block.text)}</p></details>`).join("");
+  return `<article class="portrait" id="passport-portrait" aria-labelledby="portrait-heading">
+    <header class="hero"><img src="portrait-hero.svg" alt="" aria-hidden="true"><div class="heading"><p>${en ? "Soul Passport" : "Паспорт души"}</p><h1 id="portrait-heading" tabindex="-1">${escapeHtml(title)}</h1>${PORTRAIT_DIVIDER}</div></header>
+    <div class="bodycopy">${blocks ? `${intro ? portraitIntro(intro.text) : ""}${modes}<div class="topics">${cards}</div>` : `<p class="para portrait-text portrait-fallback fallback">${escapeHtml(text)}</p>`}</div>
+  </article>`;
+}
+function bindPortrait() {
+  const section = tabPanel.querySelector("#passport-portrait");
+  const quick = tabPanel.querySelector("#portrait-quick");
+  if (!section || !quick) return;
+  quick.addEventListener("click", () => {
+    section.querySelector("#portrait-heading")?.focus({ preventScroll: true });
+    section.scrollIntoView({ block: "start", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  });
+  const topics = [...section.querySelectorAll(".portrait-topic")];
+  let saved = [];
+  section.querySelectorAll("[data-portrait-mode]").forEach(button => button.addEventListener("click", () => {
+    const full = button.dataset.portraitMode === "full";
+    if (section.classList.contains("whole") === full) return;
+    if (full) saved = topics.map(topic => topic.open);
+    section.classList.toggle("whole", full);
+    section.querySelectorAll("[data-portrait-mode]").forEach(mode => mode.setAttribute("aria-pressed", String(mode === button)));
+    topics.forEach((topic, index) => {
+      topic.open = full || Boolean(saved[index]);
+      const summary = topic.querySelector("summary");
+      if (full) { summary.setAttribute("aria-disabled", "true"); summary.tabIndex = -1; }
+      else { summary.removeAttribute("aria-disabled"); summary.removeAttribute("tabindex"); }
+    });
+  }));
+  topics.forEach(topic => topic.querySelector("summary").addEventListener("click", event => {
+    if (section.classList.contains("whole")) event.preventDefault();
+  }));
 }
 
 function renderPassport() {
@@ -1009,6 +1107,7 @@ function renderPassport() {
   const legendRisk = L.lang === "en" ? "what to watch, and what can get in the way." : "на что смотреть внимательно и что может мешать.";
   const legendRec = L.lang === "en" ? "what helps, and which steps work." : "что помогает и какие шаги работают.";
   return `${identityCard()}
+    ${renderPortraitQuick(tab.portrait)}
     <div class="toc-head">
       <p class="toc-kicker">${escapeHtml(kicker)}</p>
       <h2 class="toc-h">${escapeHtml(contentsLabel)}</h2>
@@ -1036,6 +1135,7 @@ function bindMorningNotes(root) {
 }
 
 function bindPassport() {
+  bindPortrait();
   tabPanel.querySelectorAll(".profession-list").forEach(bindProfessionList);
   document.getElementById("toc-back")?.addEventListener("click", () => goBack());
   tabPanel.querySelectorAll("[data-chapter], [data-family-link]").forEach((button) => {

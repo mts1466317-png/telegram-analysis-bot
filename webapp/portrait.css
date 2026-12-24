@@ -1,0 +1,169 @@
+/* Original approved Portrait-demo.html: component art, typography and styling. */
+@font-face {
+  font-family: 'Portrait Cormorant Garamond';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(portrait-font-017fab69b4be.woff2) format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: 'Portrait Cormorant Garamond';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(portrait-font-d80df8ff5aec.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Portrait Cormorant Garamond';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(portrait-font-017fab69b4be.woff2) format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: 'Portrait Cormorant Garamond';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(portrait-font-d80df8ff5aec.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Portrait Cormorant Garamond';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(portrait-font-017fab69b4be.woff2) format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: 'Portrait Cormorant Garamond';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(portrait-font-d80df8ff5aec.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Portrait Manrope';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(portrait-font-447c49583b1b.woff2) format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: 'Portrait Manrope';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(portrait-font-8c2def024c1b.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Portrait Manrope';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(portrait-font-447c49583b1b.woff2) format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: 'Portrait Manrope';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(portrait-font-8c2def024c1b.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Portrait Manrope';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(portrait-font-447c49583b1b.woff2) format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: 'Portrait Manrope';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(portrait-font-8c2def024c1b.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Portrait Manrope';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(portrait-font-447c49583b1b.woff2) format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: 'Portrait Manrope';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(portrait-font-8c2def024c1b.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+#passport-portrait button, #passport-portrait summary, #portrait-quick {cursor:pointer;color:inherit;background:none;border:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+#passport-portrait{--gap:20px;background:linear-gradient(to bottom,#111735 200px,#101630 68%,#121532);border:1px solid #e9c97b60;border-radius:24px;overflow:hidden;box-shadow:0 12px 34px #02031644}
+#passport-portrait .hero{position:relative;aspect-ratio:360/160;display:flex;align-items:center;padding-left:var(--gap)}
+#passport-portrait .hero>img{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#passport-portrait .heading{position:relative;margin-top:6px}
+#passport-portrait .heading p{font:700 clamp(9px,2.61vw,11px)/1.22 var(--sans);letter-spacing:.21em;color:#f1d598;text-transform:uppercase;margin:0 0 4px 3px}
+#passport-portrait .heading h1{font:600 clamp(36px,11.8vw,53px)/1.13 var(--serif);color:#fff4d9;letter-spacing:-.032em}
+#passport-portrait .heading svg{display:block;margin-top:9px;width:90%;margin-left:2%}
+#passport-portrait .bodycopy{padding:0 var(--gap) 9px}
+#passport-portrait .para{font:450 15.5px/1.55 var(--sans);color:#dfe2f4;overflow-wrap:anywhere}
+#passport-portrait .intro{margin:0 0 19px}
+#passport-portrait .lead{display:block;font:600 23px/1.15 var(--serif);letter-spacing:-.012em;color:#fff4dc;text-wrap:pretty;margin-bottom:11px}
+#passport-portrait .lead b{font-weight:700;color:#f3d795}
+#passport-portrait .modes{padding:3px;display:grid;grid-template-columns:1fr 1fr;background:#090e25;box-shadow:inset 0 0 0 1px #b4bfe428;border-radius:14px;margin:0 0 9px}
+#passport-portrait .modes button{display:flex;align-items:center;justify-content:center;gap:9px;min-height:40px;border-radius:11px;font-size:13.5px;font-weight:650;color:#b7bfdd}
+#passport-portrait .modes button[aria-pressed=true]{color:#ffdfa2;background:linear-gradient(105deg,#3a3251,#302843);box-shadow:inset 0 0 0 1px #eac88162}
+#passport-portrait .modes button:focus-visible, #passport-portrait summary:focus-visible{outline:1px solid var(--accent);outline-offset:-1px}
+#passport-portrait .topics details+details{border-top:1px solid #e6d3b126}
+#passport-portrait .topics summary{display:flex;gap:14px;align-items:center;min-height:55px;list-style:none;font:600 22px/1.12 var(--serif);color:#fff3db}
+#passport-portrait summary::-webkit-details-marker{display:none}
+#passport-portrait summary svg{flex:none;color:#efcb81}
+#passport-portrait summary svg:last-child{margin-left:auto;color:#cfbd9c}
+#passport-portrait details[open] summary svg:last-child{transform:rotate(180deg)}
+#passport-portrait details[open] summary{color:#f7d790}
+#passport-portrait details .para{padding:0 0 20px}
+#passport-portrait.whole summary{cursor:auto}
+#passport-portrait.whole summary svg:last-child{display:none}
+#portrait-quick{margin-top:1px;width:100%;min-height:66px;display:flex;gap:13px;align-items:center;padding:10px 15px 10px 12px;border-radius:18px;background:linear-gradient(115deg,#26254d,#151939);box-shadow:inset 0 0 0 1px #e9c97b66;color:#fff0d1;font:600 23px/1.15 var(--serif)}
+#portrait-quick svg{color:#e9c97b;margin-left:auto}
+#portrait-quick .cameo{width:45px;height:45px;flex:none;display:block;border-radius:50%;background-size:auto 108%;background-position:94% 50%;box-shadow:0 0 0 1px #e9c97bb3}
+
+#passport-portrait, #portrait-quick {
+  --serif: 'Portrait Cormorant Garamond', Georgia, serif;
+  --sans: 'Portrait Manrope', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+#passport-portrait {font-family:var(--sans)}
+#passport-portrait .heading{width:48%}
+#passport-portrait .heading svg{width:85%;margin-left:2px;max-width:148px}
+#passport-portrait .heading p{white-space:nowrap}
+#passport-portrait .hero>img{object-fit:cover}
+#passport-portrait .modes button{color:#b7bfdd}
+#passport-portrait .modes button[aria-pressed=true]{color:#ffdfa2;background:linear-gradient(105deg,#3a3251,#302843);box-shadow:inset 0 0 0 1px #eac88162}
+#passport-portrait .topics summary{color:#fff3db}
+#passport-portrait details[open] summary{color:#f7d790}
+#passport-portrait.whole summary{cursor:auto}
+#portrait-quick{background:linear-gradient(115deg,#26254d,#151939);color:#fff0d1}
+#portrait-quick .cameo{background-image:url('portrait-hero.svg')}
+#passport-portrait .para{white-space:pre-wrap}
+#passport-portrait .fallback{padding-bottom:20px}
+.app-screen:has(#passport-portrait) {scroll-padding-top:calc(76px + env(safe-area-inset-top));scroll-padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+@media(max-width:365px){
+ #passport-portrait{--gap:16px}
+ #passport-portrait .topics summary{font-size:20px;gap:11px}
+ #passport-portrait .lead{font-size:22px}
+ #passport-portrait .modes button{gap:6px;font-size:13px}
+}
