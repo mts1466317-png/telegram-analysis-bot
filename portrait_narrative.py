@@ -259,22 +259,26 @@ def build_portrait(full_fio: str, birth_date: str) -> dict:
         cell("9"),
     ], 3)
 
+    # Keep the existing paragraph order and exact text. Semantic IDs allow a
+    # reader to omit empty themes without shifting the labels of later themes.
     paragraphs = [
-        " ".join(opening),
-        " ".join(practice),
-        " ".join(money),
-        _relationships(relationship_lines),
-        _risks(risks),
-        " ".join(growth),
+        ("intro", " ".join(opening)),
+        ("talents", " ".join(practice)),
+        ("money", " ".join(money)),
+        ("relationships", _relationships(relationship_lines)),
+        ("balance", _risks(risks)),
+        ("growth", " ".join(growth)),
     ]
-    text = "\n\n".join(part for part in paragraphs if part.strip())
+    kept = [(key, part) for key, part in paragraphs if part.strip()]
+    text = "\n\n".join(part for _, part in kept)
     if _BANNED.search(text):
-        kept = [part for part in paragraphs if part.strip() and not _BANNED.search(part)]
-        text = "\n\n".join(kept)
+        kept = [(key, part) for key, part in kept if not _BANNED.search(part)]
+        text = "\n\n".join(part for _, part in kept)
     return {
         "title": "Портрет",
         "text": text,
         "birthDate": square["input"]["birthDate"],
+        "sections": [{"id": key, "text": part} for key, part in kept],
     }
 
 
