@@ -976,93 +976,11 @@ function renderEnergies(slice) {
   return `<section class="energy-cut"><h2>${escapeHtml(slice.title || "")}</h2><div class="energy-list">${rows}</div></section>`;
 }
 
-// A single gold line-art emblem, matching the passport's chapter symbols.
-const PORTRAIT_EMBLEM = `<svg viewBox="0 0 100 100" aria-hidden="true" focusable="false" fill="none">
-  <circle cx="50" cy="50" r="46" stroke="currentColor" stroke-opacity=".28"/>
-  <circle cx="50" cy="50" r="40" stroke="currentColor" stroke-dasharray="1.2 4.4" stroke-opacity=".55"/>
-  <path d="M25 82c4-13 13-17 16-23-7-5-10-13-10-22 0-15 12-26 27-26 15 0 26 12 26 27 0 5-1 8 4 13l3 4-7 3-1 9c-.7 5-5 7-13 6-3 4-3 8-1 12" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="m42 36 12-12 15 8-6 17-14 8-7-21 21 13 6-17" stroke="currentColor" stroke-width="1.25" stroke-opacity=".75"/>
-  <g fill="currentColor"><circle cx="42" cy="36" r="2.2"/><circle cx="54" cy="24" r="2.1"/><circle cx="69" cy="32" r="2.5"/><circle cx="63" cy="49" r="2.6"/><circle cx="49" cy="57" r="2.2"/><circle cx="18" cy="31" r="1.4"/><circle cx="82" cy="82" r="1.3"/><path d="M18 52l1.5 4.5L24 58l-4.5 1.5L18 64l-1.5-4.5L12 58l4.5-1.5Z"/></g>
-</svg>`;
-const PORTRAIT_THEMES = {
-  talents: { ru: "Таланты и навыки", en: "Talents and skills", icon: '<path d="m4 9 4-5h8l4 5-8 11L4 9Zm0 0h16M8 4l4 16 4-16"/>' },
-  money: { ru: "Деньги", en: "Money", icon: '<circle cx="12" cy="12" r="8"/><path d="M12 7v10M15 9h-4a2 2 0 0 0 0 4h2a2 2 0 0 1 0 4H9"/>' },
-  relationships: { ru: "Отношения", en: "Relationships", icon: '<path d="M12 20S3 13.8 3 8.9C3 4 9 3.2 12 8c3-4.8 9-4 9 .9C21 13.8 12 20 12 20Z"/>' },
-  balance: { ru: "Трудности и баланс", en: "Challenges and balance", icon: '<path d="M12 3v17M5 21h14M4 7h16M7 7l-4 8h8L7 7Zm10 0-4 8h8l-4-8Z"/>' },
-  growth: { ru: "Этапы жизни", en: "Life stages", icon: '<path d="m2 19 7-11 4 6 3-10 6 15H2Zm7-11 2.3 3.6m4.7-7.6 2.5 6.3"/>' },
-};
-function portraitIcon(key) {
-  return `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${PORTRAIT_THEMES[key].icon}</svg>`;
-}
-function portraitSections(portrait, text) {
-  // Old payloads have only text. Never guess a missing theme or drop a word.
-  const blocks = portrait?.sections;
-  const order = ["intro", ...Object.keys(PORTRAIT_THEMES)];
-  if (!Array.isArray(blocks) || !blocks.length) return null;
-  let last = -1;
-  for (const block of blocks) {
-    const index = order.indexOf(block?.id);
-    if (index <= last || typeof block?.text !== "string" || !block.text.trim()) return null;
-    last = index;
-  }
-  return blocks.map((block) => block.text).join("\n\n") === text ? blocks : null;
-}
-function portraitIntro(text) {
-  // Preserve the supplied sentence exactly, including the original name/date.
-  const identity = text.match(/^([^\n()]+\(\d{2}\.\d{2}\.\d{4}\))/u)?.[0] || "";
-  const rest = text.slice(identity.length);
-  const sentenceEnd = rest.search(/[.!?](?:\s|$)/u);
-  const firstLength = sentenceEnd === -1 ? rest.length : sentenceEnd + 1;
-  const first = rest.slice(0, firstLength);
-  const remaining = rest.slice(firstLength);
-  return `<p class="portrait-intro portrait-text"><span class="portrait-lead">${identity ? `<span class="portrait-person">${escapeHtml(identity)}</span>` : ""}${escapeHtml(first)}</span>${escapeHtml(remaining)}</p>`;
-}
-function renderPortraitQuick(portrait) {
-  if (!String(portrait?.text || "").trim()) return "";
-  const label = L.lang === "en" ? "Open portrait" : "Открыть портрет";
-  return `<button type="button" class="portrait-quick" id="portrait-quick" aria-controls="passport-portrait"><span class="portrait-quick-emblem">${PORTRAIT_EMBLEM}</span><span>${escapeHtml(label)}</span><span aria-hidden="true" class="portrait-quick-arrow">→</span></button>`;
-}
 function renderPortrait(portrait) {
   const text = String(portrait?.text || "").trim();
   if (!text) return "";
-  const en = L.lang === "en";
-  const title = portrait.title || (en ? "Portrait" : "Портрет");
-  const blocks = portraitSections(portrait, text);
-  const intro = blocks?.find((block) => block.id === "intro");
-  const topics = blocks?.filter((block) => block.id !== "intro") || [];
-  const modes = topics.length ? `<div class="portrait-modes" role="group" aria-label="${en ? "Reading mode" : "Режим чтения"}">
-    <button type="button" data-portrait-mode="themes" aria-pressed="true">${en ? "By topic" : "По темам"}</button>
-    <button type="button" data-portrait-mode="full" aria-pressed="false">${en ? "Read in full" : "Читать целиком"}</button></div>` : "";
-  const cards = topics.map((block) => `<details class="portrait-topic" data-portrait-topic="${block.id}">
-    <summary><span class="portrait-theme-icon">${portraitIcon(block.id)}</span><span>${escapeHtml(PORTRAIT_THEMES[block.id][L.lang] || PORTRAIT_THEMES[block.id].ru)}</span><span class="portrait-chevron" aria-hidden="true"></span></summary>
-    <p class="portrait-text">${escapeHtml(block.text)}</p></details>`).join("");
-  return `<section class="portrait-section" id="passport-portrait" aria-labelledby="portrait-heading">
-    <header class="portrait-cover"><span class="portrait-emblem">${PORTRAIT_EMBLEM}</span><h2 id="portrait-heading" tabindex="-1">${escapeHtml(title)}</h2><div class="portrait-rule" aria-hidden="true"></div></header>
-    ${blocks ? `${intro ? portraitIntro(intro.text) : ""}${modes}<div class="portrait-topics">${cards}</div>` : `<p class="portrait-text portrait-fallback">${escapeHtml(text)}</p>`}
-    <button type="button" class="portrait-return">↑ ${en ? "Back to contents" : "К содержанию"}</button>
-  </section>`;
-}
-function bindPortrait() {
-  const section = tabPanel.querySelector("#passport-portrait");
-  const quick = tabPanel.querySelector("#portrait-quick");
-  if (!section || !quick) return;
-  const scroll = (target) => {
-    target?.focus({ preventScroll: true });
-    target?.scrollIntoView({ block: "start", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-  };
-  quick.addEventListener("click", () => {
-    section.querySelector("#portrait-heading")?.focus({ preventScroll: true });
-    section.scrollIntoView({ block: "start", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-  });
-  section.querySelector(".portrait-return")?.addEventListener("click", () => scroll(quick));
-  section.querySelectorAll("[data-portrait-mode]").forEach((button) => {
-    button.addEventListener("click", () => {
-      const full = button.dataset.portraitMode === "full";
-      section.classList.toggle("is-full", full);
-      section.querySelectorAll("[data-portrait-mode]").forEach((mode) => mode.setAttribute("aria-pressed", String(mode === button)));
-      section.querySelectorAll(".portrait-topic").forEach((topic) => { topic.open = full; });
-    });
-  });
+  const title = portrait.title || (L.lang === "en" ? "Portrait" : "Портрет");
+  return `<article class="story-card"><h2>${escapeHtml(title)}</h2><p class="story-copy">${escapeHtml(text)}</p></article>`;
 }
 
 function renderPassport() {
@@ -1091,7 +1009,6 @@ function renderPassport() {
   const legendRisk = L.lang === "en" ? "what to watch, and what can get in the way." : "на что смотреть внимательно и что может мешать.";
   const legendRec = L.lang === "en" ? "what helps, and which steps work." : "что помогает и какие шаги работают.";
   return `${identityCard()}
-    ${renderPortraitQuick(tab.portrait)}
     <div class="toc-head">
       <p class="toc-kicker">${escapeHtml(kicker)}</p>
       <h2 class="toc-h">${escapeHtml(contentsLabel)}</h2>
@@ -1119,7 +1036,6 @@ function bindMorningNotes(root) {
 }
 
 function bindPassport() {
-  bindPortrait();
   tabPanel.querySelectorAll(".profession-list").forEach(bindProfessionList);
   document.getElementById("toc-back")?.addEventListener("click", () => goBack());
   tabPanel.querySelectorAll("[data-chapter], [data-family-link]").forEach((button) => {
