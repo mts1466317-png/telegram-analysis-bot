@@ -754,7 +754,7 @@ function renderSection(section) {
       <h2 class="pair-title" id="passport-reader-heading" tabindex="-1">${escapeHtml(section.title)}</h2>
       ${lead}
       <p class="family-note">Для расчёта родовой программы нужно отчество. Если у вас его нет, эту главу можно пропустить.</p>
-      <p class="family-note">Вибрация родового эгрегора определяется по месяцу рождения и доступна без отчества.</p>
+      <p class="family-note">Вибрация родового эгрегора определяется по фамилии и доступна без отчества.</p>
     </section>`;
   }
   const physical = isPhysicalChapter(section);
@@ -768,8 +768,11 @@ function renderSection(section) {
       <div class="passport-reader-fold-body">${renderPassportReadingCard(card, { hideTitle: true })}</div>
     </details>`;
   }).join("");
+  const definitionTitle = section.id === "drevo_1" ? "Как считается физическое тело?"
+    : section.id === "drevo_2" ? "Как считается астральное тело?"
+    : "Что такое родовой эгрегор?";
   const definition = section.definition ? `<details class="passport-reader-fold">
-    <summary>Что такое родовой эгрегор?</summary>
+    <summary>${definitionTitle}</summary>
     <div class="passport-reader-fold-body"><p class="passport-reader-copy">${escapeHtml(section.definition)}</p></div>
   </details>` : "";
   const lines = (section.lines || []).map((line) => `<article class="story-card">
@@ -948,7 +951,7 @@ function passportContents(sections, family) {
 
 function familySwitcher(family) {
   if (!family.includes(passportChapter)) return "";
-  const names = ["Опора рода<small>По месяцу рождения</small>", "Задача для рода<small>По отчеству</small>"];
+  const names = ["Опора рода<small>По фамилии</small>", "Задача для рода<small>По отчеству</small>"];
   return `<nav class="family-switch" aria-label="Род">${family.map((index, i) =>
     index === passportChapter ? `<span aria-current="page">${names[i]}</span>`
       : `<button type="button" data-family-link="${index}">${names[i]}</button>`

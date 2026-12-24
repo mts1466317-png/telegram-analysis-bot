@@ -56,11 +56,11 @@ def _expect(last, first, middle, day, month, year):
     life = _strict(sum(int(d) for d in f"{day:02d}{month:02d}{year:04d}"))
     social = _strict(sum(present)) if present else None
     return {
-        "physical": None if _missing(last) else _strict(_sum(last)),
-        "astral": _strict(day),
+        "physical": _strict(day),
+        "astral": _strict(month),
         "mental": _strict(year),
         "life_task": life,
-        "egregor": _strict(month),
+        "egregor": None if _missing(last) else _strict(_sum(last)),
         "higher_self": None if _missing(first) else _strict(_sum(first)),
         "ancestral_program": None if _missing(middle) else _strict(_sum(middle)),
         "social": social,

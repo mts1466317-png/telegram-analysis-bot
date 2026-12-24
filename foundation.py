@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Эталон формул Кассиопея (проверено 9/9, 16.07.2000). Мастер-чисел нет."""
+"""Эталон формул Кассиопея (согласуется с тремя эталонными расчётами (27/27)). Мастер-чисел нет."""
 
 RU_LETTERS = {
     1: "АИСЪ",
@@ -99,11 +99,11 @@ def calculate_foundation(last: str, first: str, middle: str, day: int, month: in
     day = int(day)
     month = int(month)
     year = int(year)
-    physical = _name_number(last)
-    astral = reduce_strict(day)
+    physical = reduce_strict(day)
+    astral = reduce_strict(month)
     mental = reduce_strict(year)
     life_task = reduce_strict(sum(int(digit) for digit in _date_digits(day, month, year)))
-    egregor = reduce_strict(month)
+    egregor = _name_number(last)
     higher_self = _name_number(first)
     ancestral_program = _name_number(middle)
     present = [

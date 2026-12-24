@@ -61,7 +61,9 @@ def test_two_people_get_individual_standard_pdfs():
         assert all(row["task_full"] and row["age"] for row in parts["codes"]["positions"])
         pdf = build_soul_passport_pdf(*person, today=date(2026, 12, 19))
         assert pdf.startswith(b"%PDF") and len(pdf) > 20_000
-        seen.append((codes["code"], layers[0]["cards"][0]["manifestation"][:40], portrait[:40]))
+        # Одна дата 16.07 даёт одно физическое тело: день 16 сводится к 7.
+        # Родовой эгрегор берётся из фамилии, поэтому главы рода у двух людей разные.
+        seen.append((codes["code"], layers[4]["cards"][0]["manifestation"][:40], portrait[:40]))
     assert seen[0][0] != seen[1][0]
     assert seen[0][1] != seen[1][1]
 
