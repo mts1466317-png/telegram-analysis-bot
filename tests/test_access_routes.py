@@ -793,11 +793,16 @@ def test_egregor_reading_in_russian_app(monkeypatch, month):
     response = server.app.test_client().post("/api/miniapp/passport", json=data).get_json()
     section = response["tabs"]["passport"]["sections"][4]
     assert section["lead"] == drevo_library.BY_KEY["egregor"]["lead"]
-    assert "фамилии" in section["definition"]
+    assert "фамилии" not in section["definition"]
+    assert "общее энергетическое поле" in section["definition"]
     physical = response["tabs"]["passport"]["sections"][0]
     astral = response["tabs"]["passport"]["sections"][1]
-    assert "дню рождения" in physical["definition"]
-    assert "месяцу рождения" in astral["definition"]
+    assert "definition" not in physical
+    assert "definition" not in astral
+    passport_text = json.dumps(response["tabs"]["passport"], ensure_ascii=False)
+    assert "считается по дню рождения" not in passport_text
+    assert "считается по месяцу рождения" not in passport_text
+    assert "Как считается" not in passport_text
     card, = section["cards"]
     keys = [key for key, label in card["task_topics"] if label.strip()]
     assert keys == ["task", "resources", "family", "manifestation", "conditions", "tuning",
