@@ -51,7 +51,8 @@ def test_last_name_selects_the_same_chapter_on_screen_and_in_print(monkeypatch, 
     chapter = sections[4]
     card = chapter["cards"][0]
     assert chapter["title"] == "Вибрация родового эгрегора"
-    assert "фамилии" in chapter["lead"]
+    assert "фамилии" not in chapter["lead"]
+    assert "качества рода" in chapter["lead"]
     assert card["task_topics"][0] == ("task", task_cards._TEXTS["egregor"][planet]["heading"])
     assert tuple(key for key, _ in card["task_topics"]) == FIELDS
     assert len(card["questions"].split("\n\n")) == 4
