@@ -2466,9 +2466,9 @@ def build_start_reply_keyboard() -> ReplyKeyboardMarkup:
     )
 
 
-def build_start_keyboard(_user_id: int) -> InlineKeyboardMarkup:
+def build_start_keyboard(_user_id: int, include_passport: bool = True) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup([
-        [InlineKeyboardButton(t("btn_get_passport"), callback_data="get_stats")],
+        *([[InlineKeyboardButton(t("btn_get_passport"), callback_data="get_stats")]] if include_passport else []),
         [InlineKeyboardButton(t("btn_compatibility"), callback_data="compat_start")],
         [InlineKeyboardButton(t("btn_brand"), callback_data="brand_start")],
         [InlineKeyboardButton(t("btn_partners"), callback_data="practitioner_entry")],
@@ -2780,6 +2780,18 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
             [InlineKeyboardButton("💌 Паспорт для себя", callback_data="get_stats")],
         ])
         await update.message.reply_text(practitioner_renewal_message(user_id), reply_markup=keyboard)
+        return
+
+    # In the Russian bot, open the existing identity-input flow immediately.
+    # Keep the other menu actions available, without the redundant passport button.
+    # Do not prompt for personal details in group chats or change the English flow.
+    if not is_en() and update.effective_chat and update.effective_chat.type == "private":
+        touch_journey(user_id, "start", "fio_birth_line")
+        context.user_data["step"] = "fio_birth_line"
+        await update.message.reply_text(
+            build_birth_input_prompt(),
+            reply_markup=build_start_keyboard(user_id, include_passport=False),
+        )
         return
 
     touch_journey(user_id, "start", "get_stats")
