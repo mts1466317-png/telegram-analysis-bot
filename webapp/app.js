@@ -35,7 +35,7 @@ const UI = {
     loadError: "Ошибка загрузки данных.",
     genericError: "Разбор сейчас не собрался.",
     fallbackName: "Ваш паспорт",
-    tabs: { today: "Сегодня", passport: "Паспорт", codes: "Коды", atlas: "Атлас", pair: "Пара", brand: "Бренд", pdf: "PDF", chancellery: "Канцелярия", chronicle: "Летопись", sky: "Небо" },
+    tabs: { today: "Сегодня", passport: "Паспорт", codes: "Жизненные этапы", atlas: "Атлас", pair: "Пара", brand: "Бренд", pdf: "PDF", chancellery: "Канцелярия", chronicle: "Летопись", sky: "Небо" },
     how: "Как проявляется",
     risks: "Риски",
     advice: "Рекомендации",
@@ -102,7 +102,7 @@ const UI = {
     loadError: "Could not load the data.",
     genericError: "The reading could not be assembled.",
     fallbackName: "Your passport",
-    tabs: { today: "Today", passport: "Passport", codes: "Codes", atlas: "Atlas", pair: "Pair", brand: "Brand", pdf: "PDF", chancellery: "Office", chronicle: "Chronicle", sky: "Sky" },
+    tabs: { today: "Today", passport: "Passport", codes: "Life stages", atlas: "Atlas", pair: "Pair", brand: "Brand", pdf: "PDF", chancellery: "Office", chronicle: "Chronicle", sky: "Sky" },
     how: "How it shows up",
     risks: "Risks",
     advice: "Recommendations",
@@ -2032,7 +2032,7 @@ function codesField(id, label, value, placeholder) {
 function renderCodeStage(stage, { activePosition = null, expanded = false, today = false } = {}) {
   const copy = codesCopy();
   const en = L.lang === "en";
-  const label = today ? "Текущий этап по «Кодам»" : (en ? `Stage ${stage.stage}` : `Этап ${stage.stage}`);
+  const label = today ? (en ? "Current life stage" : "Текущий жизненный этап") : (en ? `Stage ${stage.stage}` : `Этап ${stage.stage}`);
   const rows = (stage.positions || []).map((row) => {
     const current = row.position === activePosition;
     const marks = [];
@@ -2061,7 +2061,7 @@ function renderCodeStage(stage, { activePosition = null, expanded = false, today
     <div class="code-stage-body">
       <p class="pair-k">${escapeHtml(stage.block || "")}</p>
       <p class="muted">${escapeHtml(stage.curator || "")}</p>
-      ${rows || '<p class="muted">Чтобы прочитать личные задачи этапа, рассчитай личный код в разделе «Коды».</p>'}
+      ${rows || (en ? '<p class="muted">To read your personal tasks for this stage, calculate your personal code in the Life stages section.</p>' : '<p class="muted">Чтобы прочитать личные задачи этапа, рассчитай личный код в разделе «Жизненные этапы».</p>')}
     </div>
   </details>`;
 }
