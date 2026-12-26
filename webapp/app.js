@@ -894,10 +894,10 @@ const CHAPTER_SYMBOLS = new Map([
     <path fill="#30265a" d="M24 15.9q.4 3.7 2.8 4.3-2.4.6-2.8 4.3-.4-3.7-2.8-4.3 2.4-.6 2.8-4.3Z"/>`)],
 ]);
 
-function tocLine(index, title, desc, locked, { position = index, symbol = "" } = {}) {
+function tocLine(index, title, desc, locked, { position = index, symbol = "", hideBadge = false } = {}) {
   const num = String(position + 1).padStart(2, "0");
   return `<button type="button" class="toc-line${locked ? " is-locked" : ""}" data-chapter="${index}" style="--c:${TOC_COLOR[index % TOC_COLOR.length]}">
-      <span class="toc-badge${symbol ? " toc-symbol" : ""}">${symbol || num}</span>
+      ${hideBadge ? "" : `<span class="toc-badge${symbol ? " toc-symbol" : ""}">${symbol || num}</span>`}
       <span class="toc-title">${escapeHtml(title)}</span>
       <span class="toc-desc">${escapeHtml(desc)}</span>
     </button>`;
@@ -935,6 +935,7 @@ function passportContents(sections, family) {
     return tocLine(index, chapterTitle(section.title), desc, section.locked, {
       position: position++,
       symbol: L.lang === "ru" ? CHAPTER_SYMBOLS.get(section.id) : "",
+      hideBadge: family.includes(index),
     });
   };
   const rows = sections.map((_, index) => family.includes(index) ? "" : row(index)).join("");
@@ -1101,11 +1102,9 @@ function renderPassport() {
   const showSynthesis = Boolean(synthesisBody);
   const closingIndex = sections.length;
   const closingTitle = chapterTitle(synthesis.title) || (L.lang === "en" ? "Summary" : "Итог");
-  const kicker = L.lang === "en" ? "Soul Passport" : "Паспорт души";
   return `${identityCard()}
     ${renderPortraitQuick(tab.portrait)}
     <div class="toc-head">
-      <p class="toc-kicker">${escapeHtml(kicker)}</p>
       <h2 class="toc-h">${escapeHtml(contentsLabel)}</h2>
       <div class="toc-rule"></div>
     </div>

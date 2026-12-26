@@ -706,16 +706,9 @@ button:focus-visible, input:focus-visible, a:focus-visible {
   white-space: nowrap;
 }
 .toc-head { margin-top: 22px; }
-.toc-kicker {
-  margin: 0 0 6px;
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.26em;
-  text-transform: uppercase;
-  color: #C9A24B;
-}
 .toc-h {
   margin: 0 0 10px;
+  text-align: center;
   font-family: var(--serif);
   font-size: 34px;
   font-weight: 700;
@@ -782,7 +775,7 @@ button:focus-visible, input:focus-visible, a:focus-visible {
 }
 .family-group h3::after { transform: scaleX(-1); }
 .family-group .toc-line {
-  grid-template-columns: 36px minmax(0, 1fr) 8px;
+  grid-template-columns: minmax(0, 1fr) 8px;
   column-gap: 10px;
   border: 0;
   padding: 15px 0;
@@ -790,19 +783,13 @@ button:focus-visible, input:focus-visible, a:focus-visible {
 .family-group .toc-line + .toc-line { border-top: 1px solid #e9c97b35; }
 .family-group .toc-line::after {
   content: "";
-  grid-area: 1 / 3 / 3 / 4;
+  grid-area: 1 / 2 / 3 / 3;
   place-self: center;
   width: 8px;
   height: 8px;
   border: solid var(--accent);
   border-width: 1.5px 1.5px 0 0;
   transform: translateX(-2px) rotate(45deg);
-}
-.family-group .toc-badge {
-  color: var(--white);
-  border: 1px solid #e9c97b7a;
-  background: var(--accent-soft);
-  border-radius: 50%;
 }
 .family-group .toc-desc { color: #c3c9e3; }
 .family-switch {
