@@ -35,7 +35,7 @@ const UI = {
     loadError: "Ошибка загрузки данных.",
     genericError: "Разбор сейчас не собрался.",
     fallbackName: "Ваш паспорт",
-    tabs: { today: "Сегодня", passport: "Паспорт", codes: "Жизненные этапы", atlas: "Атлас", pair: "Пара", brand: "Бренд", pdf: "PDF", chancellery: "Канцелярия", chronicle: "Летопись", sky: "Небо" },
+    tabs: { today: "Сегодня", passport: "Паспорт", codes: "Жизненные этапы", atlas: "Атлас психосоматики", pair: "Пара", brand: "Бренд", pdf: "PDF", chancellery: "Канцелярия", chronicle: "Летопись", sky: "Небо" },
     how: "Как проявляется",
     risks: "Риски",
     advice: "Рекомендации",
@@ -198,10 +198,10 @@ let contentData = null;
 let reading = null;
 let activeTab = "today";
 let passportChapter = null;
-let navStack = [];
+let passportReturn = null;
 let bookOpening = false;
 let effectiveUid = "";
-const atlas = { q: "", group: "", category: "", detailId: "", groups: null };
+const atlas = { q: "", group: "", category: "", detailId: "", groups: null, detailReturn: null, restore: null };
 let atlasTimer = 0;
 let atlasRequest = 0;
 const codesForm = { last: "", first: "", middle: "", father: "", date: "", prevLast: "", prevFirst: "", prevMiddle: "", filled: false };
@@ -241,11 +241,23 @@ function syncTelegramBack() {
   else back.hide();
 }
 
+// Main tabs are destinations, not a browsing-history stack.
+function selectPrimaryTab(id) {
+  passportReturn = null;
+  if (id === "atlas") {
+    atlas.detailId = "";
+    atlas.detailReturn = null;
+    atlas.restore = null;
+    atlas.group = "";
+    atlas.category = "";
+  }
+  showTab(id, { chapter: null, remember: false });
+  if (SCREENS.app) SCREENS.app.scrollTop = 0;
+}
+
 function enterSection(id) {
-  navStack = [];
-  passportChapter = null;
   showScreen("app");
-  showTab(id, { remember: false });
+  selectPrimaryTab(id);
 }
 
 function turnCover(cover, duration) {
@@ -312,16 +324,28 @@ function playBookOpen(nextId) {
 
 function goBack() {
   if (SCREENS.app?.classList.contains("hidden")) return;
-  const prev = navStack.pop();
-  if (!prev) {
-    showScreen("cover");
+  if (activeTab === "passport" && passportChapter !== null) {
+    const prev = passportReturn;
+    passportReturn = null;
+    showTab("passport", { chapter: null, remember: false });
+    if (prev) {
+      if (SCREENS.app) SCREENS.app.scrollTop = prev.scrollTop;
+      tabPanel.querySelector(`[data-chapter="${prev.chapter}"]`)?.focus({ preventScroll: true });
+    }
     return;
   }
-  showTab(prev.tab, { chapter: prev.chapter, remember: false });
-  if (prev.restorePassport != null) {
-    if (SCREENS.app) SCREENS.app.scrollTop = prev.restorePassport;
-    tabPanel.querySelector(`[data-chapter="${prev.readerChapter}"]`)?.focus({ preventScroll: true });
+  if (activeTab === "atlas") {
+    if (atlas.detailId) {
+      returnFromAtlasCard();
+      return;
+    }
+    if (!atlas.q.trim() && (atlas.category || atlas.group)) {
+      atlasUp();
+      return;
+    }
   }
+  passportReturn = null;
+  showScreen("cover");
 }
 
 function showError(text) {
@@ -1132,9 +1156,9 @@ function bindPassport() {
       const switching = button.hasAttribute("data-family-link");
       const chapter = Number(button.dataset.familyLink ?? button.dataset.chapter);
       // Switching within the pair still returns to the same spot in Contents.
-      const previous = navStack[navStack.length - 1];
-      if (switching && previous?.restorePassport != null) previous.readerChapter = chapter;
-      showTab("passport", { chapter, remember: !switching, restorePassport: SCREENS.app?.scrollTop });
+      if (!switching) passportReturn = { scrollTop: SCREENS.app?.scrollTop || 0, chapter };
+      else if (passportReturn) passportReturn.chapter = chapter;
+      showTab("passport", { chapter, remember: false });
       if (SCREENS.app) SCREENS.app.scrollTop = 0;
       tabPanel.querySelector("#passport-reader-heading")?.focus({ preventScroll: true });
     });
@@ -1813,8 +1837,7 @@ function atlasCard(detail) {
 function renderAtlas() {
   if (atlas.detailId) return `<div id="atlas-detail"><p class="muted">Открываем карточку…</p></div>`;
   const clearHidden = atlas.q.trim() ? "" : " hidden";
-  return `<h2 class="atlas-title">Атлас психосоматики</h2>
-    <p class="muted atlas-note">Общая библиотека для самонаблюдения, не инструмент диагностики.</p>
+  return `<p class="muted atlas-note">Общая библиотека для самонаблюдения, не инструмент диагностики.</p>
     <div class="atlas-search">
       <input id="atlas-q" type="text" enterkeyhint="search" autocomplete="off" placeholder="Поясница, бессонница, прокрастинация…" value="${escapeHtml(atlas.q)}">
       <button type="button" id="atlas-clear" class="atlas-clear" aria-label="Очистить"${clearHidden}>×</button>
@@ -1908,7 +1931,14 @@ function bindAtlas() {
     openAtlasCard(atlas.detailId);
     return;
   }
-  paintAtlas();
+  const restore = atlas.restore;
+  atlas.restore = null;
+  paintAtlas().then(() => {
+    if (!restore || activeTab !== "atlas" || atlas.detailId) return;
+    if (SCREENS.app) SCREENS.app.scrollTop = restore.scrollTop;
+    [...tabPanel.querySelectorAll("[data-symptom]")].find((node) => node.dataset.symptom === restore.id)
+      ?.focus({ preventScroll: true });
+  });
   const input = document.getElementById("atlas-q");
   input?.addEventListener("input", () => {
     atlas.q = input.value;
@@ -1919,11 +1949,27 @@ function bindAtlas() {
   });
 }
 
+function returnFromAtlasCard() {
+  atlas.detailId = "";
+  atlas.restore = atlas.detailReturn;
+  atlas.detailReturn = null;
+  showTab("atlas", { remember: false });
+}
+
+function atlasUp() {
+  const group = atlasCurrentGroup();
+  if (atlas.category && group && (group.categories || []).length > 1) atlas.category = "";
+  else {
+    atlas.group = "";
+    atlas.category = "";
+  }
+  paintAtlas();
+}
+
 function atlasClick(event) {
   if (activeTab !== "atlas") return;
   if (event.target.closest("#atlas-back")) {
-    atlas.detailId = "";
-    showTab("atlas", { remember: false });
+    returnFromAtlasCard();
     return;
   }
   if (atlas.detailId) return;
@@ -1938,13 +1984,7 @@ function atlasClick(event) {
     return;
   }
   if (event.target.closest("[data-atlas-up]")) {
-    const group = atlasCurrentGroup();
-    if (atlas.category && group && (group.categories || []).length > 1) atlas.category = "";
-    else {
-      atlas.group = "";
-      atlas.category = "";
-    }
-    paintAtlas();
+    atlasUp();
     return;
   }
   const groupTile = event.target.closest("[data-group]");
@@ -1963,7 +2003,9 @@ function atlasClick(event) {
   const hit = event.target.closest("[data-symptom]");
   if (!hit) return;
   atlas.detailId = hit.dataset.symptom || "";
+  atlas.detailReturn = { id: atlas.detailId, scrollTop: SCREENS.app?.scrollTop || 0 };
   showTab("atlas", { remember: false });
+  if (SCREENS.app) SCREENS.app.scrollTop = 0;
 }
 
 function codesCopy() {
@@ -2209,19 +2251,19 @@ function showTab(id, options = {}) {
   const nextChapter = next === "passport"
     ? (Object.prototype.hasOwnProperty.call(options, "chapter") ? options.chapter : passportChapter)
     : null;
-  if (options.remember !== false && (activeTab !== next || passportChapter !== nextChapter)) {
-    navStack.push({
-      tab: activeTab,
-      chapter: passportChapter,
-      ...(options.restorePassport != null ? { restorePassport: options.restorePassport, readerChapter: nextChapter } : {}),
-    });
-    if (navStack.length > 24) navStack.shift();
+  if (activeTab !== next) {
+    passportReturn = null;
+    if (activeTab === "atlas") {
+      atlas.detailId = "";
+      atlas.detailReturn = null;
+      atlas.restore = null;
+    }
   }
   passportChapter = next === "passport" ? nextChapter : null;
   activeTab = next;
   tabBar.innerHTML = visibleTabs().map((tabId) => `<button type="button" class="tab-btn${tabId === activeTab ? " active" : ""}" data-tab="${tabId}" role="tab" style="--mark:${TAB_COLOR[tabId]}"><span class="tab-icon">${TAB_ICON[tabId]}</span><span class="tab-label">${escapeHtml(L.tabs[tabId])}</span></button>`).join("");
   tabBar.querySelectorAll(".tab-btn").forEach((btn) => {
-    btn.addEventListener("click", () => showTab(btn.dataset.tab));
+    btn.addEventListener("click", () => selectPrimaryTab(btn.dataset.tab));
   });
   tabPanel.innerHTML = renderTab(activeTab);
   if (activeTab === "today") bindMorningNotes();
@@ -2238,6 +2280,9 @@ function showTab(id, options = {}) {
   if (activeTab === "sky") bindSky();
   const headerTitle = document.querySelector(".app-header-title");
   if (headerTitle) headerTitle.textContent = L.tabs[activeTab] || L.title;
+  const headerCopy = document.querySelector(".app-header-copy");
+  if (headerCopy) headerCopy.hidden = activeTab === "passport";
+  if (SCREENS.app) SCREENS.app.dataset.activeTab = activeTab;
   tabBar.querySelector(".tab-btn.active")?.scrollIntoView({ inline: "center", block: "nearest" });
   tabPanel.scrollTop = 0;
   syncTelegramBack();
@@ -2246,7 +2291,7 @@ function showTab(id, options = {}) {
 function coverCard(id) {
   const hints = L.lang === "en"
     ? { today: "Your focus for the day", codes: "Personal code", atlas: "Psychosomatics", pair: "About your relationship", brand: "About your project" }
-    : { today: "Твой фокус дня", codes: "Личный код и число", atlas: "психосоматика", pair: "О ваших отношениях", brand: "О твоём проекте" };
+    : { today: "Твой фокус дня", codes: "Личный код и число", pair: "О ваших отношениях", brand: "О твоём проекте" };
   const hint = hints[id] ? `<small>${escapeHtml(hints[id])}</small>` : "";
   return `<button type="button" class="cover-section" data-open="${id}" style="--mark:${TAB_COLOR[id]}"><span class="tab-icon">${TAB_ICON[id]}</span><span class="cover-copy"><b>${escapeHtml(L.tabs[id])}</b>${hint}</span></button>`;
 }

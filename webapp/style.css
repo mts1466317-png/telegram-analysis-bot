@@ -194,6 +194,8 @@ button:focus-visible, input:focus-visible, a:focus-visible {
 }
 
 .app-header-copy { min-width: 0; }
+.app-header-copy[hidden] { display: none; }
+.app-screen[data-active-tab="passport"] .app-header { margin-bottom: 4px; padding-bottom: 0; }
 .app-header .shell-kicker { margin: 0; font-size: 10px; }
 .app-header-title {
   font-family: var(--serif);
@@ -315,6 +317,7 @@ button:focus-visible, input:focus-visible, a:focus-visible {
   box-shadow: none;
 }
 .bottom-nav .tab-btn.active { color: var(--white); background: transparent; }
+.bottom-nav .tab-btn[data-tab="atlas"] { flex-basis: 96px; width: 96px; }
 
 .story-card, .pair-card {
   background: var(--card);
