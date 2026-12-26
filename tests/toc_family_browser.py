@@ -20,6 +20,19 @@ def check(browser, width):
     rows = group.locator(".toc-line")
     expect(rows).to_have_count(2)
     sections = payload["tabs"]["passport"]["sections"]
+    main_rows = page.locator(".toc > .toc-line")
+    main_ids = main_rows.evaluate_all("els => els.map(el => Number(el.dataset.chapter))")
+    assert [sections[i]["id"] for i in main_ids if i < len(sections)] == [
+        "drevo_1", "drevo_2", "drevo_3", "drevo_6", "drevo_4", "drevo_8", "drevo_9"
+    ]
+    for key in ("drevo_6", "drevo_4"):
+        index = next(i for i, s in enumerate(sections) if s["id"] == key)
+        button = page.locator(f'.toc > [data-chapter="{index}"]')
+        expect(button.locator(".toc-title")).to_have_text(sections[index]["title"])
+        button.click()
+        expect(page.locator("#passport-reader-heading")).to_have_text(sections[index]["title"])
+        page.locator("#toc-back").click()
+        expect(page.locator(".toc-h")).to_have_text("Содержание")
     target_ids = ["drevo_5", "drevo_7"]
     indices = [next(i for i, s in enumerate(sections) if s["id"] == key) for key in target_ids]
     assert rows.evaluate_all("els => els.map(el => Number(el.dataset.chapter))") == indices

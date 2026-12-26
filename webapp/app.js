@@ -962,7 +962,15 @@ function passportContents(sections, family) {
       hideBadge: family.includes(index),
     });
   };
-  const rows = sections.map((_, index) => family.includes(index) ? "" : row(index)).join("");
+  // Reorder only the visible contents, keeping original API indices for the reader.
+  const indices = sections.map((_, index) => index).filter((index) => !family.includes(index));
+  const higherSelf = indices.find((index) => sections[index].id === "drevo_6");
+  const mental = indices.find((index) => sections[index].id === "drevo_3");
+  if (higherSelf !== undefined && mental !== undefined) {
+    indices.splice(indices.indexOf(higherSelf), 1);
+    indices.splice(indices.indexOf(mental) + 1, 0, higherSelf);
+  }
+  const rows = indices.map(row).join("");
   if (!family.length) return rows;
   return `${rows}<section class="family-group" aria-labelledby="family-heading">
     <h3 id="family-heading">${FAMILY_TREE}Род</h3>
@@ -2290,8 +2298,8 @@ function showTab(id, options = {}) {
 
 function coverCard(id) {
   const hints = L.lang === "en"
-    ? { today: "Your focus for the day", codes: "Personal code", atlas: "Psychosomatics", pair: "About your relationship", brand: "About your project" }
-    : { today: "Твой фокус дня", codes: "Личный код и число", pair: "О ваших отношениях", brand: "О твоём проекте" };
+    ? { today: "Your focus for the day", atlas: "Psychosomatics", pair: "About your relationship", brand: "About your project" }
+    : { today: "Твой фокус дня", pair: "О ваших отношениях", brand: "О твоём проекте" };
   const hint = hints[id] ? `<small>${escapeHtml(hints[id])}</small>` : "";
   return `<button type="button" class="cover-section" data-open="${id}" style="--mark:${TAB_COLOR[id]}"><span class="tab-icon">${TAB_ICON[id]}</span><span class="cover-copy"><b>${escapeHtml(L.tabs[id])}</b>${hint}</span></button>`;
 }

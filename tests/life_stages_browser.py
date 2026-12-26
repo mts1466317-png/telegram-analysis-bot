@@ -51,6 +51,7 @@ def check(browser, width, language):
     label = "Жизненные этапы" if language == "ru" else "Life stages"
     expect(page.locator("#screen-cover")).to_be_visible()
     expect(page.locator('[data-open="codes"] b')).to_have_text(label)
+    expect(page.locator('[data-open="codes"] small')).to_have_count(0)
     page.locator('[data-open="codes"]').click()
     expect(page.locator(".app-header-title")).to_have_text(label)
     tab = page.locator('#tab-bar [data-tab="codes"]')
