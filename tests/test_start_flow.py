@@ -42,7 +42,7 @@ def test_ru_start_first_message_is_input(flow, prior_step):
     update.message.reply_text.assert_awaited_once()
     args, kwargs = update.message.reply_text.await_args
     assert args[0] == bot.build_birth_input_prompt()
-    assert _callbacks(kwargs["reply_markup"]) == ["compat_start", "brand_start", "practitioner_entry"]
+    assert "reply_markup" not in kwargs
     assert context.user_data == {"step": "fio_birth_line", "unrelated": "preserved"}
     assert bot.USER_JOURNEY_STATE[update.effective_user.id]["next_step"] == "fio_birth_line"
 
