@@ -47,8 +47,64 @@ def check(browser, width):
     p.fill('.dj-name input','Спутник')
     click('name')
     assert 'Спутник' in p.inner_text('.dj-name summary')
+    click('learn')
+    assert p.locator('.es-row').count()==7
+    assert p.locator('.es-meter').evaluate('m=>m.value')==0
+    click('lesson:6')
+    click('play')
+    click('hint')
+    assert p.inner_text('.es-feedback')
+    p.locator('[data-do^="answer"]:not([data-do="answer:6-0"])').first.click()
+    assert p.locator('.es-feedback').is_visible()
+    click('answer:6-0')
+    click('learn')
+    click('lesson:6')
+    click('play')
+    click('answer:6-0')
+    click('sky')
+    assert p.locator('.es-orbit progress').evaluate('m=>m.value')==1
+    assert p.locator('.earned').count()==2
+    assert p.locator('.dj-map button').count()==0
+    click('close')
+    p.reload()
+    p.click('#tab-panel .dj-invite')
+    click('learn')
+    assert p.locator('.es-meter').evaluate('m=>m.value')==1
+    if width==390:
+        p.evaluate("""() => {
+            for(let i=0;i<6;i++){
+                document.querySelector('[data-do="lesson:'+i+'"]').click();
+                let n=document.querySelectorAll('.es-word').length;
+                while(n--){
+                    document.querySelector('[data-do="play"]').click();
+                    for(const b of document.querySelectorAll('[data-do^="answer"]')){
+                        b.click();
+                        if(document.querySelector('.es-reward'))break;
+                    }
+                    if(!document.querySelector('.es-reward'))throw Error("Missing solution");
+                }
+                document.querySelector('[data-do="learn"]').click();
+            }
+        }""")
+        click('sky')
+        assert p.locator('.earned').count()==4
+        assert p.locator('.es-orbit progress').evaluate('m=>m.value')==28
+        click('close')
+        p.evaluate("""() => {
+            const k='soul-journal:v1:123:school-v1';
+            const data=JSON.parse(localStorage.getItem(k));
+            let d=new Date();d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()-1);
+            data['0-0']=d.toISOString().slice(0,10);
+            localStorage.setItem(k,JSON.stringify(data));
+        }""")
+        p.click('#tab-panel .dj-invite')
+        p.click('[data-do^="month:"]')
+        assert 'Новых звёзд за выбранный месяц · 1' in p.inner_text('#journal')
+    click('home' if width==390 else 'back')
     click('daily')
     click('pick:3')
+    p.click('.es-help>summary')
+    assert p.locator('.es-word').count()==5
     click('tone:1')
     click('rate:power:7')
     assert 'Уважение' in p.inner_text('#journal')

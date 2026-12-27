@@ -74,3 +74,28 @@
 .dj-bright{filter:drop-shadow(0 0 12px #ffca56)}
 .dj-morning>g{animation-duration:2s}
 #journal .dj-map button:only-of-type .dj-star svg{scale:1.25}
+
+/* Seven petals, one for each chapter of the journal vocabulary. */
+#journal .es-meter{display:block;width:100%;height:7px;margin:11px auto 5px;border-radius:10px;border:none;overflow:hidden;appearance:none;background:#ab85574d;accent-color:#c48c3d}
+.es-meter::-webkit-progress-bar{background:#ab85574d}
+.es-meter::-webkit-progress-value{border-radius:10px;background:linear-gradient(90deg,#b57b32,#ffe796);transition:width .4s}
+.es-meter::-moz-progress-bar{background:#c48c3d}
+#journal .dj-choice.es-entry:after{margin-top:-55px}
+#journal .es-orbit svg{display:block;width:min(164px,40vw);margin:auto;filter:drop-shadow(0 0 6px #ffd69666)}
+#journal .es-row{border:1px solid #ecc6834a;background:linear-gradient(105deg,#262942,#131e34);display:flex;gap:15px;align-items:center;border-radius:10px;padding:10px 16px;margin-top:7px;color:#ffefd2;width:100%;font:22px Forum,serif}
+.es-row small{margin-left:auto;font-family:Onest,sans-serif}
+.es-row i,.es-gem{display:block;width:20px;height:20px;border-radius:50%;background:radial-gradient(circle at 32% 26%,#fff,var(--tone) 35%,#161a38 115%);box-shadow:0 0 14px var(--tone)}
+.es-gem{width:56px;height:56px;margin:6px auto 20px}
+#journal .es-word{border-top:1px solid var(--rule);text-align:left}
+.es-word summary,.es-help>summary{cursor:pointer;padding:12px 6px;color:var(--wine)}
+.es-help>summary{font-size:14px}
+#journal .es-word p{margin:0 6px 12px}
+.es-awards{margin:20px 0}
+.es-badges{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.es-badges div{border:1px solid var(--rule);padding:10px 3px;border-radius:10px;background:#fff8de5c;color:#735752}
+.es-badges b{display:block;font:19px Forum,serif}
+.es-badges .earned{background:linear-gradient(140deg,#293350,#12162c);color:#ffe5ac;box-shadow:inset 0 0 0 2px #d3a25e}
+.es-feedback:not(:empty){padding:14px;margin-top:12px;border-block:1px solid var(--rule);background:#fff6e488}
+#journal .es-scene{font-size:25px;padding:26px 16px;text-wrap:balance}
+.es-reward b{display:block;color:var(--tone);font:88px/1 Forum,serif;filter:drop-shadow(0 0 12px var(--tone))}
+@media(prefers-reduced-motion:no-preference){.es-reward b{animation:dj-birth .85s both}}
