@@ -1,24 +1,36 @@
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import asset from '../art/book.glb?url'
+import coverURL from '../art/burgundy.webp?inline'
 import data from './example.json'
 
 const TAU=Math.PI*2
 function artwork(page=''){
  const c=document.createElement('canvas'),g=c.getContext('2d')
  c.width=1024;c.height=1444
- const gold=g.createLinearGradient(0,0,900,1300)
- ;['#ac692c','#ffda90','#fff7cb','#d5984b','#ffeac0','#d89b48','#fff1b1'].forEach((v,i)=>gold.addColorStop(i/6,v))
  const bg=g.createRadialGradient(275,130,20,520,670,950)
- bg.addColorStop(0,page?'#fffcf2':'#2c4575');bg.addColorStop(1,page?'#dec8a3':'#050e25')
+ bg.addColorStop(0,'#fffaf5');bg.addColorStop(1,'#efdcd7')
  g.fillStyle=bg;g.fillRect(0,0,c.width,c.height)
  const pixels=g.getImageData(0,0,c.width,c.height)
  for(let i=0;i<pixels.data.length;i+=4){
-  const grain=(Math.random()-.5)*(page?10:26)
+  const grain=(Math.random()-.5)*10
   for(let j=0;j<3;j++)pixels.data[i+j]+=grain
  }
  g.putImageData(pixels,0,0)
- g.strokeStyle=g.fillStyle=page?'#392338':gold
+ // Fine linework on the inner leaves, with shade along the folded edge.
+ g.strokeStyle='#92496331';g.lineWidth=1.2
+ for(let j=0;j<86;j++){
+  g.beginPath()
+  for(let x=0;x<=1024;x+=4){
+   const y=j*18+22*Math.sin(x*.022+j*.17)+14*Math.sin(x*.038-j*.11)
+   g.lineTo(x,y)
+  }
+  g.stroke()
+ }
+ const gutter=g.createLinearGradient(0,0,1024,0)
+ gutter.addColorStop(0,'#4b192b52');gutter.addColorStop(.09,'#fff0');gutter.addColorStop(.91,'#fff0');gutter.addColorStop(1,'#4b192b42')
+ g.fillStyle=gutter;g.fillRect(0,0,1024,1444)
+ g.strokeStyle=g.fillStyle='#642639'
  g.lineWidth=3
  function line(path){g.stroke(new Path2D(path))}
  function circle(x,y,r,fill=false){g.beginPath();g.arc(x,y,r,0,TAU);fill?g.fill():g.stroke()}
@@ -53,40 +65,18 @@ function artwork(page=''){
    type(page.numbers[i],y+120,118,12)
    if(i<2)line('M220 '+(y+200)+'h584')
   }
- }else if(page){
-  type('НЕБЕСНАЯ КАНЦЕЛЯРИЯ',190,34,8)
-  star(512,338,65)
-  type(page,530,74)
-  type('Егор Малеев',727,83)
-  type('16   ·   07   ·   2000',846,49)
-  line('M210 945H814');type('СЕРИЯ    №',1070,31,9);type(data.code,1170,67,11)
- } else {
-  type('НЕБЕСНАЯ  КАНЦЕЛЯРИЯ',184,34,7)
-  type('ПАСПОРТ',370,107,10);type('ДУШИ',472,94,12)
-  g.save();g.translate(512,840)
-  for(const radius of [178,187,267,276])circle(0,0,radius)
-  for(let i=0;i<120;i++){
-    g.rotate(TAU/120);g.lineWidth=i%5?1.6:3
-    line('M0 196V'+(i%5?220+i%3*9:257))
-  }
-  for(let i=0;i<12;i++){g.rotate(TAU/12);star(0,-277,i%3?14:38)}
-  g.lineWidth=5
-  line('M-162 0Q0 -158 162 0 Q0 158 -162 0Z')
-  circle(0,0,72);circle(0,0,49,true)
-  g.fillStyle='#14203f';star(0,0,44);g.fillStyle=gold
-  for(const dir of [-1,1]){
-    g.save();g.scale(dir,1)
-    for(let i=0;i<9;i++){
-      g.lineWidth=4
-      line('M0 '+(98+i*10)+' Q125 '+(85+i*10)+' '+(179+i*17)+' '+(4-i*16))
-    }
-    g.restore()
-  }
-  g.restore()
-  type('✦',1223,42);type(data.code,1310,45,12)
-  const ridge=g.createLinearGradient(0,0,50,0)
-  ridge.addColorStop(0,'#0007');ridge.addColorStop(.5,'#fff2');ridge.addColorStop(.72,'#0009');ridge.addColorStop(1,'#0000')
-  g.fillStyle=ridge;g.fillRect(0,0,50,1444)
+ }else{
+  type('НЕБЕСНАЯ КАНЦЕЛЯРИЯ',196,40,6)
+  line('M120 256H904')
+  star(512,340,54)
+  type('Паспорт души',510,86)
+  type('ИМЯ',660,34,9)
+  type('Егор Малеев',756,83)
+  type('ДАТА РОЖДЕНИЯ',898,32,8)
+  type('16.07.2000',978,65)
+  line('M120 1055H904')
+  type('СЕРИЯ    №',1160,34,9)
+  type(data.code,1266,76,10)
  }
  return c
 }
@@ -94,39 +84,56 @@ function artwork(page=''){
 export async function createBook(root,reduce,rhythms){
  await document.fonts.load('400 64px "Cormorant Garamond"', "ПАСПОРТ 123")
  await document.fonts.ready
- const cover=artwork()
- cover.style='position:absolute;left:50%;top:50%;height:55%;transform:translate(-50%,-50%) rotate(9deg);border-radius:2%;box-shadow:0 16px 50px #0008'
+ const cover=new Image()
+ cover.src=coverURL
+ await cover.decode()
+ cover.style='position:absolute;left:50%;top:50%;height:55%;transform:translate(-50%,-50%) rotate(7deg);border-radius:1% 5% 5% 1%;box-shadow:0 16px 50px #0008'
  const fallback=document.createElement('div');fallback.className='fallback';fallback.append(cover);root.append(fallback)
  const renderer=new T.WebGLRenderer({antialias:true,alpha:true})
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(35,1,.1,50)
  camera.position.z=8
  const book=(await new GLTFLoader().loadAsync(asset)).scene
- const leather=new T.MeshStandardMaterial({color:0x182643,roughness:.48})
- const pages=new T.MeshStandardMaterial({color:0xe5b874,roughness:.55,metalness:.27})
- book.children.forEach(o=>o.material=o.name==='Paper'?new T.MeshBasicMaterial({color:0x75512c}):o.name.startsWith('Folio')?pages:leather)
+ const leather=new T.MeshStandardMaterial({color:0x530f24,roughness:.48})
+ const pages=new T.MeshStandardMaterial({color:0xfff3da,roughness:.86})
+ book.children.forEach(o=>o.material=o.name.startsWith('Folio')?pages:leather)
  const front=book.getObjectByName('Front')
- const hinge=new T.Group();hinge.position.set(-.957,0,.141);book.add(hinge);hinge.attach(front)
+ const hinge=new T.Group();hinge.position.set(-.961,0,.049);book.add(hinge);hinge.attach(front)
  function print(canvas,parent,z,reverse=false){
   const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4
-  const face=new T.Mesh(new T.PlaneGeometry(1.945,2.76),new T.MeshStandardMaterial({map:tex,roughness:.8,metalness:.12}))
+  const outer=canvas===cover
+  const w=outer?.994:.972,h=outer?1.404:1.378
+  const corner=.097
+  const panel=new T.Shape()
+  panel.moveTo(-w,-h)
+  panel.lineTo(w-corner,-h)
+  panel.absarc(w-corner,-h+corner,corner,-Math.PI/2,0,false)
+  panel.lineTo(w,h-corner)
+  panel.absarc(w-corner,h-corner,corner,0,Math.PI/2,false)
+  panel.lineTo(-w,h);panel.closePath()
+  const geometry=new T.ShapeGeometry(panel)
+  const {uv,position}=geometry.attributes
+  for(let n=0;n<uv.count;n++)uv.setXY(n,.5+position.getX(n)/(2*w),.5+position.getY(n)/(2*h))
+  const material=new T.MeshStandardMaterial({map:tex,roughness:outer?.89:.94,
+    metalness:outer?.14:0,emissive:outer?0x450012:0})
+  const face=new T.Mesh(geometry,material)
   face.position.z=z;if(reverse)face.rotation.y=Math.PI
   parent.add(face);return face
  }
- print(cover,front,.037)
- print(artwork('seal'),front,-.037,true)
- const leaf=print(artwork({title:'Жизненные этапы',labels:data.stages,numbers:data.code.split(' ')}),book,.104)
- leaf.scale.set(.976,.99,1)
+ print(cover,front,.0118)
+ print(artwork('seal'),front,-.0118,true)
+ const leaf=print(artwork({title:'Жизненные этапы',labels:data.stages,numbers:data.code.split(' ')}),book,.032)
+ leaf.scale.set(.995,.998,1)
  const leaves=['Паспорт души',{title:'Сегодня',labels:['Личный день','Месяц','Год'],numbers:rhythms}].map((layout,i)=>{
   const joint=new T.Group()
-  joint.position.set(-.938,0,.114-i*.005);book.add(joint)
+  joint.position.set(-.958,0,.036-i*.002);book.add(joint)
   for(const reverse of [false,true]){
-   const paper=print(artwork(reverse?'seal':layout),joint,reverse?-.001:.001,reverse)
-   paper.position.x=.938;paper.scale.set(.97,.99,1)
+   const paper=print(artwork(reverse?'seal':layout),joint,reverse?-.0006:.0006,reverse)
+   paper.position.x=.958;paper.scale.set(.99,.997,1)
   }
   return joint
  })
  scene.add(book,new T.HemisphereLight(0xffffff,0xfad9b8,1.55))
- const sun=new T.DirectionalLight(0xffedcf,2.1);sun.position.set(3,4,5);scene.add(sun)
+ const sun=new T.DirectionalLight(0xfff4e6,2.1);sun.position.set(3,4,5);scene.add(sun)
  const rim=new T.DirectionalLight(0xabcaff,3);rim.position.set(-4,2,0);scene.add(rim)
  root.append(renderer.domElement);fallback.remove()
  renderer.domElement.addEventListener('webglcontextlost',()=>root.append(fallback))
@@ -160,7 +167,7 @@ export async function createBook(root,reduce,rhythms){
   const scale=height*size/2.82
   book.scale.setScalar(scale)
   hinge.rotation.y=-open*2.98
-  book.rotation.set(mix([-.14,.05,-.12,.12,-.1])+y*.16+float*.022,mix([-.37,.08,-.18,.19,-.27])+x*.35,mix([-.18,.07,-.08,.04,.15])+float*.025)
+  book.rotation.set(mix([-.14,.05,-.12,.12,-.1])+y*.16+float*.022,mix([-.32,.08,-.18,.19,-.29])+x*.35,mix([-.135,.07,-.08,.04,.15])+float*.025)
   book.position.set((small?0:.22*w/h*height)+open*.94*scale,(small?.28*height:0)+float*.027,0)
   sun.position.x=3+x*4+float
   renderer.render(scene,camera)
