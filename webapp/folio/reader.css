@@ -42,8 +42,8 @@ body.folio{--serif:Forum,Georgia,serif;--sans:Onest,Arial,sans-serif;--text:#fff
 .cover-section .tab-icon{color:var(--accent)}
 .cover-copy b{font-weight:460}
 #screen-app{width:min(100%,640px);padding:0 7px calc(96px + var(--safe));overflow-x:hidden;scroll-padding-top:88px;--ink:#35202b;--text:#33212c;--muted:#725659;--accent:#821f39;--white:#591328;--card:#fffcf380;--border:#873f4d35;--line:#9b573e55;--accent-soft:#9f4c4213;color:var(--text);background:linear-gradient(95deg,#3f071b,#7b2236 3%,#4d0e24 85%,#300919);box-shadow:0 0 70px #04061980}
-#screen-app .app-header{margin:0 -7px 9px;padding:var(--edge) 14px 10px;position:sticky;top:0;display:grid;grid-template-columns:44px 1fr 44px;align-items:center;gap:6px;background:#501124;color:#ffe8bb;z-index:10;text-align:center;box-shadow:0 1px #e7b4687a}
-#screen-app .app-header-title{font:400 23px/1.05 var(--serif);color:inherit}
+#screen-app .app-header{margin:0 -7px 9px;padding:max(6px,env(safe-area-inset-top),var(--tg-content-safe-area-inset-top,0px)) 14px 6px;position:sticky;top:0;display:grid;grid-template-columns:44px 1fr 44px;align-items:center;gap:6px;background:#501124;color:#ffe8bb;z-index:10;text-align:center;box-shadow:0 1px #e7b4687a}
+#screen-app .app-header-title{font:400 21px/1.05 var(--serif);color:inherit}
 #screen-app .shell-kicker{display:none}
 #back-cover-btn,#folio-size{font:500 16px var(--sans);color:inherit;background:transparent;border:1px solid #ffe7bf54;border-radius:50%;height:42px;width:42px;padding:0}
 #back-cover-btn{font:34px/32px var(--serif);padding-bottom:5px}
