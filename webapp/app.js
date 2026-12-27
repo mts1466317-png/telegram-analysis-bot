@@ -228,6 +228,8 @@ function escapeHtml(str) {
 }
 
 function showScreen(name) {
+  window.folio?.clearTurn();
+  if (name !== "app" && window.folio?.active) tabPanel.replaceChildren();
   Object.entries(SCREENS).forEach(([key, el]) => {
     if (el) el.classList.toggle("hidden", key !== name);
   });
@@ -2261,6 +2263,7 @@ function showTab(id, options = {}) {
   const nextChapter = next === "passport"
     ? (Object.prototype.hasOwnProperty.call(options, "chapter") ? options.chapter : passportChapter)
     : null;
+  window.folio?.turn(next, nextChapter);
   if (activeTab !== next) {
     passportReturn = null;
     if (activeTab === "atlas") {

@@ -72,6 +72,28 @@ def qa(b, w, h):
     def check_leaf(number):
         assert p.locator('#tab-panel .engraving span').all_text_contents() == [f'{number:02d}']
     check_leaf(1)
+    # Navigate again before the first animation finishes, including Telegram Back.
+    result = p.evaluate('''() => {
+        const hits = [];
+        Telegram.WebApp.isVersionAtLeast = v => v === '6.1';
+        Telegram.WebApp.HapticFeedback = {impactOccurred: style => hits.push(style)};
+        const box = document.querySelector('#screen-app');
+        const chapter = document.querySelector('[data-chapter="3"]');
+        chapter.scrollIntoView({block:'center'});
+        const before = box.scrollTop;
+        chapter.click();
+        const forward = document.querySelectorAll('.leaf-turn').length;
+        window.back();
+        const restored = Math.abs(box.scrollTop-before)<2;
+        const count = document.querySelectorAll('.leaf-turn').length;
+        for(const name of ['today','codes','passport','passport']){
+            document.querySelector('[data-tab="'+name+'"]').click();
+        }
+        return [hits,forward,count,restored,document.querySelectorAll('.leaf-turn').length];
+    }''')
+    turns = int(w == 390)
+    assert result == [['light'] * (5 * turns), turns, turns, True, 0], result
+    check_leaf(1)
     assert p.locator('.engraving svg.dna').count() == 2
     order = p.locator('[data-chapter]').evaluate_all('(rows) => rows.map(row => Number(row.dataset.chapter))')
     p.tap('#folio-size')

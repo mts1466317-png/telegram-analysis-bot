@@ -21,6 +21,8 @@ window.folio = (() => {
   }
   function setup(){
     if(L.lang!=='ru')return;
+    window.addEventListener('resize',clearTurn);
+    reduced.addEventListener?.('change',clearTurn);
     const button=document.createElement('button');
     button.type='button'; button.id='version-switch';
     button.style.cssText='display:block;background:none;color:#efd9b3;border:0;min-height:44px;margin:auto;font-size:14px;font-family:inherit;text-decoration:underline;text-underline-offset:4px;cursor:pointer';
@@ -152,6 +154,70 @@ window.folio = (() => {
     tabPanel.insertAdjacentHTML('afterbegin','<div class="engraving">'+helix+
       '<span aria-label="Лист '+number+'">'+digits+'</span>'+helix+'</div>');
   }
+  // Keep navigation synchronous. Only the visible slice of the outgoing
+  // sheet is animated, so the new chapter can receive taps immediately.
+  let turning=null;
+  function clearTurn(){
+    turning?.remove();
+    turning=null;
+  }
+  function turn(next,chapter){
+    clearTurn();
+    if(!active || reduced.matches || !tabPanel.animate || !CSS.supports("clip-path","polygon(0 0,100% 0,0 100%)") || !tabPanel.firstElementChild)return;
+    if(activeTab===next && passportChapter===chapter)return;
+    const order=index=>index===null?-1:chapters.findIndex(c=>c.index===index);
+    const back=activeTab===next ? order(chapter)<order(passportChapter) : tabs.indexOf(next)<tabs.indexOf(activeTab);
+    try {
+      if(tg?.isVersionAtLeast?.('6.1'))tg.HapticFeedback?.impactOccurred?.('light');
+    } catch { /* Unsupported host */ }
+
+    const rect=tabPanel.getBoundingClientRect();
+    const top=header.getBoundingClientRect().bottom;
+    const height=tabBar.getBoundingClientRect().top-top;
+    if(height<80 || !rect.width)return;
+    const stage=document.createElement('div');
+    stage.className='leaf-turn';
+    stage.setAttribute('inert','');
+    stage.setAttribute('aria-hidden','true');
+    stage.style.cssText=`top:${top}px;left:${rect.left}px;width:${rect.width}px;height:${height}px`;
+    stage.dataset.activeTab=activeTab;
+    const mask=document.createElement('div');
+    const curl=document.createElement('div');
+    mask.className='leaf-mask';
+    curl.className='leaf-curl';
+    const paper=tabPanel.cloneNode(true);
+    paper.removeAttribute('id');
+    paper.removeAttribute('role');
+    paper.classList.add('leaf-copy');
+    paper.style.cssText=`top:${rect.top-top}px;height:${rect.height}px;min-height:0`;
+    for(const node of paper.querySelectorAll('[id],[data-chapter],[data-family-link],[name]')){
+      if(node.id)node.dataset.printId=node.id;
+      for(const attr of ['id','data-chapter','data-family-link','name'])node.removeAttribute(attr);
+    }
+    mask.append(paper);
+    stage.append(mask,curl);
+    SCREENS.app.append(stage);
+    turning=stage;
+
+    // The crease leans slightly at mid-turn. Its highlight narrows again
+    // as the paper settles flat. Back turns run along the same path.
+    const timing={duration:activeTab===next?280:310,easing:'cubic-bezier(.32,.1,.22,1)',fill:'both'};
+    const clips=[],folds=[];
+    for(let i=0;i<=8;i++){
+      const t=back?1-i/8:i/8;
+      const lift=Math.sin(Math.PI*t);
+      const x=(1-t)*rect.width;
+      const skew=lift*Math.min(24,rect.width*.055);
+      const line=(x+skew)+'px 0,'+(x-skew)+'px 100%';
+      const polygon=back?line+',100% 100%,100% 0':'0 0,'+line+',0 100%';
+      clips.push({clipPath:'polygon('+polygon+')'});
+      const tilt=Math.atan(2*skew/height);
+      folds.push({transform:`translateX(${x}px) skewX(${tilt}rad) scaleX(${.04+.96*lift})`,opacity:Math.min(1,lift*3)});
+    }
+    mask.animate(clips,timing);
+    const animation=curl.animate(folds,timing);
+    animation.onfinish=animation.oncancel=()=>{if(turning===stage)clearTurn()};
+  }
   function page(){
     if(!active)return;
     const chapter=activeTab==='passport'&&passportChapter!==null;
@@ -208,7 +274,6 @@ window.folio = (() => {
         count();field.addEventListener('input',count);
       }
     }
-    if(!reduced.matches&&tabPanel.animate)tabPanel.animate([{opacity:.42,transform:'translateY(9px)'},{opacity:1,transform:'none'}],{duration:290,easing:'ease-out'});
   }
-  return {get active(){return active},tabs,setup,switchMode,cover,open,page};
+  return {get active(){return active},tabs,setup,switchMode,cover,open,page,turn,clearTurn};
 })();
