@@ -72,6 +72,7 @@ def qa(b, w, h):
     def check_leaf(number):
         assert p.locator('#tab-panel .engraving span').all_text_contents() == [f'{number:02d}']
     check_leaf(1)
+    assert p.locator('.engraving svg.dna').count() == 2
     order = p.locator('[data-chapter]').evaluate_all('(rows) => rows.map(row => Number(row.dataset.chapter))')
     p.tap('#folio-size')
     assert p.locator('#folio-size').get_attribute('aria-label').find('19') >= 0

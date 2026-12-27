@@ -112,26 +112,35 @@ window.folio = (() => {
     };
     photo.src=url.href;
   }
-  // Engraved borders are generated once per section. The page number follows
-  // the visible contents order, independent of viewport and type size.
-  const borders = new Map();
-  function border(section){
-    if(borders.has(section))return borders.get(section);
-    const waves={passport:3,today:2,codes:4,chronicle:2.5}[section];
-    const paths=Array.from({length:14},(_,i)=>{
-      const phase=i*Math.PI/13;
-      let d='';
-      for(let j=0;j<=80;j++){
-        const t=j/80;
-        const y=16+Math.sin(Math.PI*t)**.6*(7*Math.sin(t*waves*Math.PI*2+phase)+4*Math.cos(phase));
-        d+=(j?'L':'M')+(t*146).toFixed(1)+' '+y.toFixed(1);
+  // The two rails alternate in depth at each crossing. Draw the far
+  // rail first, then the paired rungs, then the continuous near rail.
+  const helix=(()=>{
+    let rear='',front='',pairs='',joints='';
+    for(let i=0;i<4;i++){
+      const x=2+35*i;
+      const height=[8,11,11,8][i];
+      const left=side=>'M'+x+' 16q8.75 '+(side*height)+' 17.5 '+(side*height);
+      const right=side=>'M'+(x+17.5)+' '+(16+side*height)+'q8.75 0 17.5 '+(-side*height);
+      rear+=left(1)+right(-1);
+      front+=left(-1)+right(1);
+      for(let j=1;j<=5;j++){
+        const t=j/6;
+        const px=(x+35*t).toFixed(2);
+        const dy=4*height*t*(1-t);
+        pairs+='M'+px+' '+(16-dy).toFixed(2)+'V'+(16+dy).toFixed(2);
+        joints+='M'+px+' 15.4v1.2';
       }
-      return '<path d="'+d+'"/>';
-    }).join('');
-    const art='<svg viewBox="0 0 154 32" preserveAspectRatio="none" fill="none" stroke="currentColor" stroke-width=".55" aria-hidden="true"><g opacity=".62">'+paths+'</g><path d="M145 16l4-4 4 4-4 4z" fill="currentColor"/></svg>';
-    borders.set(section,art);
-    return art;
-  }
+    }
+    return `<svg class="dna" viewBox="0 0 154 32" preserveAspectRatio="none" fill="none"
+        stroke="currentColor" stroke-linecap="round" aria-hidden="true">
+      <path d="${rear}" stroke-width="2.2" opacity=".52"/>
+      <path d="${pairs}" stroke-width="1.4" opacity=".7"/>
+      <path d="${joints}" stroke="#b68142" stroke-width="1.6"/>
+      <path d="${front}" stroke="#f6e9d6" stroke-width="4.1"/>
+      <path d="${front}" stroke-width="2.5"/>
+      <path d="M0 16h4m136 0h7M145 16l4-4 4 4-4 4z" fill="currentColor"/>
+    </svg>`;
+  })();
   function printLeaf(chapter){
     const passport=reading?.tabs?.passport||{};
     const end=passport.synthesis||{};
@@ -140,9 +149,8 @@ window.folio = (() => {
     const number=chapter?chapters.findIndex(c=>c.index===passportChapter)+2:
       activeTab==='passport'?1:count+1+tabs.indexOf(activeTab);
     const digits=String(number).padStart(2,'0');
-    const art=border(activeTab);
-    tabPanel.insertAdjacentHTML('afterbegin','<div class="engraving">'+art+
-      '<span aria-label="Лист '+number+'">'+digits+'</span>'+art+'</div>');
+    tabPanel.insertAdjacentHTML('afterbegin','<div class="engraving">'+helix+
+      '<span aria-label="Лист '+number+'">'+digits+'</span>'+helix+'</div>');
   }
   function page(){
     if(!active)return;
