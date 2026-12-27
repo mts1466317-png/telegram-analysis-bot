@@ -1,0 +1,103 @@
+"""Offline browser test of the Russian reader and classic view using real calculations."""
+import sys, os, json
+from pathlib import Path
+from urllib.parse import urlparse
+from datetime import date
+sys.path[:0] = [str(Path(__file__).resolve().parents[1])]
+import soul_codes as sc, miniapp_api_v2 as m, numerology_v2 as n
+from portrait_reader_browser import build_case, ROOT
+from playwright.sync_api import sync_playwright
+a = ('Иванов', 'Иван', 'Иванович', 16, 7, 2000)
+person, payload = build_case(*a)
+calc = n.calculate_passport(*a)
+for key, apply in [('life_task', m.apply_miniapp_life_task), ('egregor', m.apply_miniapp_egregor), ('spiritual_task', m.apply_miniapp_spiritual_task)]:
+    apply(payload, calc[key])
+payload['tabs']['passport']['energies'] = m.build_energy_slice(calc)
+code = sc.calculate_codes(*a)
+payload['meta']['personal_code'] = code['code']
+payload['tabs']['today']['life_stage'] = sc.current_life_stage(date(2000, 7, 16), code)
+print('Payload', len(json.dumps(payload, ensure_ascii=False)), len(payload['tabs']['passport']['sections']))
+
+def route(r):
+    req = r.request
+    path = urlparse(req.url).path
+    if path == '/api/miniapp/passport':
+        r.fulfill(json=payload)
+    elif path == '/api/codes':
+        r.fulfill(json=sc.calculate_from_payload(req.post_data_json))
+    elif path == '/webapp/data/123':
+        r.fulfill(json=person)
+    elif path == '/webapp/data/123/notifications':
+        r.fulfill(json={'ok': True})
+    elif path.startswith('/webapp'):
+        file = ROOT / 'webapp' / (path[8:] or 'index.html')
+        if file.is_file():
+            r.fulfill(path=str(file))
+        else:
+            r.fulfill(status=404)
+    elif 'telegram-web-app.js' in path:
+        r.fulfill(body='window.Telegram={WebApp:{ready(){},expand(){},initData:"example",BackButton:{onClick(f){window.back=f},hide(){},show(){}}}}', content_type='application/javascript')
+    else:
+        r.fulfill(status=204)
+
+def qa(b, w, h):
+    p = b.new_page(viewport=dict(width=w, height=h), has_touch=True, reduced_motion='no-preference' if w == 390 else 'reduce')
+    p.set_default_timeout(3300)
+    errors = []
+    p.on('pageerror', lambda error: errors.append(error))
+    p.route('**/*', route)
+    p.goto('https://mini.test/webapp?uid=123')
+    p.wait_for_selector('#screen-cover:not(.hidden)')
+    p.evaluate('document.fonts.ready')
+
+    def snap(name):
+        p.wait_for_timeout(340 if w == 390 else 75)
+        assert p.evaluate('document.querySelector(".screen:not(.hidden)").scrollWidth <= document.querySelector(".screen:not(.hidden)").clientWidth')
+        print(name, p.evaluate('()=>{const a=document.querySelector(".screen:not(.hidden)");return [a.scrollWidth-a.clientWidth,a.scrollTop,a.scrollHeight]}'))
+    snap('cover')
+    p.tap('#open-passport-btn')
+    p.wait_for_selector('#tab-panel .id-card')
+    snap('doc')
+    p.tap('#folio-size')
+    assert p.locator('#folio-size').get_attribute('aria-label').find('19') >= 0
+    p.tap('#portrait-quick')
+    p.wait_for_timeout(700)
+    snap('portrait')
+    p.tap('[data-portrait-mode=full]')
+    for i in [0, 3, 4, 5, 6, 1, 2, 7, 8]:
+        p.tap('[data-chapter="' + str(i) + '"]')
+        if i in [0, 3, 4, 6]:
+            snap('ch' + str(i))
+        assert p.locator('.passport-reader-chapter').count()
+        p.tap('#back-cover-btn')
+    p.tap('[data-tab=today]')
+    snap('today')
+    p.tap('#tab-panel .notify-switch')
+    p.tap('#tab-panel .code-stage-summary')
+    snap('stage')
+    p.tap('[data-tab=codes]')
+    snap('codes')
+    p.tap('#codes-form [type=submit]')
+    p.wait_for_selector('.codes-summary')
+    p.wait_for_timeout(500)
+    snap('result')
+    assert p.locator('.code-period').count() == 9
+    p.tap('[data-tab=chronicle]')
+    snap('chron')
+    p.fill('#entry-text', 'Первая запись в паспорте')
+    p.tap('#chronicle-form [type=submit]')
+    p.tap('#back-cover-btn')
+    p.tap('#version-switch')
+    p.tap('[data-open=chronicle]')
+    assert 'Первая запись' in p.inner_text('#entry-list')
+    p.tap('#back-cover-btn')
+    p.tap('#version-switch')
+    p.tap('[data-open=chronicle]')
+    assert 'Первая запись' in p.inner_text('#entry-list')
+    assert not errors, errors
+    print('PASS', w)
+    p.close()
+with sync_playwright() as pw:
+    b = pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'), args=['--no-sandbox'])
+    for w, h in [(390, 844), (320, 650), (1024, 850)]:
+        qa(b, w, h)

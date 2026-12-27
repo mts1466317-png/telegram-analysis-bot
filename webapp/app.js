@@ -209,6 +209,7 @@ let codesResult = null;
 let codesError = "";
 
 function visibleTabs() {
+  if (window.folio?.active) return folio.tabs;
   if (L.lang === "en") return TAB_IDS.filter((id) => id !== "atlas");
   return TAB_IDS;
 }
@@ -288,6 +289,7 @@ function fadeBook(layer, duration) {
 }
 
 function playBookOpen(nextId) {
+  if (window.folio?.active) return folio.open(nextId);
   const layer = document.getElementById("book-open");
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (!layer || reduce) {
@@ -2293,6 +2295,7 @@ function showTab(id, options = {}) {
   if (SCREENS.app) SCREENS.app.dataset.activeTab = activeTab;
   tabBar.querySelector(".tab-btn.active")?.scrollIntoView({ inline: "center", block: "nearest" });
   tabPanel.scrollTop = 0;
+  window.folio?.page();
   syncTelegramBack();
 }
 
@@ -2327,6 +2330,7 @@ function renderCover() {
   coverName.textContent = meta.full_fio || (profile.fio && profile.fio !== "—" ? profile.fio : L.fallbackName);
   coverDate.textContent = meta.dob || splitProfileDate(profile.birth_date);
   document.getElementById("cover-document").innerHTML = identityCard({ isCover: true });
+  window.folio?.cover();
   renderCoverToday();
   const notes = document.getElementById("cover-notes");
   if (notes) {
@@ -2404,6 +2408,7 @@ async function init() {
     showError(L.genericError);
     return;
   }
+  window.folio?.setup();
   renderCover();
   scheduleAppDay();
   const startTab = params.get("tab");
@@ -2413,7 +2418,7 @@ async function init() {
   backCoverBtn?.addEventListener("click", () => goBack());
   tg?.BackButton?.onClick(goBack);
   tabPanel.addEventListener("click", (event) => {
-    if (event.target.closest(".open-full")) showTab("pdf");
+    if (event.target.closest(".open-full")) { if (window.folio?.active) folio.switchMode(false, false); showTab("pdf"); }
     atlasClick(event);
   });
 }
