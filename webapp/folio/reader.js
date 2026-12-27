@@ -153,6 +153,89 @@ window.folio = (() => {
       opening=false;
     },710);
   }
+  function issue(){
+    const dialog=document.createElement('dialog');
+    dialog.id='issuance';
+    dialog.setAttribute('aria-label','Выдача паспорта души');
+    const code=reading.meta?.personal_code || '';
+    const digits=/^[1-9]{3} [1-9]{3} [1-9]{3}$/.test(code)
+      ? [...code].map((d,i)=>`<span style="--i:${i}">${d}</span>`).join('') : '';
+    dialog.innerHTML=`
+      <div class="issue-stage">
+        <div class="issue-title">${star} Небесная канцелярия</div>
+        <div class="volume">
+          <span class="orbit-ring"></span>
+          <div class="binding">
+            <div class="leaves">
+              <div class="issue-paper">
+                <div class="issue-heading">Паспорт души</div>
+                ${digits?'<div class="issue-code">'+digits+'</div>':''}
+                <div class="issue-owner">
+                  <div class="issue-fields">
+                    <span>Владелец</span><strong>${escapeHtml(coverName.textContent)}</strong>
+                    <span>Дата рождения</span>${escapeHtml(coverDate.textContent)}
+                  </div>
+                </div>
+                <div class="issue-print">${seal}<span>Небесная<br>канцелярия</span></div>
+              </div>
+            </div>
+            <span class="face"><span class="foil"></span></span>
+          </div>
+        </div>
+        <div class="issue-end">
+          <div role="status"></div>
+          <button type="button" class="issue-open" hidden>Открыть мой паспорт</button>
+        </div>
+        <button type="button" autofocus class="issue-skip">Пропустить</button>
+      </div>`;
+    const find=s=>dialog.querySelector(s);
+    const skip=find('.issue-skip'), button=find('.issue-open');
+    const volume=find('.volume');
+    let finished=false, timer;
+    function finish(){
+      if(finished)return;
+      finished=true;
+      clearTimeout(timer);
+      dialog.classList.add('issued');
+      skip.hidden=true;
+      button.hidden=false;
+      find('[role=status]').textContent='Ваш паспорт души оформлен';
+      button.focus({preventScroll:true});
+    }
+    function read(){
+      if(!finished || opening)return;
+      opening=true;
+      volume.classList.add('unfold');
+      setTimeout(()=>{
+        dialog.close();
+        opening=false;
+        enterSection('passport');
+      },reduced.matches?0:710);
+    }
+    skip.onclick=finish;
+    volume.onclick=button.onclick=read;
+    dialog.oncancel=e=>{if(!finished){e.preventDefault();finish();}};
+    dialog.onclose=()=>{clearTimeout(timer);dialog.remove();};
+    dialog.onanimationend=e=>{
+      if(finished || !dialog.open)return;
+      if(e.animationName==='issue-impress' && !reduced.matches && !document.hidden){
+        try {
+          if(tg?.isVersionAtLeast?.('6.1'))tg.HapticFeedback?.impactOccurred?.('light');
+        } catch {}
+      }
+      if(e.animationName==='issue-close')finish();
+    };
+    document.body.append(dialog);
+    try {
+      mountPortrait(find('.issue-owner'));
+      find('.soul-seal').innerHTML=star;
+      if(coverName.textContent.length>36)find('.issue-fields strong').style.fontSize='4cqw';
+      dialog.showModal();
+      if(reduced.matches)finish();
+      else timer=setTimeout(finish,6500);
+    } catch { dialog.remove(); }
+  }
+
   function mountPortrait(fields){
     const slot=document.createElement('div');
     slot.className='soul-seal';
@@ -371,5 +454,5 @@ window.folio = (() => {
       }
     }
   }
-  return {get active(){return active},get hasBells(){return active && !!insert},updateBells,lifeHeading,lifeLine,tabs,setup,switchMode,cover,open,page,turn,clearTurn};
+  return {get active(){return active},get hasBells(){return active && !!insert},updateBells,lifeHeading,lifeLine,tabs,setup,switchMode,cover,issue,open,page,turn,clearTurn};
 })();

@@ -31,10 +31,10 @@ from telegram.ext import (
     filters,
 )
 
-from env_token import env_token_hint, resolve_bot_token
+from env_token import resolve_bot_token
 from request_guard import allow, client_key, handoff_limit, webhook_authorized
 from telegram_webapp import signed_user_id
-from snapshot_store import init_snapshot_store, list_snapshot_user_ids, save_last_snapshot
+from snapshot_store import claim_passport_issue, init_snapshot_store, list_snapshot_user_ids, save_last_snapshot
 from practitioner_store import init_practitioner_store
 from telemetry import init_telemetry_store, track_event
 from site_pass import init_site_pass
@@ -51,7 +51,6 @@ print(
 )
 
 TOKEN = resolve_bot_token()
-print(f"🔑 TOKEN: {'установлен' if TOKEN else 'ОТСУТСТВУЕТ'}")
 init_snapshot_store()
 init_practitioner_store()
 init_telemetry_store()
@@ -63,7 +62,6 @@ if not TOKEN:
         "1) Railway → сервис **web** → Variables → создай BOT_TOKEN = токен от @BotFather.\n"
         "2) Убедись, что переменная не только в «Project», а доступна именно сервису web (Redeploy).\n"
         "3) Опционально: файл BOT_TOKEN_FILE=/path или секрет в .bot_token рядом с приложением.\n"
-        f"Диагностика: {env_token_hint()}"
     )
 
 os.environ["BOT_TOKEN"] = TOKEN
@@ -176,9 +174,9 @@ if _webhook_url and _webhook_secret:
             ),
             timeout=15.0,
         )
-        print(f"✅ webhook auto-set to {_target}")
+        print("✅ webhook configured")
     except Exception as _wh_exc:
-        print(f"⚠️ webhook auto-setup failed ({_wh_exc}); set it manually via setWebhook")
+        print(f"⚠️ webhook auto-setup failed ({type(_wh_exc).__name__}); set it manually via setWebhook")
 elif _webhook_url:
     print("ℹ️ WEBHOOK_SECRET не задан, автоустановка вебхука пропущена")
 else:
@@ -214,7 +212,7 @@ try:
                     await tg_app.bot.set_chat_menu_button(chat_id=user_id, menu_button=button)
                     updated += 1
                 except Exception as exc:
-                    print(f"⚠️ меню {user_id}: {exc}", flush=True)
+                    print(f"⚠️ меню: {type(exc).__name__}", flush=True)
                 await asyncio.sleep(0.04)
             print(f"✅ меню: мини-приложение записано в {updated} чатов", flush=True)
 
@@ -222,7 +220,7 @@ try:
 
     _run_on_loop(_pin_mini_app_menu(), timeout=20.0)
 except Exception as _menu_exc:
-    print(f"⚠️ меню команд не настроено ({_menu_exc})")
+    print(f"⚠️ меню команд не настроено ({type(_menu_exc).__name__})")
 
 app = Flask(__name__)
 app.config["JSON_AS_ASCII"] = False
@@ -702,6 +700,15 @@ def webapp_payload(user_id: int):
         return jsonify({"error": "payload_not_found"}), 404
     track_event("miniapp_open", user_id, source_layer="server", props={"endpoint": "/webapp/data"})
     return jsonify(payload), 200
+
+
+@app.post("/webapp/data/<int:user_id>/issue")
+@app.post("/app/data/<int:user_id>/issue")
+def webapp_issue(user_id: int):
+    denied = _owner_or_deny(user_id)
+    if denied:
+        return denied
+    return jsonify({"first": claim_passport_issue(user_id)})
 
 
 @app.route("/webapp/data/<int:user_id>/notifications", methods=["POST"])

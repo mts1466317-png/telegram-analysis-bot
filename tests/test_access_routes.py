@@ -845,3 +845,15 @@ def test_egregor_app_text_is_isolated(monkeypatch):
     data = {"last": "Тестов", "first": "Иван", "middle": "Петрович", "d": 29, "m": 2, "y": 2000}
     web = server.app.test_client().post("/mysoulpassport/narrative", json=data).get_json()["reading"]
     assert "task_topics" not in web["tabs"]["passport"]["sections"][4]["cards"][0]
+
+@pytest.mark.parametrize("prefix", ["/webapp", "/app"])
+def test_issue_only_for_signed_owner_once(monkeypatch, prefix):
+    pending = {OWNER: True}
+    monkeypatch.setattr(server, "claim_passport_issue", lambda uid: pending.pop(uid, False))
+    path = f"{prefix}/data/{OWNER}/issue"
+    with server.app.test_client() as client:
+        for signature in ("", _sign(OTHER), _tamper(GOOD)):
+            assert client.post(path, headers={"X-Telegram-Init-Data": signature}).status_code == 401
+        for expected in (True, False):
+            response = client.post(path, headers={"X-Telegram-Init-Data": _sign(OWNER)})
+            assert response.get_json() == {"first": expected}

@@ -215,11 +215,37 @@ def claim_retention_day(day: str, locale: str = "ru") -> bool:
         return True
 
 
+def claim_passport_issue(user_id: int) -> bool:
+    """Consume the invitation once, even for simultaneous opens on two devices."""
+    if not _STORE_ENABLED or not user_id:
+        return False
+    try:
+        with psycopg2.connect(_database_url(), connect_timeout=3) as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """UPDATE soul_last_snapshot
+                       SET last_snapshot_payload = last_snapshot_payload - 'issue_pending'
+                       WHERE telegram_user_id = %s
+                         AND last_snapshot_payload->'issue_pending' = 'true'::jsonb""",
+                    (user_id,),
+                )
+                return cur.rowcount == 1
+    except Exception:
+        print("⚠️ snapshot_store: could not claim passport issue", flush=True)
+        return False
+
+
 def save_last_snapshot(user_id: int, payload: dict, last_level_selection: int | None = None) -> None:
     if not _STORE_ENABLED or not user_id or not payload:
         return
     try:
-        serialized = json.dumps(payload, ensure_ascii=False)
+        # Seed only on INSERT. On every update the database owns this flag,
+        # so a stale cached profile cannot reissue a claimed passport.
+        snapshot = dict(payload)
+        snapshot.pop("issue_pending", None)
+        if snapshot.get("locale") == "ru" and snapshot.get("profile"):
+            snapshot["issue_pending"] = True
+        serialized = json.dumps(snapshot, ensure_ascii=False)
         with psycopg2.connect(_database_url(), connect_timeout=3) as conn:
             with conn.cursor() as cur:
                 cur.execute(
@@ -228,11 +254,13 @@ def save_last_snapshot(user_id: int, payload: dict, last_level_selection: int | 
                     VALUES (%s, %s::jsonb, NOW(), %s)
                     ON CONFLICT (telegram_user_id)
                     DO UPDATE SET
-                        last_snapshot_payload = CASE
+                        last_snapshot_payload = (CASE
                             WHEN soul_last_snapshot.last_snapshot_payload ? 'notifications_enabled'
                             THEN jsonb_set(EXCLUDED.last_snapshot_payload, '{notifications_enabled}',
                                            soul_last_snapshot.last_snapshot_payload->'notifications_enabled', true)
-                            ELSE EXCLUDED.last_snapshot_payload END,
+                            ELSE EXCLUDED.last_snapshot_payload END - 'issue_pending')
+                            || CASE WHEN soul_last_snapshot.last_snapshot_payload->'issue_pending' = 'true'::jsonb
+                                    THEN '{"issue_pending":true}'::jsonb ELSE '{}'::jsonb END,
                         updated_at = NOW(),
                         last_level_selection = COALESCE(EXCLUDED.last_level_selection, soul_last_snapshot.last_level_selection)
                     """,

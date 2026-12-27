@@ -2495,6 +2495,24 @@ async function loadReading() {
   return true;
 }
 
+async function firstIssue() {
+  if (!window.folio?.active || !contentData?.issue_pending || dataParam ||
+      !tgUserId || tgUserId !== effectiveUid || !tg?.initData ||
+      !window.HTMLDialogElement?.prototype.showModal) return false;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 4000);
+  try {
+    const response = await fetch(`data/${effectiveUid}/issue`, {
+      method: "POST", headers: telegramHeaders(), signal: controller.signal,
+    });
+    return response.ok && (await response.json()).first === true;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function init() {
   applyLocale(location.hostname.startsWith("ps-") ? "en" : "ru");
   try {
@@ -2518,7 +2536,10 @@ async function init() {
   renderCover();
   scheduleAppDay();
   const startTab = params.get("tab");
-  if (startTab && visibleTabs().includes(startTab)) enterSection(startTab);
+  if (await firstIssue()) {
+    showScreen("cover");
+    folio.issue();
+  } else if (startTab && visibleTabs().includes(startTab)) enterSection(startTab);
   else showScreen("cover");
   openPassportBtn?.addEventListener("click", () => playBookOpen("passport"));
   backCoverBtn?.addEventListener("click", () => goBack());
