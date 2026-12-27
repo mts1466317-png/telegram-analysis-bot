@@ -7,8 +7,8 @@
 .dj-launch .dj-invite{display:flex;align-items:center;gap:9px;text-align:left;font:400 clamp(19px,5.3vw,24px)/1.08 Forum,Georgia,serif}
 .dj-invite small{display:block;font:500 10px Onest,Arial,sans-serif;letter-spacing:.07em;text-transform:uppercase;margin-bottom:6px}
 .dj-invite b{font:28px Forum;margin-left:auto}
-.dj-friend{width:24%;flex:none;color:#ffda8b;filter:drop-shadow(0 0 9px #ffb945a3);animation:dj-float 4s ease-in-out infinite}
-.dj-friend>g{transform-origin:center;animation:dj-wings 4s ease-in-out infinite}
+.dj-friend{display:block;width:29%;flex:none;overflow:visible;pointer-events:none}
+
 .dj-launch .dj-sky-link{color:#264e48;width:100%;margin-top:6px}
 .dj-launch h3{font:26px Forum,serif;margin:10px 0 0}
 #journal{position:fixed;inset:0;width:min(100%,540px);height:100%;max-width:100%;max-height:100%;margin:auto;padding:0;border:0;color:#352030;background:#f6ead6 url(stock.webp) center/cover;overscroll-behavior:contain;overflow:auto;overflow-wrap:anywhere;--wine:#701b35;--rule:#93613a55}
@@ -22,7 +22,7 @@
 #journal p{margin:12px 0}
 #journal small,.dj-hint{font-size:13px}
 #journal .dj-heaven{padding:18px 11px;font:24px/1.4 Forum,serif}
-.dj-heaven .dj-friend{display:block;margin:auto;width:132px}
+.dj-heaven .dj-friend{margin:auto;width:min(182px,48vw)}
 .dj-heaven small{font-family:Onest,Arial,sans-serif;display:block;margin:6px auto}
 #journal .dj-choice,#journal .dj-gold,#journal .dj-outline{display:block;width:100%;border:1px solid var(--rule);border-radius:12px;margin:12px auto 0;padding:12px;background:#fff8e688}
 #journal .dj-choice{font:25px Forum,serif;text-align:left;color:var(--wine);padding-inline:16px}
@@ -62,17 +62,9 @@
 #journal .dj-map button{position:absolute;transform:translate(-50%,-43%);width:54px;font-size:12px}
 .dj-star svg{display:block;margin:auto;width: min(64vw,240px);height:auto;filter:drop-shadow(0 0 16px #ffd38a99)}
 .dj-map .dj-star svg{width:50px;filter:drop-shadow(0 0 6px #ffe1a899)}
-.dj-birth svg{animation:dj-birth 1.25s cubic-bezier(.2,.65,.1,1) both}
-@keyframes dj-birth{from{opacity:0;transform:scale(.16) rotate(-85deg)}70%{transform:scale(1.08) rotate(4deg)}}
-@keyframes dj-float{50%{transform:translateY(-4px)}}
-@keyframes dj-wings{50%{scale:1 .84}}
-@media(prefers-reduced-motion:reduce){.dj-friend,.dj-friend g,.dj-birth svg{animation:none}}
 .dj-name{margin:16px auto}
 .dj-name summary{color:#672237;cursor:pointer;min-height:36px}
 .dj-name input{padding:8px;border:1px solid var(--rule);border-radius:8px;width:60%;background:#fffcf1ab;font-size:16px}
-.dj-night{color:#d4dcff}
-.dj-bright{filter:drop-shadow(0 0 12px #ffca56)}
-.dj-morning>g{animation-duration:2s}
 #journal .dj-map button:only-of-type .dj-star svg{scale:1.25}
 
 /* Seven petals, one for each chapter of the journal vocabulary. */
@@ -98,4 +90,39 @@
 .es-feedback:not(:empty){padding:14px;margin-top:12px;border-block:1px solid var(--rule);background:#fff6e488}
 #journal .es-scene{font-size:25px;padding:26px 16px;text-wrap:balance}
 .es-reward b{display:block;color:var(--tone);font:88px/1 Forum,serif;filter:drop-shadow(0 0 12px var(--tone))}
-@media(prefers-reduced-motion:no-preference){.es-reward b{animation:dj-birth .85s both}}
+
+/* Wing coordinates are mirrored inside the SVG, so both rotate at the shoulder. */
+.sp-wing{transform-origin:77px 77px}
+.sp-face{transition:transform .22s ease-out}
+.sp-eye,.sp-breathe,.sp-spark{transform-box:fill-box;transform-origin:center}
+.sp-spark,.sp-crown{filter:drop-shadow(0 0 3px var(--tint))}
+#journal .sp-home{padding:10px 10px 15px}
+#journal .sp-pet{display:block;margin:auto;width:100%;color:#ffe7ac;font:16px Forum,serif}
+.sp-pet span{display:block;margin:2px auto 5px;overflow-wrap:anywhere}
+.sp-focus{background:radial-gradient(ellipse at 28% 50%,#39354f,#191e36 75%);border-radius:10px;margin:-6px -4px 10px;display:flex;align-items:center;justify-content:space-evenly;min-height:78px;padding:3px}
+.sp-focus .dj-friend{width:min(42%,150px)}
+#journal .sp-focus h3{margin:0;color:#ffedc6;font-size:clamp(20px,6vw,26px)}
+.sp-focus small{display:block;margin-top:5px;font:13px Onest,sans-serif}
+#journal .dj-birth .dj-star svg{width:min(41vw,176px)}
+#journal .dj-birth .dj-friend{width:min(33vw,142px);margin:-14px auto 7px}
+#journal .es-reward b{font-size:54px}
+.es-reward{display:flex;flex-direction:column;align-items:center}
+.es-reward b{order:-1}
+@media(prefers-reduced-motion:no-preference){
+ .dj-friend{animation:sp-float 4.2s ease-in-out infinite}
+ .sp-wing{animation:sp-wing var(--beat) ease-in-out infinite}
+ .sp-morning .sp-wing,.sp-reward .sp-wing{animation-duration:1.5s}
+ .sp-night .sp-wing{animation-duration:5s}
+ .sp-eye{animation:sp-blink 5.6s infinite}
+ .sp-breathe{animation:sp-pulse var(--beat) ease-in-out infinite}
+ .sp-spark{animation:sp-shine 2.7s infinite ease-in-out}
+ .sp-crown{animation:sp-float 3s ease-in-out infinite reverse}
+ .dj-birth .dj-star svg,.es-reward b{animation:sp-rise 1.4s cubic-bezier(.2,.75,.2,1) both}
+}
+@media(prefers-reduced-motion:reduce){.sp-face{transition:none}}
+@keyframes sp-rise{0%{opacity:0;transform:translateY(90px) scale(.08) rotate(-70deg)}72%{opacity:1;transform:translateY(-4px) scale(1.04)}100%{transform:none}}
+@keyframes sp-float{50%{transform:translateY(-3px)}}
+@keyframes sp-wing{0%,100%{transform:rotate(-7deg)}50%{transform:rotate(11deg)}}
+@keyframes sp-blink{0%,40%,44%,90%,94%,100%{transform:scaleY(1)}42%,92%{transform:scaleY(.08)}}
+@keyframes sp-pulse{50%{transform:scale(.85)}}
+@keyframes sp-shine{0%,100%{opacity:.3;transform:scale(.5)}50%{opacity:1;transform:scale(1.18)}}

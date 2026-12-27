@@ -32,20 +32,119 @@ window.diary = (() => {
   const write=rows=>localStorage.setItem(key(),JSON.stringify(rows));
   const dates=rows=>[...new Set(rows.map(r=>r.day))].sort();
   const button=(action,text,cls='')=>`<button type="button" data-do="${action}" class="${cls}">${text}</button>`;
-  const wing='<path d="M50 45Q30 21 4 26Q17 58 42 54M42 49Q25 32 9 31M37 49Q21 45 14 37M43 56Q23 59 14 47Q21 66 40 60"/>';
+  // Namespaced paint servers keep the cover, open diary and turning page independent.
+  let spiritId=0;
   const companionName=()=>{
     try{return localStorage.getItem(key()+':name')||'';}catch{return '';}
   };
-  function companion(done){
+  function companion(state, tone='#ffbf55', level=4, days=0){
+    const id='spirit'+(++spiritId);
+    const paint=k=>'url(#'+id+k+')';
+    const happy=['bright','reward','return'].includes(state);
+    const resting=state==='night'||state==='still';
+    const strength=Math.min(10,Math.max(1,Number(level)||4));
+    const wing=`<g class="sp-wing" fill="${paint('feather')}" stroke="#c08136" stroke-width="1">
+      <path d="M79 83C54 82 24 70 8 26Q17 32 35 38C68 47 82 49 79 83Z"/>
+      <path d="M79 85C49 90 26 75 14 48C36 61 60 52 79 85Z"/>
+      <path d="M79 90C58 98 36 90 24 70C46 76 68 65 79 90Z"/>
+      <path d="M81 90Q66 110 40 88Q60 91 68 74Z"/>
+      <path d="M71 76Q58 56 28 45M70 82Q57 70 36 67M72 87Q60 82 48 83" fill="none" stroke="#b87a31" opacity=".7"/>
+      <path d="M73 80C40 67 52 49 37 45C63 48 81 54 81 74Z"/>
+      <path d="M77 89Q48 87 44 66Q54 72 63 70Z"/>
+    </g>`;
+    const eye=`<g class="sp-eye">
+      <ellipse rx="6.4" ry="9" fill="${paint('eye')}" stroke="#6e391e" stroke-width=".9"/>
+      <circle cx="-2" cy="-4" r="2.6" fill="#fff"/><circle cx="2.6" cy="2" r="1.25" fill="#fff6bd"/>
+    </g>`;
+    const spark=(x,y,s,i)=>`<g transform="translate(${x} ${y}) scale(${s})"><path class="sp-spark" style="animation-delay:-${i*.67}s" d="M0-10Q1-1 7 0Q1 1 0 10Q-1 1-7 0Q-1-1 0-10" fill="#fff3b7"/></g>`;
+    const points=[[30,25],[183,105],[65,22],[159,34],[42,110],[126,12],[14,86],[192,20],[74,115],[156,108],[101,11],[196,74]];
+    return `<svg viewBox="0 0 210 132" class="dj-friend sp-${state}" aria-hidden="true" style="--tint:${tone};--beat:${3.9-strength*.19}s">
+      <defs>
+        <radialGradient id="${id}sun" cx=".44" cy=".33" r=".68">
+          <stop stop-color="#fffef2"/><stop offset=".57" stop-color="#ffe7a0"/>
+          <stop offset=".86" stop-color="#ffb54b"/><stop offset=".96" stop-color="#dc7225"/><stop offset="1" stop-color="#fff5a6"/>
+        </radialGradient>
+        <radialGradient id="${id}aura"><stop stop-color="${tone}" stop-opacity=".96"/><stop offset=".55" stop-color="${tone}" stop-opacity=".64"/><stop offset="1" stop-color="${tone}" stop-opacity="0"/></radialGradient>
+        <linearGradient id="${id}feather" x2=".23" y2="1">
+          <stop stop-color="#fffdf0"/><stop offset=".49" stop-color="#ffecad"/><stop offset=".78" stop-color="#e09a36"/><stop offset="1" stop-color="#fff0bc"/>
+        </linearGradient>
+        <linearGradient id="${id}eye" x2="0" y2="1"><stop stop-color="#1a1222"/><stop offset=".59" stop-color="#39212a"/><stop offset="1" stop-color="#ab5421"/></linearGradient>
+      </defs>
+      <ellipse class="sp-breathe" cx="105" cy="72" rx="${63+strength*4}" ry="64" fill="${paint('aura')}" opacity="${.55+strength*.045}"/>
+      <g fill="none" stroke="#ffda82">
+        <circle cx="105" cy="70" r="56" opacity=".42" stroke-dasharray="1 5"/>
+        <circle cx="105" cy="70" r="49" opacity=".35"/>
+      </g>
+      ${wing}<g transform="translate(210 0) scale(-1 1)">${wing}</g>
+      <circle cx="105" cy="73" r="41" fill="none" stroke="${tone}" stroke-width="${2+strength*.43}" opacity=".8"/>
+      <circle cx="105" cy="73" r="39" fill="${paint('sun')}" stroke="#fff3bc" stroke-width="1.5"/>
+      <path d="M75 56Q88 34 114 40" stroke="#fff" opacity=".76" fill="none" stroke-width="3" stroke-linecap="round"/>
+      <g class="sp-face">
+        <g fill="#fa7970" opacity=".48"><ellipse cx="80" cy="83" rx="7" ry="3.6"/><ellipse cx="130" cy="83" rx="7" ry="3.6"/></g>
+        <g stroke="#512538" stroke-width="3.5" stroke-linecap="round" fill="none">
+          ${happy?'<path d="M82 75Q89 63 96 75M114 75Q121 63 128 75"/>':resting?'<path d="M82 72Q89 81 96 72M114 72Q121 81 128 72"/>':
+          `<g transform="translate(89 73)">${eye}</g><g transform="translate(121 73)">${eye}</g>`}
+          <path d="${happy?'M97 85Q105 99 113 85Z':state==='listen'?'M100 87Q105 90 110 87':'M99 86Q105 93 111 86'}" fill="${happy?'#bd5142':'none'}" stroke-width="2.6"/>
+        </g>
+      </g>
+      ${state==='night'?`<g class="sp-book" stroke-linejoin="round">
+        <path d="M69 101Q87 97 105 106Q123 97 141 101L135 124Q115 120 105 128Q95 120 75 124Z" stroke="#efbd65" stroke-width="2" fill="#761e36"/>
+        <path d="M73 97Q91 95 105 105Q119 95 137 97L132 119Q118 117 105 124Q92 117 78 119Z" fill="#ffefc7" stroke="#dc9e42"/>
+        <path d="M105 105V124M80 103Q91 103 100 108M81 108Q91 108 100 113M82 113Q91 113 100 118M130 103Q119 103 110 108M129 108Q119 108 110 113M128 113Q119 113 110 118" fill="none" stroke="#ae7944"/>
+        <path d="M116 104L114 123 117 121 119 123 121 102Z" fill="#991b3d"/>
+      </g>`:''}
+      <g class="sp-crown">
+        <ellipse cx="105" cy="24" rx="28" ry="6.4" fill="none" stroke="#ffe59a" stroke-width="2"/>
+        ${days>=7?'<ellipse cx="105" cy="22" rx="35" ry="10" fill="none" stroke="#fff2b6"/>':''}
+        ${days>=30?spark(68,22,.85,2)+spark(142,22,.85,4):''}
+        <path fill="#ffcc5c" stroke="#fff3b1" d="M105 5L109 19 120 23 109 27 105 42 101 27 90 23 101 19Z"/>
+        <path fill="white" d="M105 11L107 22 114 23 107 24 105 35 103 24 96 23 103 22Z"/>
+      </g>
+      ${points.slice(0,happy?12:2+strength).map(([x,y],i)=>spark(x,y,i%2?.52:.86,i)).join('')}
+    </svg>`;
+  }
+  function greeting(rows){
+    const days=dates(rows);
     const hour=Number(new Intl.DateTimeFormat('en-GB',{hour:'2-digit',hourCycle:'h23',timeZone:'Europe/Moscow'}).format(new Date()));
-    const state=done?'bright':hour>=18||hour<5?'night':hour<12?'morning':'day';
-    return `<svg class="dj-friend dj-${state}" viewBox="0 0 120 94" fill="none" stroke="currentColor" stroke-width="1.1" aria-hidden="true">
-    <ellipse cx="60" cy="48" rx="39" ry="36" stroke-dasharray="1 4"/><ellipse cx="60" cy="47" rx="34" ry="32" opacity=".35"/>
-    <g>${wing}<g transform="translate(120 0) scale(-1 1)">${wing}</g></g>
-    <circle cx="60" cy="48" r="21" fill="#f9c367" fill-opacity=".23"/><circle cx="60" cy="48" r="17" fill="#ffe2a3"/>
-    <path d="${done?'M49 47q3-6 6 0m10 0q3-6 6 0M55 52q5 8 10 0':state==='night'?'M49 46q3 5 6 0m10 0q3 5 6 0M56 54q4 2 8 0':'M52 45v3m16-3v3m-12 5q4 4 8 0'}" stroke="#702d23" stroke-linecap="round" stroke-width="2"/>
-    <path d="m60 2 2 10 8 2-8 2-2 10-2-10-8-2 8-2Z" fill="currentColor"/>
-    ${done?'<path fill="currentColor" d="m18 7 2 7 7 2-7 2-2 7-2-7-7-2 7-2Zm84 0 2 7 7 2-7 2-2 7-2-7-7-2 7-2Z"/>':''}</svg>`;
+    const today=dateKey();
+    const state=days.includes(today)?'bright':days.length&&Date.parse(today)-Date.parse(days.at(-1))>=3*86400000?'return':
+      hour>=18||hour<5?'night':hour<12?'morning':'day';
+    return {state,image:companion(state,state==='night'?'#acbaff':'#ffbf55',4,days.length)};
+  }
+  function pet(){
+    let spirit=box.querySelector('.sp-pet svg');
+    if(!spirit)return;
+    const panel=box.querySelector('.dj-name');
+    if(!companionName()){
+      panel.open=true;
+      panel.querySelector('input').focus();
+      panel.scrollIntoView({block:'center'});
+      return;
+    }
+    const label=box.querySelector('.sp-pet span');
+    const before=label.dataset.greeting||label.textContent;
+    label.dataset.greeting=before;
+    label.textContent=companionName()+' · Я с тобой ✦';
+    spirit.outerHTML=companion('bright','#ffcd71',9,dates(entries).length);
+    spirit=box.querySelector('.sp-pet svg');
+    setTimeout(()=>{
+      if(!spirit.isConnected)return;
+      spirit.outerHTML=greeting(entries).image;
+      label.textContent=before;
+    },1800);
+    if(spirit.animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+      spirit.animate([{transform:'none'},{transform:'translateY(-6px) rotate(-7deg) scale(1.08)'},{transform:'rotate(5deg)'},{transform:'none'}],{duration:650});
+    }
+  }
+  function look(event){
+    if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+    const face=box?.querySelector('.sp-face');
+    if(!face)return;
+    const rect=face.ownerSVGElement.getBoundingClientRect();
+    if(rect.bottom<0||rect.top>innerHeight)return;
+    const shift=(value,center)=>Math.max(-3,Math.min(3,(value-center)/35));
+    const x=shift(event.clientX,rect.left+rect.width/2),y=shift(event.clientY,rect.top+rect.height/2);
+    face.style.transform='translate('+x+'px,'+y+'px)';
   }
   let box, entries, draft, page, month, day, selected, previous, reminder=null;
   const own=()=>!dataParam && tg?.initData && tgUserId===effectiveUid;
@@ -55,10 +154,12 @@ window.diary = (() => {
     tabPanel.querySelector('.dj-launch')?.remove();
     const div=document.createElement('div');
     div.className='dj-launch';
-    let done=false;
-    try{done=read().some(r=>r.day===dateKey());}catch{}
+    let rows=[];
+    try{rows=read();}catch{}
+    const {state,image}=greeting(rows);
+    const done=state==='bright';
     const evening=msUntilAppDay()<21600000;
-    div.innerHTML=button('home',companion(done)+`<span><small>Дневник осознанности</small>${done?'Звезда дня зажглась':evening?'Как прошёл твой день?':'Что ты сейчас ощущаешь?'}</span><b>›</b>`,'dj-invite')+
+    div.innerHTML=button('home',image+`<span><small>Дневник осознанности</small>${done?'Звезда дня зажглась':state==='return'?'Рад снова тебя видеть':evening?'Как прошёл твой день?':'Что ты сейчас ощущаешь?'}</span><b>›</b>`,'dj-invite')+
       (tab==='chronicle'?button('sky','✧　Моя Вселенная　→','dj-sky-link')+'<h3>События</h3>':'');
     div.onclick=e=>{const a=e.target.closest('button');if(a)open(a.dataset.do);};
     target.insertAdjacentElement(tab==='today'?'afterend':'beforebegin',div);
@@ -72,6 +173,8 @@ window.diary = (() => {
     box.oncancel=e=>{e.preventDefault();back();};
     box.onclose=()=>{box.remove();box=null;entries=[];mount(activeTab);};
     box.onclick=click;
+    box.onpointermove=look;
+    box.onpointerdown=look;
     box.oninput=e=>{if(e.target.dataset.field)draft[e.target.dataset.field]=e.target.value;};
     box.showModal();
     month=dateKey().slice(0,7);
@@ -83,6 +186,10 @@ window.diary = (() => {
     page=id;
     box.innerHTML=`<div class="dj-sheet"><header>${button('back','‹','dj-back')}<span>${step||'Дневник осознанности'}</span>${button('close','×','dj-close')}</header>
       <main><h2 tabindex="-1">${title}</h2>${body}<div role="status"></div></main></div>`;
+    if(id==='reward'){
+      const reward=box.querySelector('.es-reward');
+      reward.insertAdjacentHTML('afterbegin',companion('reward',reward.style.getPropertyValue('--tone'),8,dates(entries).length));
+    }
     box.querySelectorAll('.dj-palette button,.dj-chips button,.dj-scale button').forEach(b=>{
       b.setAttribute('aria-pressed',String(b.classList.contains('on')||b.classList.contains('chosen')));
     });
@@ -102,7 +209,12 @@ window.diary = (() => {
     const today=dateKey(), count=entries.filter(r=>r.day===today).length;
     const prior=priorMonth(today.slice(0,7));
     const recap=entries.some(r=>r.day.startsWith(prior))||school?.months().includes(prior);
-    frame('home','Мой день',`<div class="dj-heaven">${companion(count)}<div>${dateText(today)}</div>
+    const {state,image}=greeting(entries);
+    const name=companionName();
+    const hello=state==='return'?'Рад снова тебя видеть!':state==='bright'?'Твоя звезда уже сияет':state==='morning'?'Доброе утро!':state==='night'?'Как прошёл день?':'Я рядом';
+    frame('home','Мой день',`<div class="dj-heaven sp-home">
+      ${button('pet',image+'<span>'+(name?esc(name)+' · '+hello:'Привет! Дай мне имя')+'</span>','sp-pet')}
+      <div>${dateText(today)}</div>
       <small>${count?'Записей за день · '+count:'Эмоция　·　Желание　·　Действие'}</small></div>
       ${draft?button('resume','Продолжить запись','dj-gold'):''}
       ${button('daily','День целиком <small>Отметь все эмоции за сегодня</small>','dj-choice')}
@@ -156,7 +268,7 @@ window.diary = (() => {
     const e=draft.emotions.find(x=>x.id===selected);
     if(!e)return '';
     const [name,color,...tones]=emotion(e);
-    return `<section class="dj-card" style="--tone:${color}"><h3>${name}</h3><div class="dj-chips">${tones.map((t,i)=>button('tone:'+i,t,e.tones.includes(i)?'on':'')).join('')}</div>
+    return `<section class="dj-card" style="--tone:${color}"><div class="sp-focus">${companion(e.id===6?'still':e.id===1?'bright':'listen',color,e.power,dates(entries).length)}<h3>${name}<small>${e.power?e.power+' / 10':'Выбери силу'}</small></h3></div><div class="dj-chips">${tones.map((t,i)=>button('tone:'+i,t,e.tones.includes(i)?'on':'')).join('')}</div>
       ${school?'<details class="es-help"><summary>Как различить оттенки?</summary>'+school.glossary(e.id)+'</details>':''}
       ${scale('power','Насколько сильно?',e)}${button('drop','Убрать эмоцию','dj-quiet')}</section>`;
   }
@@ -189,7 +301,7 @@ window.diary = (() => {
     day=row.day;month=day.slice(0,7);
     const total=dates(entries).length;
     const award=awards.find(([n])=>total===n && entries.filter(r=>r.day===day).length===1);
-    frame('done','Звезда дня зажглась',`<div class="dj-heaven dj-birth">${star(day)}${dateText(day)}</div>
+    frame('done','Звезда дня зажглась',`<div class="dj-heaven dj-birth">${star(day)}${companion('reward','#ffcc70',9,total)}${dateText(day)}</div>
       ${award?'<h3>Новое созвездие · '+award[1]+'</h3>':''}
       <div class="dj-card"><h3>Практика дня</h3>${practices[Math.floor(Date.parse(day)/86400000)%practices.length]}</div>
       ${button('again',day===dateKey()?'Разобрать ещё один момент':'Новый момент за сегодня','dj-outline')}${button('sky','Моя Вселенная','dj-gold')}${button('today','Мои записи','dj-quiet')}`);
@@ -306,6 +418,7 @@ window.diary = (() => {
     const [a,v,num]=btn.dataset.do.split(':'), i=Number(v);
     const e=draft?.emotions.find(x=>x.id===selected);
     if(school?.handle(a,v,page,box))return;
+    if(a==='pet')return pet();
     if(a==='close')return box.close();
     if(a==='back')return back();
     if(a==='home')return home();
@@ -362,9 +475,22 @@ window.diary = (() => {
       const target=v==='power'?e:draft;
       target[v]=target[v]===+num?undefined:+num;
     }else return;
+    // Preserve the current flap, gaze and blink across field updates.
+    const oldSpirit=box.querySelector('.sp-focus svg');
+    const motion=oldSpirit?.getAnimations?.({subtree:true}).reduce((times,anim)=>{
+      times[anim.animationName]=anim.currentTime;
+      return times;
+    },{});
     const scroll=box.scrollTop;
     step(draft.step);
     box.scrollTop=scroll;
+    const newSpirit=box.querySelector('.sp-focus svg');
+    if(oldSpirit&&newSpirit&&motion){
+      newSpirit.getAnimations({subtree:true}).forEach(anim=>{
+        if(motion[anim.animationName]!=null)anim.currentTime=motion[anim.animationName];
+      });
+      newSpirit.querySelector('.sp-face').style.transform=oldSpirit.querySelector('.sp-face').style.transform;
+    }
     if(a==='pick' && selected!==null){
       const panel=box.querySelector('.dj-card');
       if(panel.getBoundingClientRect().bottom>innerHeight)panel.scrollIntoView({block:'center'});

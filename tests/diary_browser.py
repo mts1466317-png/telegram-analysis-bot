@@ -8,7 +8,7 @@ identity, reading = build_case('Тестовый','Иван','Иванович',
 
 
 def check(browser, width):
-    p = browser.new_page(viewport={'width':width,'height':844 if width>320 else 648}, reduced_motion='reduce')
+    p = browser.new_page(viewport={'width':width,'height':844 if width>320 else 648}, reduced_motion='no-preference' if width==390 else 'reduce')
     p.set_default_timeout(3500)
     errors, updates = [], []
     p.on('pageerror',lambda e:errors.append(str(e)))
@@ -43,10 +43,15 @@ def check(browser, width):
     p.click('#tab-panel .dj-invite')
     click('reminder')
     p.wait_for_function('document.querySelector("[data-do=reminder]").textContent.endsWith("вкл")')
-    p.click('.dj-name summary')
+    wing=p.locator('#journal .sp-wing').first
+    assert wing.evaluate('w=>w.getAnimations().length') == int(width==390)
+    click('pet')
+    assert p.locator('.dj-name input').is_visible()
     p.fill('.dj-name input','Спутник')
     click('name')
     assert 'Спутник' in p.inner_text('.dj-name summary')
+    click('pet')
+    assert 'Спутник · Я с тобой' in p.inner_text('.sp-pet')
     click('learn')
     assert p.locator('.es-row').count()==7
     assert p.locator('.es-meter').evaluate('m=>m.value')==0
@@ -57,6 +62,7 @@ def check(browser, width):
     p.locator('[data-do^="answer"]:not([data-do="answer:6-0"])').first.click()
     assert p.locator('.es-feedback').is_visible()
     click('answer:6-0')
+    assert p.locator('.es-reward .sp-reward').is_visible()
     click('learn')
     click('lesson:6')
     click('play')
@@ -107,9 +113,13 @@ def check(browser, width):
     assert p.locator('.es-word').count()==5
     click('tone:1')
     click('rate:power:7')
+    assert p.locator('.sp-focus .sp-listen').is_visible()
+    assert '7 / 10' in p.inner_text('.sp-focus')
     assert 'Уважение' in p.inner_text('#journal')
     click('pick:1')
     click('rate:power:8')
+    assert p.locator('.sp-focus .sp-bright').is_visible()
+    assert p.locator('.sp-focus .sp-spark').count()>=10
     fill('note','секрет <b>тест</b>')
     click('next')
     fill('wish','секрет')
@@ -121,6 +131,7 @@ def check(browser, width):
     fill('action','Вышел')
     click('rate:extent:6')
     click('next')
+    assert p.locator('.dj-birth .sp-reward').is_visible()
     click('again')
     click('pick:0')
     click('pick:6')
