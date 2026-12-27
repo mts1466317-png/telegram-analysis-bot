@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#080e23">
+<title>Паспорт души — Небесная канцелярия</title>
+<meta name="description" content="Открой пример персонального паспорта. Портрет, ритм дня и жизненные этапы по имени и дате рождения в Telegram.">
+</head>
+<body>
+<div class="sky"></div><div class="veil"></div>
+<div class="orbit" aria-hidden="true"><i>✧</i><i>✦</i><i>✧</i></div>
+<div id="stage" aria-hidden="true"></div>
+<header>
+<a class="mark" href="#start"><svg viewBox="0 0 60 54" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="30" cy="27" r="20"/><path d="M1 18Q30 40 59 18Q30 55 1 18M6 27Q30 5 54 27Q30 49 6 27M30 0V13M30 41V54"/><circle cx="30" cy="27" r="7"/><circle cx="30" cy="27" r="3" fill="currentColor"/></svg>Небесная<br>канцелярия</a>
+<nav><a href="#passport">Паспорт</a><a href="#today">Сегодня</a><a href="#life">Жизненные этапы</a><a href="#more">Разделы</a></nav>
+<a class="tg" href="https://t.me/GodStatistics_bot">Открыть в Telegram <span>↗</span></a>
+<button id="menu" aria-label="Меню" aria-expanded="false"><b></b><b></b></button>
+</header>
+<main>
+<section id="start"><article>
+<label>Приложение для самопознания</label>
+<h1>Паспорт<br><em>души</em></h1>
+<p>Что о тебе могут рассказать имя и дата рождения? Загляни в паспорт на примере автора.</p>
+<a class="cta" href="#passport">Посмотреть пример <span>↓</span></a>
+</article></section>
+<section id="passport"><article>
+<label>Пример паспорта · 16.07.2000</label>
+<h2>Портрет <em>Егора</em></h2>
+<p id="portrait"></p>
+<button class="cta" id="read">Читать главы <span>↗</span></button>
+</article></section>
+<section id="today"><article>
+<label id="now"></label><h2>Сегодня</h2>
+<div id="rhythm" class="tabs"></div><p id="focus" aria-live="polite"></p>
+<a class="line" href="#life">Какой этап сейчас?　↓</a>
+</article></section>
+<section id="life"><article>
+<label id="age"></label><h2>Жизненные<br><em>этапы</em></h2>
+<div id="years" class="tabs"></div>
+<div aria-live="polite" id="task"></div>
+<button class="line" id="formula">Как получился код?　+</button>
+</article></section>
+<section id="more"><article>
+<label>Внутри приложения</label><h2>Разделы</h2>
+<div id="features"></div>
+<a class="cta tg" href="https://t.me/GodStatistics_bot">Открыть мой паспорт <span>↗</span></a>
+<small>Для саморефлексии. Не предназначено для диагностики.</small>
+</article></section>
+</main>
+<footer><a id="next" href="#passport"><span>↓</span> Листай дальше</a><div id="position">01 <progress value="1" max="5"></progress> 05</div></footer>
+<dialog><form method="dialog"><button aria-label="Закрыть">×</button></form><div id="reader"></div></dialog>
+<script type="module" src="./src/main.js"></script>
+</body></html>
