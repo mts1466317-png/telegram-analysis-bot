@@ -634,16 +634,18 @@ function scheduleAppDay() {
 
 function renderToday() {
   const today = reading?.tabs?.today || {};
-  const cards = (today.cards || []).slice().sort((a, b) => (TODAY_ORDER[a.horizon] ?? 9) - (TODAY_ORDER[b.horizon] ?? 9)).map((row) => `<article class="story-card">
+  const cards = (today.cards || []).slice().sort((a, b) => (TODAY_ORDER[a.horizon] ?? 9) - (TODAY_ORDER[b.horizon] ?? 9));
+  const cycle = moonCycle();
+  const stage = today.life_stage ? renderCodeStage(today.life_stage, { today: true, activePosition: today.life_stage.active_position }) : "";
+  if (window.folio?.active && window.dayLeaf) return dayLeaf.render(today, cards, stage, cycle);
+  const body = cards.map((row) => `<article class="story-card">
       <p class="pair-k">${escapeHtml(row.horizon || "")}</p>
       <h3>${escapeHtml(row.period || "")}</h3>
       <p>${escapeHtml(row.focus || "")}</p>
     </article>`).join("");
-  const cycle = moonCycle();
-  const stage = today.life_stage ? renderCodeStage(today.life_stage, { today: true, activePosition: today.life_stage.active_position }) : "";
   return `${morningNotesRow()}<div class="live-row">${moonSvg(cycle, 42)}<p>${escapeHtml(L.kicker)} · ${escapeHtml(moonPhaseName(cycle))}</p></div>
     <p class="today-date">${escapeHtml(today.date || "")}</p>
-    <h2 class="pair-title">${escapeHtml(today.headline || "")}</h2>${stage}${cards}`;
+    <h2 class="pair-title">${escapeHtml(today.headline || "")}</h2>${stage}${body}`;
 }
 
 function resourceLevel(line) {
@@ -1698,7 +1700,7 @@ function renderChronicle() {
     .map((item, index) => `<button type="button" class="filter-chip${index === 0 ? " on" : ""}" data-filter="${item.key}">${escapeHtml(item.label)}</button>`).join("");
   const entries = desk.entries.map((entry) => {
     const kind = types.find((item) => item.key === entry.type) || types[0];
-    return `<article class="paper" data-type="${escapeHtml(entry.type)}"><p class="paper-k">${escapeHtml(kind.stamp)} · ${escapeHtml(entry.moon || "")}</p><p>${escapeHtml(entry.text)}</p></article>`;
+    return `<article class="paper" data-type="${escapeHtml(entry.type)}"><p class="paper-k">${entry.date ? escapeHtml(entry.date) + ' · ' : ''}${escapeHtml(kind.stamp)} · ${escapeHtml(entry.moon || "")}</p><p>${escapeHtml(entry.text)}</p></article>`;
   }).join("");
   return `<h2 class="pair-title">${escapeHtml(L.tabs.chronicle)}</h2>
     ${reading?.free_reading ? '<p class="muted">Записи остаются на этом устройстве и не переносятся между устройствами.</p>' : ""}
@@ -1750,6 +1752,12 @@ function bindChancellery() {
   });
 }
 
+function addChronicleEntry(type, text, date) {
+  const desk = loadDesk();
+  desk.entries.unshift({ id: String(Date.now()), type, text, moon: moonPhaseName(moonCycle()), date });
+  saveDesk(desk);
+}
+
 function bindChronicle() {
   let type = ENTRY_TYPES[0].key;
   document.querySelectorAll("#entry-types [data-type]").forEach((button) => {
@@ -1762,10 +1770,8 @@ function bindChronicle() {
     event.preventDefault();
     const text = document.getElementById("entry-text")?.value.trim() || "";
     if (text.length < 2) return;
-    const desk = loadDesk();
-    desk.entries.unshift({ id: String(Date.now()), type, text, moon: moonPhaseName(moonCycle()) });
     try {
-      saveDesk(desk);
+      addChronicleEntry(type, text);
     } catch {
       const warning = document.getElementById("chronicle-save-status");
       if (warning) warning.textContent = L.lang === "en" ? "Could not save on this device." : "Не удалось сохранить на этом устройстве.";
@@ -2286,7 +2292,10 @@ function showTab(id, options = {}) {
     });
   }
   tabPanel.innerHTML = renderTab(activeTab);
-  if (activeTab === "today") bindMorningNotes();
+  if (activeTab === "today") {
+    bindMorningNotes();
+    if (window.folio?.active) window.dayLeaf?.bind();
+  }
   if (activeTab === "passport") bindPassport();
   if (activeTab === "codes") bindCodesForm();
   if (activeTab === "atlas") bindAtlas();

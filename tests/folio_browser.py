@@ -123,6 +123,21 @@ def qa(b, w, h):
         p.tap('#back-cover-btn')
     p.tap('[data-tab=today]')
     snap('today')
+    for card in payload['tabs']['today']['cards']:
+        assert card['focus'] in p.inner_text('#tab-panel')
+    assert p.locator('#tab-panel time').get_attribute('aria-label') == payload['tabs']['today']['date']
+    assert p.locator('#tab-panel > .notify-row:last-child').count() == 1
+    note = 'Моё наблюдение <утро> & вечер'
+    p.tap('#tab-panel .day-note summary')
+    p.fill('#tab-panel .day-form textarea', note)
+    p.tap('[data-tab=passport]')
+    p.tap('[data-tab=today]')
+    assert p.input_value('#tab-panel .day-form textarea') == note
+    p.tap('#tab-panel .day-form button')
+    p.tap('#tab-panel .day-receipt button')
+    assert note in p.inner_text('#entry-list')
+    assert payload['tabs']['today']['date'] in p.inner_text('#entry-list')
+    p.tap('[data-tab=today]')
     check_bookmarks('today')
     check_leaf(len(order) + 2)
     p.tap('#tab-panel .notify-switch')
