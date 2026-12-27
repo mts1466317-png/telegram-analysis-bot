@@ -2274,10 +2274,17 @@ function showTab(id, options = {}) {
   }
   passportChapter = next === "passport" ? nextChapter : null;
   activeTab = next;
-  tabBar.innerHTML = visibleTabs().map((tabId) => `<button type="button" class="tab-btn${tabId === activeTab ? " active" : ""}" data-tab="${tabId}" role="tab" style="--mark:${TAB_COLOR[tabId]}"><span class="tab-icon">${TAB_ICON[tabId]}</span><span class="tab-label">${escapeHtml(L.tabs[tabId])}</span></button>`).join("");
-  tabBar.querySelectorAll(".tab-btn").forEach((btn) => {
-    btn.addEventListener("click", () => selectPrimaryTab(btn.dataset.tab));
-  });
+  // Keep the same buttons while switching leaves so both tabs can slide.
+  const ids = visibleTabs();
+  if (window.folio?.active && tabBar.children.length === ids.length &&
+      ids.every((key, i) => tabBar.children[i].dataset.tab === key)) {
+    for (const btn of tabBar.children) btn.classList.toggle("active", btn.dataset.tab === activeTab);
+  } else {
+    tabBar.innerHTML = ids.map((tabId) => `<button type="button" class="tab-btn${tabId === activeTab ? " active" : ""}" data-tab="${tabId}" role="tab" style="--mark:${TAB_COLOR[tabId]}"><span class="tab-icon">${TAB_ICON[tabId]}</span><span class="tab-label">${escapeHtml(L.tabs[tabId])}</span></button>`).join("");
+    tabBar.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => selectPrimaryTab(btn.dataset.tab));
+    });
+  }
   tabPanel.innerHTML = renderTab(activeTab);
   if (activeTab === "today") bindMorningNotes();
   if (activeTab === "passport") bindPassport();

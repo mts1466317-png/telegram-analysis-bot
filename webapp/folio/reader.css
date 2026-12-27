@@ -48,11 +48,58 @@ body.folio{--serif:Forum,Georgia,serif;--sans:Onest,Arial,sans-serif;--text:#fff
 #back-cover-btn,#folio-size{font:500 16px var(--sans);color:inherit;background:transparent;border:1px solid #ffe7bf54;border-radius:50%;height:42px;width:42px;padding:0}
 #back-cover-btn{font:34px/32px var(--serif);padding-bottom:5px}
 #folio-progress{position:absolute;bottom:0;background:#ffdb8f;width:100%;height:2px;transform-origin:left}
-#tab-bar{width:min(100%,640px);display:grid;grid-template-columns:1fr 1fr 1.38fr 1fr;background:#340c1b;color:#ffe8bb;gap:0;padding:6px 4px calc(8px + var(--safe));box-shadow:0 -4px 16px #380c1c27;z-index:15}
-#tab-bar .tab-btn{width:auto;min-width:0;color:#e4c3b4;font-size:clamp(10px,2.8vw,13px);line-height:1.1;font-weight:420;gap:2px;justify-content:center;padding:3px 0}
-#tab-bar .tab-icon{color:inherit;height:25px}
-#tab-bar .tab-btn.active{background:#ffdc9f22;color:#ffe29f}
-#tab-bar .tab-label{text-wrap:balance}
+/* Bound tabs share a baseline. Their hit areas never move with the ribbons. */
+#tab-bar{
+  width:min(100%,640px);display:grid;grid-template-columns:1fr 1fr 1.6fr 1fr;
+  gap:4px;padding:0 8px var(--safe);z-index:15;overflow:visible;border:0;
+  backdrop-filter:none;background:linear-gradient(#f4e2c9 0,#bd956d 2px,#ffedc6 3px,#b88560 5px,#efd0a0 7px,#814730 8px,#431025 9px,#270c16);
+  color:#ffe9bc
+}
+#tab-bar [data-tab=passport]{--dye:#721c36;--silk:#9d3752}
+#tab-bar [data-tab=today]{--dye:#794716;--silk:#b57d2f}
+#tab-bar [data-tab=codes]{--dye:#192e53;--silk:#345580}
+#tab-bar [data-tab=chronicle]{--dye:#10483f;--silk:#27685b}
+#tab-bar .tab-btn{
+  --rise:10px;position:relative;isolation:isolate;width:auto;min-width:0;
+  height:76px;justify-content:flex-start;gap:3px;padding:13px 0 0;
+  font:500 clamp(12px,3.25vw,14px)/1.08 var(--sans);
+  background:none;color:#ffebc8;border-radius:11px 11px 0 0;
+  text-shadow:0 1px 2px #23070bb0;touch-action:manipulation
+}
+#tab-bar .tab-btn::before,#tab-bar .tab-btn::after{
+  content:"";position:absolute;inset:0;z-index:-1;
+  border-radius:inherit;pointer-events:none
+}
+#tab-bar .tab-btn::before{
+  background:
+    linear-gradient(90deg,#0003,transparent 7%,transparent 93%,#0004),
+    repeating-linear-gradient(110deg,#fff1 0 1px,transparent 1px 3px),
+    linear-gradient(var(--silk),var(--dye) 39%,var(--dye) 75%,#0003),
+    var(--dye);
+  box-shadow:0 -2px 5px #30081540,inset 0 1px #ffe1ac99,inset 0 3px 4px #fff1
+}
+#tab-bar .tab-btn::after{
+  inset:4px 4px 0;border:1px dashed #fbd49469;border-bottom:0;border-radius:8px 8px 0 0
+}
+#tab-bar .tab-icon{color:#ffda93;height:23px}
+#tab-bar .tab-icon svg{width:22px;height:22px;filter:drop-shadow(0 1px 1px #22060866)}
+#tab-bar .tab-label{text-wrap:balance;max-width:calc(100% - 10px)}
+#tab-bar .tab-btn::before,#tab-bar .tab-btn::after,#tab-bar .tab-icon,#tab-bar .tab-label{
+  transform:translateY(var(--rise));transition:transform .32s cubic-bezier(.22,.72,.24,1)
+}
+#tab-bar .tab-btn.active{--rise:0px;color:#fff4d4}
+#tab-bar .active::after{border:1px solid #ffda8c;border-bottom:0}
+#tab-bar .active::before{box-shadow:0 -3px 9px #2f0c184d,inset 0 2px #fff0bd,inset 0 6px 12px #fff2}
+#tab-bar .active .tab-icon{color:#fff1bc}
+#tab-bar .active .tab-icon::after{
+  content:"";position:absolute;top:-9px;left:50%;
+  width:6px;height:6px;background:#ffe19f;box-shadow:0 0 0 2px var(--dye);transform:translateX(-50%) rotate(45deg)
+}
+@media(max-width:374px){
+  #tab-bar{grid-template-columns:1fr 1fr 1.34fr 1fr}
+  #tab-bar .tab-btn[data-tab=codes]{gap:1px;padding-top:9px}
+  #tab-bar .tab-btn[data-tab=codes] .tab-icon::after{top:-5px}
+}
 /* Paper stock, binding shadow and layered fore-edge. */
 :is(#tab-panel,.leaf-copy){
   --print:#95384b;

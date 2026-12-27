@@ -69,6 +69,18 @@ def qa(b, w, h):
     else:
         assert p.locator('.soul-seal:not(.with-photo) svg').count() == 1
     snap('doc')
+    def check_bookmarks(current):
+        assert p.locator('#tab-bar .active[aria-selected=true]').get_attribute('data-tab') == current
+        assert p.evaluate('''() => {
+            const buttons = [...document.querySelectorAll('#tab-bar button')];
+            return buttons.length === 4 && buttons.every(button => {
+                const r = button.getBoundingClientRect();
+                const label = button.querySelector('.tab-label').getBoundingClientRect();
+                return r.width >= 44 && r.height >= 44 && r.left >= 0 && r.right <= innerWidth &&
+                    label.left >= r.left && label.right <= r.right && label.bottom <= r.bottom;
+            });
+        }''')
+    check_bookmarks('passport')
     def check_leaf(number):
         assert p.locator('#tab-panel .engraving span').all_text_contents() == [f'{number:02d}']
     check_leaf(1)
@@ -111,12 +123,14 @@ def qa(b, w, h):
         p.tap('#back-cover-btn')
     p.tap('[data-tab=today]')
     snap('today')
+    check_bookmarks('today')
     check_leaf(len(order) + 2)
     p.tap('#tab-panel .notify-switch')
     p.tap('#tab-panel .code-stage-summary')
     snap('stage')
     p.tap('[data-tab=codes]')
     snap('codes')
+    check_bookmarks('codes')
     check_leaf(len(order) + 3)
     p.tap('#codes-form [type=submit]')
     p.wait_for_selector('.codes-summary')
@@ -125,6 +139,7 @@ def qa(b, w, h):
     assert p.locator('.code-period').count() == 9
     p.tap('[data-tab=chronicle]')
     snap('chron')
+    check_bookmarks('chronicle')
     check_leaf(len(order) + 4)
     p.fill('#entry-text', 'Первая запись в паспорте')
     p.tap('#chronicle-form [type=submit]')
