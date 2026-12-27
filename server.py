@@ -20,7 +20,7 @@ import pdf_v2
 import soul_passport_pdf
 
 from flask import Flask, Response, request, send_from_directory, jsonify
-from telegram import BotCommand, MenuButtonWebApp, Update, WebAppInfo
+from telegram import BotCommand, InlineKeyboardButton, InlineKeyboardMarkup, MenuButtonWebApp, Update, WebAppInfo
 from telegram.ext import (
     ApplicationBuilder,
     CommandHandler,
@@ -116,12 +116,28 @@ _loop_ready.wait()
 if _app_loop is None:
     raise RuntimeError("Asyncio event loop failed to start")
 
+async def ceremony_cmd(update: Update, context):
+    """Private owner preview, deliberately omitted from the public command menu."""
+    if (not update.message or not update.effective_user or update.effective_user.id != ADMIN_ID
+            or update.effective_chat.type != "private" or is_en()):
+        return
+    button = InlineKeyboardButton(
+        "Посмотреть церемонию",
+        web_app=WebAppInfo(url=f"{MINI_APP_URL}?view=folio&ceremony=preview"),
+    )
+    await update.message.reply_text(
+        "Церемония выдачи твоего паспорта. Можно смотреть сколько угодно раз. Данные останутся прежними.",
+        reply_markup=InlineKeyboardMarkup([[button]]),
+    )
+
+
 tg_app = ApplicationBuilder().token(TOKEN).build()
 register_retention_jobs(tg_app)
 from rhythm_correction import register_rhythm_correction
 register_rhythm_correction(tg_app)
 tg_app.add_handler(TypeHandler(Update, grant_named_practitioner_update), group=-1)
 tg_app.add_handler(CommandHandler("start", start))
+tg_app.add_handler(CommandHandler("ceremony", ceremony_cmd))
 tg_app.add_handler(CommandHandler("appss_verify", appss_verify_cmd))
 tg_app.add_handler(CommandHandler("practitioner_grant", practitioner_grant_cmd))
 tg_app.add_handler(CommandHandler("practitioner_revoke", practitioner_revoke_cmd))
@@ -708,6 +724,10 @@ def webapp_issue(user_id: int):
     denied = _owner_or_deny(user_id)
     if denied:
         return denied
+    if "preview" in request.args:
+        if user_id != ADMIN_ID or is_en():
+            return jsonify({"error": "forbidden"}), 403
+        return jsonify({"preview": True})
     return jsonify({"first": claim_passport_issue(user_id)})
 
 

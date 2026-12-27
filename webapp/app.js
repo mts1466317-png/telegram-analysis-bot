@@ -2495,17 +2495,26 @@ async function loadReading() {
   return true;
 }
 
-async function firstIssue() {
-  if (!window.folio?.active || !contentData?.issue_pending || dataParam ||
+async function shouldShowCeremony() {
+  const preview = params.get("ceremony") === "preview";
+  if (!window.folio?.active || (!preview && !contentData?.issue_pending) || dataParam ||
       !tgUserId || tgUserId !== effectiveUid || !tg?.initData ||
       !window.HTMLDialogElement?.prototype.showModal) return false;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 4000);
   try {
-    const response = await fetch(`data/${effectiveUid}/issue`, {
+    const response = await fetch(`data/${effectiveUid}/issue${preview ? "?preview=1" : ""}`, {
       method: "POST", headers: telegramHeaders(), signal: controller.signal,
     });
-    return response.ok && (await response.json()).first === true;
+    if (!response.ok) return false;
+    const result = await response.json();
+    if (!preview) return result.first === true;
+    if (result.preview !== true) return false;
+    // Reloading the open Mini App should return to the normal cover.
+    const url = new URL(location.href);
+    url.searchParams.delete("ceremony");
+    history.replaceState(history.state, "", url);
+    return true;
   } catch {
     return false;
   } finally {
@@ -2536,7 +2545,7 @@ async function init() {
   renderCover();
   scheduleAppDay();
   const startTab = params.get("tab");
-  if (await firstIssue()) {
+  if (await shouldShowCeremony()) {
     showScreen("cover");
     folio.issue();
   } else if (startTab && visibleTabs().includes(startTab)) enterSection(startTab);

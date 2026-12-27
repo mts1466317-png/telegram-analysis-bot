@@ -857,3 +857,35 @@ def test_issue_only_for_signed_owner_once(monkeypatch, prefix):
         for expected in (True, False):
             response = client.post(path, headers={"X-Telegram-Init-Data": _sign(OWNER)})
             assert response.get_json() == {"first": expected}
+
+
+def test_private_ceremony_command(monkeypatch):
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+    monkeypatch.setattr(server, "ADMIN_ID", OWNER)
+    monkeypatch.setattr(server, "is_en", lambda: False)
+    handler = next(h for h in server.tg_app.handlers[0] if "ceremony" in getattr(h, "commands", ()))
+    reply = AsyncMock()
+    for uid, chat in [(OTHER, "private"), (OWNER, "group"), (OWNER, "private")]:
+        update = SimpleNamespace(effective_user=SimpleNamespace(id=uid), effective_chat=SimpleNamespace(type=chat),
+                                 message=SimpleNamespace(reply_text=reply))
+        asyncio.run(handler.callback(update, None))
+        if uid != OWNER or chat != "private":
+            reply.assert_not_awaited()
+    reply.assert_awaited_once()
+    button = reply.await_args.kwargs["reply_markup"].inline_keyboard[0][0]
+    assert button.web_app.url == f"{server.MINI_APP_URL}?view=folio&ceremony=preview"
+
+
+@pytest.mark.parametrize("prefix", ["/webapp", "/app"])
+def test_ceremony_preview_is_private_and_never_claims_issue(monkeypatch, prefix):
+    monkeypatch.setattr(server, "ADMIN_ID", OWNER)
+    monkeypatch.setattr(server, "is_en", lambda: False)
+    monkeypatch.setattr(server, "claim_passport_issue", lambda uid: pytest.fail("preview consumed issuance"))
+    with server.app.test_client() as client:
+        for uid, signer, status in [(OTHER, OTHER, 403), (OWNER, OTHER, 401), (OWNER, OWNER, 200), (OWNER, OWNER, 200)]:
+            response = client.post(f"{prefix}/data/{uid}/issue?preview=1",
+                                   headers={"X-Telegram-Init-Data": _sign(signer)})
+            assert response.status_code == status
+            if status == 200:
+                assert response.get_json() == {"preview": True}

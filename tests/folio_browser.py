@@ -217,7 +217,8 @@ def check_issue(browser, width, mode):
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     user = {'id':123}
-    if mode=='full':
+    preview = mode == 'preview'
+    if mode in ('full', 'preview'):
         user['photo_url']='https://t.me/i/userpic/320/test.jpg'
 
     claims=[]
@@ -227,38 +228,44 @@ def check_issue(browser, width, mode):
             r.fulfill(path=str(ROOT/'webapp/portrait-hero.svg'))
         elif path=='/webapp/data/123/issue':
             assert r.request.method=='POST' and r.request.headers.get('x-telegram-init-data')=='example'
+            if preview:
+                assert urlparse(r.request.url).query == 'preview=1'
+                claims.append('preview')
+                r.fulfill(json={'preview':True})
+                return
             claims.append(1)
             r.fulfill(json={'first':len(claims)==1})
         elif path=='/webapp/data/123':
-            r.fulfill(json={**person, 'issue_pending':True})
+            r.fulfill(json={**person, 'issue_pending':not preview})
         elif 'telegram-web-app.js' in path:
             r.fulfill(content_type='application/javascript',body='window.hits=[];window.Telegram={WebApp:{ready(){},expand(){},initData:"example",isVersionAtLeast:()=>true,HapticFeedback:{impactOccurred:k=>hits.push(k)},BackButton:{onClick(){},hide(){},show(){}},initDataUnsafe:{user:'+json.dumps(user)+'}}}')
         else:
             route(r,user)
     page.route('**/*',mock)
-    page.goto('https://mini.test/webapp?uid=123')
+    page.goto('https://mini.test/webapp?view=folio&ceremony=preview' if preview else 'https://mini.test/webapp?uid=123')
     page.wait_for_selector('#issuance[open]')
     assert page.text_content('.issue-code')==code['code']
     assert payload['meta']['full_fio'] in page.text_content('.issue-fields')
-    if mode=='skip':
+    if mode in ('skip', 'preview'):
         page.click('.issue-skip')
     page.wait_for_selector('.issue-open')
     assert page.inner_text('.issue-end [role=status]')=='Ваш паспорт души оформлен'
     assert page.evaluate('hits')==(['light'] if mode=='full' else [])
-    assert page.locator('#issuance img').count()==int(mode=='full')
+    assert page.locator('#issuance img').count()==int(mode in ('full', 'preview'))
     assert page.evaluate('document.querySelector("#issuance").scrollWidth<=innerWidth')
     page.click('.issue-open')
     page.wait_for_selector('#screen-app:not(.hidden)')
     page.reload()
     page.wait_for_selector('#screen-cover:not(.hidden)')
-    assert page.locator('#issuance').count()==0 and len(claims)==2
+    assert page.locator('#issuance').count()==0
+    assert claims == (['preview'] if preview else [1, 1])
     assert not errors,errors
     page.close()
     print('PASS issue',mode)
 
 with sync_playwright() as pw:
     b = pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'), args=['--no-sandbox'])
-    for mode in ("full","skip","reduced"):
+    for mode in ("preview","full","skip","reduced"):
         check_issue(b, 390 if mode=="full" else 320, mode)
     for w, h in [(390, 844), (320, 650), (1024, 850)]:
         qa(b, w, h)
