@@ -327,6 +327,7 @@ function playBookOpen(nextId) {
 }
 
 function goBack() {
+  if (window.diary?.back()) return;
   const insert = document.getElementById("morning-insert");
   if (insert?.open) return insert.close();
   if (SCREENS.app?.classList.contains("hidden")) return;
@@ -2401,6 +2402,7 @@ function showTab(id, options = {}) {
   tabBar.querySelector(".tab-btn.active")?.scrollIntoView({ inline: "center", block: "nearest" });
   tabPanel.scrollTop = 0;
   window.folio?.page();
+  if (window.folio?.active) window.diary?.mount(activeTab);
   syncTelegramBack();
 }
 
@@ -2550,6 +2552,7 @@ async function init() {
     folio.issue();
   } else if (startTab && visibleTabs().includes(startTab)) enterSection(startTab);
   else showScreen("cover");
+  if (window.folio?.active && startTab === "today" && params.get("diary") === "1") window.diary?.open();
   openPassportBtn?.addEventListener("click", () => playBookOpen("passport"));
   backCoverBtn?.addEventListener("click", () => goBack());
   tg?.BackButton?.onClick(goBack);

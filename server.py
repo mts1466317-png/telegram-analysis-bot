@@ -8,6 +8,7 @@ from datetime import datetime
 from typing import Optional
 from urllib.parse import quote
 
+import diary_reminders
 import brand_v2
 import compatibility_v2
 import numerology_v2
@@ -133,6 +134,8 @@ async def ceremony_cmd(update: Update, context):
 
 tg_app = ApplicationBuilder().token(TOKEN).build()
 register_retention_jobs(tg_app)
+if not is_en():
+    diary_reminders.register(tg_app, MINI_APP_URL)
 from rhythm_correction import register_rhythm_correction
 register_rhythm_correction(tg_app)
 tg_app.add_handler(TypeHandler(Update, grant_named_practitioner_update), group=-1)
@@ -716,6 +719,26 @@ def webapp_payload(user_id: int):
         return jsonify({"error": "payload_not_found"}), 404
     track_event("miniapp_open", user_id, source_layer="server", props={"endpoint": "/webapp/data"})
     return jsonify(payload), 200
+
+
+@app.route("/webapp/data/<int:user_id>/diary-reminder", methods=["GET", "POST"])
+@app.route("/app/data/<int:user_id>/diary-reminder", methods=["GET", "POST"])
+def diary_reminder(user_id):
+    denied = _owner_or_deny(user_id)
+    if denied:
+        return denied
+    if is_en():
+        return jsonify({"error": "unavailable"}), 404
+    enabled = None
+    if request.method == "POST":
+        data = request.get_json(silent=True)
+        if not isinstance(data, dict) or type(data.get("enabled")) is not bool:
+            return jsonify({"error": "invalid_enabled"}), 400
+        enabled = data["enabled"]
+    try:
+        return jsonify({"enabled": diary_reminders.preference(user_id, enabled)})
+    except Exception:
+        return jsonify({"error": "unavailable"}), 503
 
 
 @app.post("/webapp/data/<int:user_id>/issue")

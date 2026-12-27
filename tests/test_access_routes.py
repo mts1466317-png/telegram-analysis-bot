@@ -889,3 +889,39 @@ def test_ceremony_preview_is_private_and_never_claims_issue(monkeypatch, prefix)
             assert response.status_code == status
             if status == 200:
                 assert response.get_json() == {"preview": True}
+
+
+def test_diary_reminder_requires_owner_and_explicit_opt_in(monkeypatch):
+    state = {}
+    def preference(uid, enabled):
+        if enabled is not None:
+            state[uid] = enabled
+        return state.get(uid, False)
+    monkeypatch.setattr(server.diary_reminders, 'preference', preference)
+    monkeypatch.setattr(server, 'is_en', lambda: False)
+    with server.app.test_client() as client:
+        path = f'/webapp/data/{OWNER}/diary-reminder'
+        headers = {"X-Telegram-Init-Data": _sign(OWNER)}
+        assert client.get(path, headers=headers).get_json() == {'enabled':False}
+        assert client.post(path, headers={"X-Telegram-Init-Data": _sign(OTHER)}, json={'enabled':True}).status_code == 401
+        assert client.post(path, headers=headers, json={'enabled':1}).status_code == 400
+        assert state == {}
+        for flag in (True, False):
+            assert client.post(path, headers=headers, json={'enabled':flag}).get_json() == {'enabled':flag}
+            assert client.get(path, headers=headers).get_json() == {'enabled':flag}
+
+
+def test_diary_reminder_rechecks_subscriptions(monkeypatch):
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+    def query(sql, args):
+        if 'SELECT' in sql:
+            return [(OWNER,), (OTHER,)]
+        return [(OWNER,)] if args[1] == OWNER else []
+    monkeypatch.setattr(server.diary_reminders, '_query', query)
+    send = AsyncMock()
+    ctx = SimpleNamespace(job=SimpleNamespace(data='https://example.org/webapp?tab=today&diary=1'),
+                          bot=SimpleNamespace(send_message=send))
+    asyncio.run(server.diary_reminders.evening(ctx))
+    send.assert_awaited_once()
+    assert send.await_args.kwargs['chat_id'] == OWNER

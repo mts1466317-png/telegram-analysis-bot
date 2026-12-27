@@ -1,0 +1,76 @@
+.dj-launch,.dj-launch button,#journal,#journal button,#journal textarea{font:400 15px/1.45 Onest,Arial,sans-serif}
+.dj-launch button,#journal button{border:0;color:inherit;background:none;padding:0;min-height:44px;cursor:pointer}
+.dj-launch .dj-invite,.dj-heaven{
+  background:linear-gradient(110deg,#0b193a66,#181532de),url(dawn.webp) center 28%/cover;
+  box-shadow:inset 0 0 0 1px #814826,inset 0 0 0 4px #18203c,inset 0 0 0 5px #e6bd795c,0 4px 9px #42092724;
+  border-radius:12px;width:100%;padding:14px;color:#ffe9be;text-align:center}
+.dj-launch .dj-invite{display:flex;align-items:center;gap:9px;text-align:left;font:400 clamp(19px,5.3vw,24px)/1.08 Forum,Georgia,serif}
+.dj-invite small{display:block;font:500 10px Onest,Arial,sans-serif;letter-spacing:.07em;text-transform:uppercase;margin-bottom:6px}
+.dj-invite b{font:28px Forum;margin-left:auto}
+.dj-friend{width:24%;flex:none;color:#ffda8b;filter:drop-shadow(0 0 9px #ffb945a3);animation:dj-float 4s ease-in-out infinite}
+.dj-friend>g{transform-origin:center;animation:dj-wings 4s ease-in-out infinite}
+.dj-launch .dj-sky-link{color:#264e48;width:100%;margin-top:6px}
+.dj-launch h3{font:26px Forum,serif;margin:10px 0 0}
+#journal{position:fixed;inset:0;width:min(100%,540px);height:100%;max-width:100%;max-height:100%;margin:auto;padding:0;border:0;color:#352030;background:#f6ead6 url(stock.webp) center/cover;overscroll-behavior:contain;overflow:auto;overflow-wrap:anywhere;--wine:#701b35;--rule:#93613a55}
+#journal::backdrop{background:#06091dd9}
+.dj-sheet{min-height:100%;background:linear-gradient(90deg,#71223820,transparent 6%,#fff3d644 90%,#67253514),repeating-radial-gradient(ellipse at 92% 11%,#a35e3510 0 1px,transparent 1px 6px);box-shadow:inset 0 0 0 4px #610e28,inset 0 0 0 7px #d1a480,inset 0 0 0 8px #9c6f4b}
+#journal header{display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:2;padding:var(--edge) 10px 6px;color:#ffe5b5;font:20px Forum,serif;background:linear-gradient(125deg,#470c1d,#761635,#460d20)}
+#journal header button{font:30px Forum;width:44px}
+#journal main{padding:22px clamp(17px,5.5vw,28px) calc(32px + var(--safe));text-align:center}
+#journal h2,#journal h3{font:400 34px/1.04 Forum,Georgia,serif;color:#64142c;margin:0 auto 18px;outline:none;text-wrap:balance}
+#journal h3{font-size:26px;margin-bottom:10px}
+#journal p{margin:12px 0}
+#journal small,.dj-hint{font-size:13px}
+#journal .dj-heaven{padding:18px 11px;font:24px/1.4 Forum,serif}
+.dj-heaven .dj-friend{display:block;margin:auto;width:132px}
+.dj-heaven small{font-family:Onest,Arial,sans-serif;display:block;margin:6px auto}
+#journal .dj-choice,#journal .dj-gold,#journal .dj-outline{display:block;width:100%;border:1px solid var(--rule);border-radius:12px;margin:12px auto 0;padding:12px;background:#fff8e688}
+#journal .dj-choice{font:25px Forum,serif;text-align:left;color:var(--wine);padding-inline:16px}
+#journal .dj-choice:after{content:'›';float:right;margin-top:-40px;font-size:32px}
+#journal .dj-choice small{display:block;font:13px/1.4 Onest,sans-serif;margin:3px 18px 0 0;color:#614554}
+#journal .dj-gold{background:linear-gradient(125deg,#551128,#922a41);color:#ffefc7;border:3px double #e0ae6b;min-height:52px;font-weight:550}
+#journal .dj-outline{background:none;color:#582235}
+#journal .dj-heaven .dj-outline{color:#ffe9be;border-color:#ffd79170;font-size:14px}
+#journal .dj-quiet{font-size:14px;color:#7b3b4c;text-decoration:underline;text-underline-offset:4px}
+.dj-progress,.dj-scale,.dj-month{display:flex;align-items:center;justify-content:center;gap:4px}
+.dj-progress span{flex:1;font-size:12px;padding:7px 0;border-top:2px solid var(--rule);color:#816757}
+.dj-progress .on{border-color:var(--wine);color:var(--wine)}
+.dj-path{font:21px Forum;text-align:center;color:var(--wine);margin:10px auto}
+.dj-palette{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+#journal .dj-palette button{display:flex;align-items:center;gap:6px;border-radius:10px;border:1px solid #d7b57861;background:linear-gradient(125deg,#28324c,#141933);color:#fff1d6;text-align:left;padding:8px;font-size:clamp(12px,3.45vw,15px)}
+#journal .dj-palette button:last-child{grid-column:1/-1;justify-content:center}
+.dj-palette i{width:20px;height:20px;flex:none;background:radial-gradient(circle at 36% 28%,white, var(--tone) 34%,#111933 112%);border-radius:50%;box-shadow:0 0 10px var(--tone)}
+#journal .dj-palette .chosen{background:#244642}
+#journal .dj-palette .on{box-shadow:0 0 0 2px #c58534,inset 0 0 0 1px #ffe6ac}
+.dj-card{background:#fff9eb9e;border:1px solid var(--rule);border-top:3px solid var(--tone,#bd8b51);border-radius:12px;padding:14px 10px;margin-top:14px}
+#journal article{text-align:left;white-space:pre-wrap}
+.dj-chips{display:flex;flex-wrap:wrap;justify-content:center;gap:5px}
+#journal .dj-chips button,#journal .dj-scale button{font-size:14px;background:#fffbf180;border:1px solid var(--rule);border-radius:20px;padding:6px 10px;min-height:39px}
+#journal fieldset{min-width:0;margin:16px 0 4px;border:none;padding:0}
+#journal legend,#journal label{display:block;margin:14px 0 9px;text-align:left;font-size:15px;font-weight:500}
+#journal .dj-scale{display:grid;grid-template-columns:repeat(5,1fr)}
+#journal .dj-scale button{padding:0;border-radius:9px;min-height:41px;font-size:16px}
+#journal .dj-chips .on,#journal .dj-scale .on{color:#fff5d9;background:var(--wine)}
+#journal textarea{display:block;width:100%;min-height:64px;border-radius:10px;margin-top:6px;padding:9px 11px;background:#fffcf1ab;color:#301629;font-size:16px;border:1px solid var(--rule);resize:vertical}
+#journal textarea::placeholder{color:#82685f}
+#journal [role=status]{color:#891637;font-weight:500}
+#journal [role=status]:not(:empty){margin-top:14px}
+#journal .dj-month{font:23px Forum;text-transform:capitalize;margin-bottom:10px}
+#journal .dj-month button{min-width:46px;font:32px Forum}
+.dj-map{position:relative}
+.dj-map>svg{position:absolute;inset:0;width:100%;height:100%}
+#journal .dj-map button{position:absolute;transform:translate(-50%,-43%);width:54px;font-size:12px}
+.dj-star svg{display:block;margin:auto;width: min(64vw,240px);height:auto;filter:drop-shadow(0 0 16px #ffd38a99)}
+.dj-map .dj-star svg{width:50px;filter:drop-shadow(0 0 6px #ffe1a899)}
+.dj-birth svg{animation:dj-birth 1.25s cubic-bezier(.2,.65,.1,1) both}
+@keyframes dj-birth{from{opacity:0;transform:scale(.16) rotate(-85deg)}70%{transform:scale(1.08) rotate(4deg)}}
+@keyframes dj-float{50%{transform:translateY(-4px)}}
+@keyframes dj-wings{50%{scale:1 .84}}
+@media(prefers-reduced-motion:reduce){.dj-friend,.dj-friend g,.dj-birth svg{animation:none}}
+.dj-name{margin:16px auto}
+.dj-name summary{color:#672237;cursor:pointer;min-height:36px}
+.dj-name input{padding:8px;border:1px solid var(--rule);border-radius:8px;width:60%;background:#fffcf1ab;font-size:16px}
+.dj-night{color:#d4dcff}
+.dj-bright{filter:drop-shadow(0 0 12px #ffca56)}
+.dj-morning>g{animation-duration:2s}
+#journal .dj-map button:only-of-type .dj-star svg{scale:1.25}
