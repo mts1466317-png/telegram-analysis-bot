@@ -18,7 +18,7 @@ payload['meta']['personal_code'] = code['code']
 payload['tabs']['today']['life_stage'] = sc.current_life_stage(date(2000, 7, 16), code)
 print('Payload', len(json.dumps(payload, ensure_ascii=False)), len(payload['tabs']['passport']['sections']))
 
-def route(r):
+def route(r, user=None):
     req = r.request
     path = urlparse(req.url).path
     if path == '/api/miniapp/passport':
@@ -36,7 +36,7 @@ def route(r):
         else:
             r.fulfill(status=404)
     elif 'telegram-web-app.js' in path:
-        r.fulfill(body='window.Telegram={WebApp:{ready(){},expand(){},initData:"example",BackButton:{onClick(f){window.back=f},hide(){},show(){}}}}', content_type='application/javascript')
+        r.fulfill(body='window.Telegram={WebApp:{ready(){},expand(){},initData:"example",BackButton:{onClick(f){window.back=f},hide(){},show(){}}}};Telegram.WebApp.initDataUnsafe=' + json.dumps({'user':user}), content_type='application/javascript')
     else:
         r.fulfill(status=204)
 
@@ -45,7 +45,12 @@ def qa(b, w, h):
     p.set_default_timeout(3300)
     errors = []
     p.on('pageerror', lambda error: errors.append(error))
-    p.route('**/*', route)
+    avatar = 'https://t.me/i/userpic/320/test.jpg'
+    user = {'id': 123}
+    if w != 1024:
+        user['photo_url'] = avatar
+    p.route('**/*', lambda r: route(r, user))
+    p.route(avatar, lambda r: r.fulfill(path=str(ROOT / 'webapp/portrait-hero.svg')) if w == 390 else r.abort())
     p.goto('https://mini.test/webapp?uid=123')
     p.wait_for_selector('#screen-cover:not(.hidden)')
     p.evaluate('document.fonts.ready')
@@ -57,6 +62,12 @@ def qa(b, w, h):
     snap('cover')
     p.tap('#open-passport-btn')
     p.wait_for_selector('#tab-panel .id-card')
+    if w == 390:
+        p.wait_for_selector('.soul-seal.with-photo img')
+        rect = p.locator('.soul-seal').bounding_box()
+        assert abs(rect['width'] / rect['height'] - 35/45) < .01
+    else:
+        assert p.locator('.soul-seal:not(.with-photo) svg').count() == 1
     snap('doc')
     p.tap('#folio-size')
     assert p.locator('#folio-size').get_attribute('aria-label').find('19') >= 0

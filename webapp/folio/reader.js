@@ -88,6 +88,30 @@ window.folio = (() => {
       opening=false;
     },710);
   }
+  function mountPortrait(fields){
+    const slot=document.createElement('div');
+    slot.className='soul-seal';
+    slot.innerHTML=seal;
+    fields.prepend(slot);
+
+    // Only for the owner's server-loaded passport, never an inline preview.
+    if(dataParam || !tgUserId || tgUserId!==effectiveUid || !tg?.initData)return;
+    const src=tg.initDataUnsafe?.user?.photo_url;
+    if(!src)return;
+    let url;
+    try { url=new URL(src); } catch { return; }
+    if(url.protocol!=='https:' || !/(^|\.)(t\.me|telegram\.org|telegram-cdn\.org|telesco\.pe)$/.test(url.hostname))return;
+    const photo=new Image();
+    photo.alt='Фото профиля Telegram';
+    photo.referrerPolicy='no-referrer';
+    photo.draggable=false;
+    photo.onload=()=>{
+      if(!slot.isConnected || !photo.naturalWidth)return;
+      slot.classList.add('with-photo');
+      slot.prepend(photo);
+    };
+    photo.src=url.href;
+  }
   function page(){
     if(!active)return;
     const chapter=activeTab==='passport'&&passportChapter!==null;
@@ -97,7 +121,7 @@ window.folio = (() => {
     tabBar.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===activeTab?'true':'false'));
     const identity=tabPanel.querySelector('.id-card');
     if(identity){
-      identity.querySelector('.id-fields').insertAdjacentHTML('afterbegin','<div class="soul-seal">'+seal+'</div>');
+      mountPortrait(identity.querySelector('.id-fields'));
       chapters=[...tabPanel.querySelectorAll('[data-chapter]')].map(b=>({index:+b.dataset.chapter,title:b.querySelector('.toc-title').textContent}));
     }
     if(chapter){
