@@ -179,19 +179,27 @@ body.folio{--serif:Forum,Georgia,serif;--sans:Onest,Arial,sans-serif;--text:#fff
 
 /* Clipped at the paper edges, below the real header and navigation. */
 .leaf-turn{
-  position:fixed;z-index:8;overflow:hidden;contain:strict;
+  position:fixed;z-index:8;overflow:hidden;contain:strict;perspective-origin:left center;
   pointer-events:none;user-select:none
 }
-.leaf-mask{position:absolute;inset:0;overflow:hidden;background:#531127}
-.leaf-copy,.leaf-copy *{pointer-events:none!important;animation:none!important;transition:none!important}
-.leaf-curl{
-  position:absolute;top:-1px;bottom:-1px;left:0;
-  width:32%;margin-left:-32%;transform-origin:right center;
-  background:linear-gradient(90deg,transparent,#5125122b 22%,#58331a55 27%,#cab293 28%,#fcf2db 34%,#fff8e9 52%,#dec8a9 84%,#ad8965 99%,#ffedcc);
-  border-left:0;box-shadow:10px 0 15px -5px #35190b60,32px 0 35px -15px #461a0d40
+.leaf-sheet,.leaf-shade{
+  position:absolute;inset:0;transform-origin:0 50%;overflow:hidden
 }
-.leaf-curl::after{
-  content:"";position:absolute;inset:0 0 0 28%;opacity:.13;
-  background:url(mark.svg) center/180px no-repeat,url(stock.webp) center/320px;
-  mix-blend-mode:multiply
+.leaf-sheet{
+  background:#521427;backface-visibility:hidden;will-change:transform;
+  border-radius:2px 8px 8px 2px
+}
+.leaf-shade{
+  background:linear-gradient(90deg,#35140a88,#36120d 80%,transparent);
+  width:116%;will-change:transform,opacity
+}
+.leaf-copy,.leaf-copy *{pointer-events:none!important;animation:none!important;transition:none!important}
+.leaf-rim{
+  position:absolute;inset:0 0 0 40%;transform-origin:right center;will-change:transform,opacity;
+  background:linear-gradient(90deg,transparent,#632b0c1a 30%,#481f074f 59%,#ffecca33 78%,#fff9dca6 94%,#b08049 99%,#ffebbb)
+}
+.leaf-rim::after{
+  content:"";position:absolute;inset:0 0 0 89%;
+  background:linear-gradient(90deg,#6b351c8c,#f9e8ce 19%,#fff4d8 40%,#a2754e99),url(stock.webp) center/320px;
+  box-shadow:-4px 0 9px #64361045;transform:skewX(-.8deg)
 }

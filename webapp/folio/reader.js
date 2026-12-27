@@ -111,6 +111,11 @@ window.folio = (() => {
       if(!slot.isConnected || !photo.naturalWidth)return;
       slot.classList.add('with-photo');
       slot.prepend(photo);
+      const returning=turning?.querySelector('.leaf-return .soul-seal');
+      if(returning && !returning.querySelector('img')){
+        returning.classList.add('with-photo');
+        returning.prepend(photo.cloneNode());
+      }
     };
     photo.src=url.href;
   }
@@ -154,8 +159,52 @@ window.folio = (() => {
     tabPanel.insertAdjacentHTML('afterbegin','<div class="engraving">'+helix+
       '<span aria-label="Лист '+number+'">'+digits+'</span>'+helix+'</div>');
   }
-  // Keep navigation synchronous. Only the visible slice of the outgoing
-  // sheet is animated, so the new chapter can receive taps immediately.
+  // Capture the visible part of the leaf at its actual reading position.
+  // The live panel keeps handling taps, focus and scroll during the turn.
+  function snapshot(top){
+    const rect=tabPanel.getBoundingClientRect();
+    const sheet=document.createElement('div');
+    sheet.className='leaf-sheet';
+    const paper=tabPanel.cloneNode(true);
+    paper.removeAttribute('id');
+    paper.removeAttribute('role');
+    paper.classList.add('leaf-copy');
+    paper.style.cssText=`top:${rect.top-top}px;height:${rect.height}px;min-height:0;--print:${getComputedStyle(tabPanel).getPropertyValue('--print')}`;
+    for(const node of paper.querySelectorAll('[id],[data-chapter],[data-family-link],[name]')){
+      if(node.id)node.dataset.printId=node.id;
+      for(const attr of ['id','data-chapter','data-family-link','name'])node.removeAttribute(attr);
+    }
+    sheet.append(paper);
+    return sheet;
+  }
+
+  function animateLeaf(stage,sheet,back,duration){
+    const shade=document.createElement('div');
+    shade.className='leaf-shade';
+    const rim=document.createElement('div');
+    rim.className='leaf-rim';
+    if(back)sheet.classList.add('leaf-return');
+    sheet.append(rim);
+    stage.append(shade,sheet);
+    const timing={duration,fill:'both',direction:back?'reverse':'normal'};
+    const frames=[],shadows=[],edges=[];
+    // Space the keyframes by projected edge position. With linear angular
+    // speed a rotating sheet barely moves at first, then snaps away.
+    for(let i=0;i<=32;i++){
+      const t=i/32;
+      const travel=t*t*(3-2*t);
+      const lift=Math.sin(Math.PI*travel);
+      const angle=Math.acos(1-travel);
+      const projection=1-Math.sin(angle)/5;
+      frames.push({transform:`rotateZ(${-1.3*lift}deg) scaleX(${projection}) rotateY(${-angle}rad) skewX(${1.8*lift}deg)`});
+      shadows.push({opacity:.36*lift,transform:`scaleX(${1-travel*.88})`});
+      edges.push({opacity:Math.min(1,3*lift),transform:`scaleX(${.03+lift})`});
+    }
+    shade.animate(shadows,timing);
+    rim.animate(edges,timing);
+    const animation=sheet.animate(frames,timing);
+    animation.onfinish=animation.oncancel=()=>{if(turning===stage)clearTurn()};
+  }
   let turning=null;
   function clearTurn(){
     turning?.remove();
@@ -163,7 +212,7 @@ window.folio = (() => {
   }
   function turn(next,chapter){
     clearTurn();
-    if(!active || reduced.matches || !tabPanel.animate || !CSS.supports("clip-path","polygon(0 0,100% 0,0 100%)") || !tabPanel.firstElementChild)return;
+    if(!active || reduced.matches || !tabPanel.animate || !CSS.supports("perspective","1000px") || !tabPanel.firstElementChild)return;
     if(activeTab===next && passportChapter===chapter)return;
     const order=index=>index===null?-1:chapters.findIndex(c=>c.index===index);
     const back=activeTab===next ? order(chapter)<order(passportChapter) : tabs.indexOf(next)<tabs.indexOf(activeTab);
@@ -180,43 +229,18 @@ window.folio = (() => {
     stage.setAttribute('inert','');
     stage.setAttribute('aria-hidden','true');
     stage.style.cssText=`top:${top}px;left:${rect.left}px;width:${rect.width}px;height:${height}px`;
-    stage.dataset.activeTab=activeTab;
-    const mask=document.createElement('div');
-    const curl=document.createElement('div');
-    mask.className='leaf-mask';
-    curl.className='leaf-curl';
-    const paper=tabPanel.cloneNode(true);
-    paper.removeAttribute('id');
-    paper.removeAttribute('role');
-    paper.classList.add('leaf-copy');
-    paper.style.cssText=`top:${rect.top-top}px;height:${rect.height}px;min-height:0`;
-    for(const node of paper.querySelectorAll('[id],[data-chapter],[data-family-link],[name]')){
-      if(node.id)node.dataset.printId=node.id;
-      for(const attr of ['id','data-chapter','data-family-link','name'])node.removeAttribute(attr);
-    }
-    mask.append(paper);
-    stage.append(mask,curl);
+    stage.style.perspective=rect.width*5+'px';
+    const old=snapshot(top);
+    stage.append(old);
     SCREENS.app.append(stage);
     turning=stage;
-
-    // The crease leans slightly at mid-turn. Its highlight narrows again
-    // as the paper settles flat. Back turns run along the same path.
-    const timing={duration:activeTab===next?280:310,easing:'cubic-bezier(.32,.1,.22,1)',fill:'both'};
-    const clips=[],folds=[];
-    for(let i=0;i<=8;i++){
-      const t=back?1-i/8:i/8;
-      const lift=Math.sin(Math.PI*t);
-      const x=(1-t)*rect.width;
-      const skew=lift*Math.min(24,rect.width*.055);
-      const line=(x+skew)+'px 0,'+(x-skew)+'px 100%';
-      const polygon=back?line+',100% 100%,100% 0':'0 0,'+line+',0 100%';
-      clips.push({clipPath:'polygon('+polygon+')'});
-      const tilt=Math.atan(2*skew/height);
-      folds.push({transform:`translateX(${x}px) skewX(${tilt}rad) scaleX(${.04+.96*lift})`,opacity:Math.min(1,lift*3)});
-    }
-    mask.animate(clips,timing);
-    const animation=curl.animate(folds,timing);
-    animation.onfinish=animation.oncancel=()=>{if(turning===stage)clearTurn()};
+    const duration=activeTab===next?510:550;
+    // On return, the outgoing page stays flat while the destination
+    // swings back over it. Wait for goBack to restore its scroll offset.
+    queueMicrotask(()=>{
+      if(turning!==stage)return;
+      animateLeaf(stage,back?snapshot(top):old,back,duration);
+    });
   }
   function page(){
     if(!active)return;
