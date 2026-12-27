@@ -69,6 +69,10 @@ def qa(b, w, h):
     else:
         assert p.locator('.soul-seal:not(.with-photo) svg').count() == 1
     snap('doc')
+    def check_leaf(number):
+        assert p.locator('#tab-panel .engraving span').all_text_contents() == [f'{number:02d}']
+    check_leaf(1)
+    order = p.locator('[data-chapter]').evaluate_all('(rows) => rows.map(row => Number(row.dataset.chapter))')
     p.tap('#folio-size')
     assert p.locator('#folio-size').get_attribute('aria-label').find('19') >= 0
     p.tap('#portrait-quick')
@@ -77,17 +81,20 @@ def qa(b, w, h):
     p.tap('[data-portrait-mode=full]')
     for i in [0, 3, 4, 5, 6, 1, 2, 7, 8]:
         p.tap('[data-chapter="' + str(i) + '"]')
+        check_leaf(order.index(i) + 2)
         if i in [0, 3, 4, 6]:
             snap('ch' + str(i))
         assert p.locator('.passport-reader-chapter').count()
         p.tap('#back-cover-btn')
     p.tap('[data-tab=today]')
     snap('today')
+    check_leaf(len(order) + 2)
     p.tap('#tab-panel .notify-switch')
     p.tap('#tab-panel .code-stage-summary')
     snap('stage')
     p.tap('[data-tab=codes]')
     snap('codes')
+    check_leaf(len(order) + 3)
     p.tap('#codes-form [type=submit]')
     p.wait_for_selector('.codes-summary')
     p.wait_for_timeout(500)
@@ -95,6 +102,7 @@ def qa(b, w, h):
     assert p.locator('.code-period').count() == 9
     p.tap('[data-tab=chronicle]')
     snap('chron')
+    check_leaf(len(order) + 4)
     p.fill('#entry-text', 'Первая запись в паспорте')
     p.tap('#chronicle-form [type=submit]')
     p.tap('#back-cover-btn')

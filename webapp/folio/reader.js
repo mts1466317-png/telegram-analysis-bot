@@ -112,6 +112,38 @@ window.folio = (() => {
     };
     photo.src=url.href;
   }
+  // Engraved borders are generated once per section. The page number follows
+  // the visible contents order, independent of viewport and type size.
+  const borders = new Map();
+  function border(section){
+    if(borders.has(section))return borders.get(section);
+    const waves={passport:3,today:2,codes:4,chronicle:2.5}[section];
+    const paths=Array.from({length:14},(_,i)=>{
+      const phase=i*Math.PI/13;
+      let d='';
+      for(let j=0;j<=80;j++){
+        const t=j/80;
+        const y=16+Math.sin(Math.PI*t)**.6*(7*Math.sin(t*waves*Math.PI*2+phase)+4*Math.cos(phase));
+        d+=(j?'L':'M')+(t*146).toFixed(1)+' '+y.toFixed(1);
+      }
+      return '<path d="'+d+'"/>';
+    }).join('');
+    const art='<svg viewBox="0 0 154 32" preserveAspectRatio="none" fill="none" stroke="currentColor" stroke-width=".55" aria-hidden="true"><g opacity=".62">'+paths+'</g><path d="M145 16l4-4 4 4-4 4z" fill="currentColor"/></svg>';
+    borders.set(section,art);
+    return art;
+  }
+  function printLeaf(chapter){
+    const passport=reading?.tabs?.passport||{};
+    const end=passport.synthesis||{};
+    const extra=String(end.manifestation||end.recommendations||end.teaser||'').trim()?1:0;
+    const count=(passport.sections||[]).length+extra;
+    const number=chapter?chapters.findIndex(c=>c.index===passportChapter)+2:
+      activeTab==='passport'?1:count+1+tabs.indexOf(activeTab);
+    const digits=String(number).padStart(2,'0');
+    const art=border(activeTab);
+    tabPanel.insertAdjacentHTML('afterbegin','<div class="engraving">'+art+
+      '<span aria-label="Лист '+number+'">'+digits+'</span>'+art+'</div>');
+  }
   function page(){
     if(!active)return;
     const chapter=activeTab==='passport'&&passportChapter!==null;
@@ -124,6 +156,7 @@ window.folio = (() => {
       mountPortrait(identity.querySelector('.id-fields'));
       chapters=[...tabPanel.querySelectorAll('[data-chapter]')].map(b=>({index:+b.dataset.chapter,title:b.querySelector('.toc-title').textContent}));
     }
+    printLeaf(chapter);
     if(chapter){
       const i=chapters.findIndex(row=>row.index===passportChapter);
       const next=chapters[i+1];
