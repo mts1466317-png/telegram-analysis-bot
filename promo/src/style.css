@@ -62,7 +62,12 @@ details p{padding-bottom:16px;font-size:16px}
 small{margin-top:18px;color:#ddd;font-size:12px}
 dialog{background:#101932;color:inherit;border:1px solid #ffdbab66;width:min(680px,92vw);padding:44px;max-height:84svh;border-radius:16px}
 dialog::backdrop{background:#010617bc;backdrop-filter:blur(10px)}
-dialog form{float:right;font-size:32px;position:sticky;top:0;background:#101932}
+html:has(dialog[open]){overflow:hidden}
+dialog[open]{display:flex;flex-direction:column;overflow:hidden;padding:0}
+.reader-bar{display:flex;justify-content:space-between;align-items:center;padding:8px 18px;border-bottom:1px solid #fff3;flex:none}
+.reader-bar button{min-height:44px;min-width:44px;color:var(--gold);touch-action:manipulation}
+#close-reader{font:30px Arial}
+#reader{padding:24px clamp(20px,4vw,44px) 36px;overflow:auto;overscroll-behavior:contain}
 dialog h3{margin:18px 0}
 dialog p{margin-bottom:12px}
 @media(max-width:1050px){nav{gap:15px;font-size:13px}.mark{font-size:18px}section{padding-left:6vw}article{width:44vw}}

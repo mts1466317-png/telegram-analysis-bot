@@ -45,9 +45,18 @@ $('#features').innerHTML=[
  ['Летопись','Запиши событие, свои чувства и решение. Позже можно перечитать запись и увидеть, как изменилось твоё отношение.']
 ].map(row).join('')
 $('#features').addEventListener('toggle',()=>ScrollTrigger.refresh(),true)
+const readerDialog=$('dialog')
+const dismiss=()=>readerDialog.close()
+$('#dismiss').onclick=dismiss
+$('#close-reader').onclick=dismiss
+readerDialog.addEventListener('click',event=>{
+ if(event.target!==readerDialog)return
+ const box=readerDialog.getBoundingClientRect()
+ if(event.clientX<box.left||event.clientX>box.right||event.clientY<box.top||event.clientY>box.bottom)dismiss()
+})
 function show(html){
  $('#reader').innerHTML=html
- $('dialog').showModal();$('dialog').scrollTop=0
+ readerDialog.showModal();$('#reader').scrollTop=0
 }
 $('#read').onclick=()=>show('<label>Паспорт Егора</label><h3>Содержание</h3>'+data.chapters.slice(0,7).map(row).join('')+'<h3>Род</h3>'+data.chapters.slice(7).map(row).join(''))
 $('#formula').onclick=()=>show('<label>Малеев Егор Олегович</label><h3>'+data.code+'</h3><p>В системе приложения каждой букве соответствует число. Цифры суммы складываются до тех пор, пока не останется одна.</p><p>Становление · 378<br>Олегович → 3, Малеев → 7, Егор → 8.</p><p>Созидание · 277<br>2000 → 2, 16 → 7, июль → 7.</p><p>Жатва · 556<br>3 + 2 → 5, 7 + 7 → 5, 8 + 16 → 6.</p><h3>Личное число · '+data.number+'</h3><p>Сумма девяти цифр равна 50. '+data.meaning+'.</p>'+data.positions.map(p=>row([p.age+' · '+p.task_title,p.task_brief])).join(''))
