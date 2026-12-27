@@ -81,6 +81,35 @@ function artwork(page=''){
  return c
 }
 
+// The scanned leather already contains diffuse light. Only the foil gets a moving glint.
+function coverMaterial(map){
+ return new T.ShaderMaterial({
+  uniforms:{coverMap:{value:map}},
+  vertexShader:`
+   varying vec2 coords;
+   varying float tilt;
+   void main(){
+    coords=uv;
+    tilt=normalize(normalMatrix*normal).x;
+    gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);
+   }`,
+  fragmentShader:`
+   uniform sampler2D coverMap;
+   varying vec2 coords;
+   varying float tilt;
+   void main(){
+    vec3 ink=texture2D(coverMap,coords,-0.45).rgb;
+    float foil=smoothstep(0.015,0.24,max(ink.g,ink.b));
+    float stripe=coords.x+0.27*coords.y-0.85-tilt*0.92;
+    float glint=exp(-44.0*stripe*stripe);
+    vec3 leather=ink*vec3(1.34,0.88,1.05)*(1.0-0.14*abs(tilt));
+    vec3 metal=ink*(1.12+0.33*glint);
+    gl_FragColor=vec4(mix(leather,metal,foil),1.0);
+    #include <colorspace_fragment>
+   }`
+ })
+}
+
 export async function createBook(root,reduce,rhythms){
  await document.fonts.load('400 64px "Cormorant Garamond"', "ПАСПОРТ 123")
  await document.fonts.ready
@@ -113,8 +142,7 @@ export async function createBook(root,reduce,rhythms){
   const geometry=new T.ShapeGeometry(panel)
   const {uv,position}=geometry.attributes
   for(let n=0;n<uv.count;n++)uv.setXY(n,.5+position.getX(n)/(2*w),.5+position.getY(n)/(2*h))
-  const material=new T.MeshStandardMaterial({map:tex,roughness:outer?.89:.94,
-    metalness:outer?.14:0,emissive:outer?0x450012:0})
+  const material=outer?coverMaterial(tex):new T.MeshStandardMaterial({map:tex,roughness:.94})
   const face=new T.Mesh(geometry,material)
   face.position.z=z;if(reverse)face.rotation.y=Math.PI
   parent.add(face);return face
