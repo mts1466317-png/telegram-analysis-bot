@@ -92,6 +92,7 @@ function artwork(page=''){
 }
 
 export async function createBook(root,reduce,rhythms){
+ await document.fonts.load('400 64px "Cormorant Garamond"', "ПАСПОРТ 123")
  await document.fonts.ready
  const cover=artwork()
  cover.style='position:absolute;left:50%;top:50%;height:55%;transform:translate(-50%,-50%) rotate(9deg);border-radius:2%;box-shadow:0 16px 50px #0008'

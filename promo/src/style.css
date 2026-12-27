@@ -1,11 +1,27 @@
 @import "@fontsource/cormorant-garamond/cyrillic-400.css";
 @import "@fontsource/cormorant-garamond/latin-400.css";
-@import "@fontsource/cormorant-garamond/cyrillic-400-italic.css";
-@import "@fontsource/manrope/cyrillic-500.css";
-@import "@fontsource/manrope/latin-500.css";
+@import "@fontsource/forum/cyrillic-400.css";
+@import "@fontsource/forum/latin-400.css";
+@import "@fontsource/great-vibes/cyrillic-400.css";
+@font-face {
+  font-family: 'Onest Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url(@fontsource-variable/onest/files/onest-cyrillic-wght-normal.woff2) format('woff2-variations');
+  unicode-range: U+D, U+20, U+A0, U+301, U+401-40C, U+40E-44F, U+451-45C, U+45E-45F, U+490-491, U+4B0-4B1, U+2116;
+}
+@font-face {
+  font-family: 'Onest Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url(@fontsource-variable/onest/files/onest-latin-wght-normal.woff2) format('woff2-variations');
+  unicode-range: U+D, U+20-7E, U+A0-A3, U+A5, U+A7-AB, U+AE-B4, U+B6-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+329, U+2009, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212;
+}
 *{box-sizing:border-box}
-:root{--gold:#ffdbab;--paper:#fff7e9;--serif:"Cormorant Garamond",serif;--pad:5vw;scroll-behavior:smooth;color-scheme:dark}
-body{margin:0;background:#070e21;color:var(--paper);font:500 16px Manrope,sans-serif}
+:root{--gold:#ffdbab;--paper:#fff7e9;--serif:Forum,Georgia,serif;--sans:"Onest Variable",Arial,sans-serif;--pad:5vw;scroll-behavior:smooth;color-scheme:dark}
+body{margin:0;background:#070e21;color:var(--paper);font:420 16px/1.5 var(--sans);font-kerning:normal;-webkit-font-smoothing:antialiased}
 button,a{color:inherit;background:none;border:none;text-decoration:none;cursor:pointer;font:inherit;padding:0;transition:.3s}
 a:hover,button:hover{color:var(--gold)}
 .sky,.veil,#stage,.orbit{position:fixed;pointer-events:none;inset:0;z-index:-3}
@@ -17,10 +33,10 @@ a:hover,button:hover{color:var(--gold)}
 .orbit:after{inset:30% -9%;transform:rotate(-31deg);border:1px solid #ffefcd85}
 .orbit i{position:absolute;font:30px serif;text-shadow:0 0 10px orange;transform:translate(-50%,-50%)}
 .orbit i:first-child{left:50%}.orbit i:nth-child(2){top:50%;font-size:19px}.orbit i:last-child{top:80%;left:90%}
-header,footer{position:fixed;left:0;right:0;padding:0 var(--pad);display:flex;align-items:center;justify-content:space-between;z-index:3;font-size:14px}
+header,footer{font-weight:480;position:fixed;left:0;right:0;padding:0 var(--pad);display:flex;align-items:center;justify-content:space-between;z-index:3;font-size:14px}
 header{height:105px;background:linear-gradient(#050b1c88,transparent)}
 .mark,nav,.tg,.cta,#next,#position,.tabs{display:flex;align-items:center}
-.mark{font:22px/.86 var(--serif);gap:12px}
+.mark{font:21px/.98 var(--serif);gap:12px}
 .mark svg{width:52px;color:var(--gold)}
 nav{gap:3vw}
 header .tg,.cta{border:1px solid #ffedcf85;border-radius:100px;gap:22px;padding:12px 23px;width:max-content}
@@ -32,16 +48,23 @@ header .tg:hover,.cta{background:var(--paper);color:#13192e}
 section{min-height:100svh;display:flex;align-items:center;padding:110px 0 90px 9vw}
 article{width:40vw;max-width:700px}
 label,small{display:block}
-label{font-size:11px;color:var(--gold);text-transform:uppercase;letter-spacing:.23em}
+label{font-size:12px;font-weight:500;color:var(--gold);text-transform:uppercase;letter-spacing:.16em}
 label:before{content:'✦';margin-right:13px;font-size:15px}
 h1,h2,h3,p{margin:0;font-weight:400}
-h1,h2{font:400 min(11.6vw,18vh)/.78 var(--serif);letter-spacing:-.052em;margin:34px 0 38px -.045em}
-em{color:var(--gold)}
-h1 em{margin-left:.68em}
-h2{font-size:min(7vw,12vh);line-height:.9;margin:26px 0 32px}
-h3,summary{font:32px/1.1 var(--serif)}
-p{font-size:clamp(16px,1.21vw,21px);line-height:1.62;color:#f5f3ffed;max-width:32em;text-wrap:pretty}
-#start p{max-width:24em}
+h1,h2,h3{font-family:var(--serif);font-weight:400;text-wrap:balance}
+#start article{text-align:center;width:min(40vw,85vh)}
+#start .cta{margin-inline:auto}
+h1{font-size:min(9.35vw,15svh);line-height:1;letter-spacing:-.025em;text-transform:uppercase;margin:24px 0 .47em}
+h1 em{padding-top:.045em;display:flex;justify-content:center;align-items:center;gap:.14em;font:400 1.17em/.78 'Great Vibes',cursive;color:var(--gold);letter-spacing:0;text-transform:none}
+h1 em:before,h1 em:after{content:'';height:1px;width:.5em;opacity:.75;background:linear-gradient(90deg,transparent,var(--gold))}
+h1 em:after{transform:rotate(180deg)}
+h2{font-size:min(6.6vw,11vh);letter-spacing:-.03em;line-height:1;margin:22px 0 26px}
+h2 em{color:var(--gold);font-style:normal}
+h3{font-size:clamp(28px,2.5vw,42px);line-height:1.12;letter-spacing:-.015em}
+p{font-size:clamp(17px,1.26vw,21px);font-weight:390;line-height:1.58;color:#faf8f4;max-width:32em;text-wrap:pretty}
+#start p{max-width:26em;margin:auto;text-wrap:balance}
+.cta{font-weight:520}
+summary{font:450 20px/1.35 var(--sans);letter-spacing:-.015em}
 footer{bottom:30px;font-size:13px;pointer-events:none}
 #next{pointer-events:auto;gap:14px}
 #next span{border:1px solid #fff6;border-radius:50%;width:38px;line-height:36px;text-align:center;font-size:17px}
@@ -55,7 +78,7 @@ progress::-webkit-progress-bar{background:#fff5}progress::-webkit-progress-value
 #task p{margin-top:14px}
 #focus{min-height:5em}
 details{border-bottom:1px solid #fff4}
-summary{cursor:pointer;padding:10px 0;list-style:none;font-size:clamp(22px,2vw,32px)}
+summary{cursor:pointer;padding:10px 0;list-style:none;font-size:clamp(18px,1.5vw,24px)}
 summary:after{float:right;content:'+';color:var(--gold)}
 details[open] summary:after{content:'−'}
 details p{padding-bottom:16px;font-size:16px}
@@ -81,30 +104,36 @@ header.open{background:#080e23}
 header{height:68px;background:linear-gradient(#060d23 10%,#060d2399,transparent)}
 .mark{font-size:16px;gap:6px}.mark svg{width:34px}header .tg{font-size:11px;padding:9px 12px;gap:6px;margin-right:4px}header span{font-size:15px}
 section{padding:37svh 6vw 76px;align-items:flex-start}
-article{width:100%}
+article,#start article{width:100%}
+h1{font-size:min(20.5vw,10.5svh);margin:16px 0 .5em}
+#start p{font-size:clamp(15px,4vw,17px)}
+.mark{font-size:15px}
+.tabs button{min-height:44px}
+.tabs{justify-content:flex-start;flex-wrap:wrap;row-gap:0}
 .sky{background-position:68% center}
 .veil{background:linear-gradient(transparent 20%,#050b23e8 55%,#050b23);opacity:1!important}
 .orbit{top:22svh;left:50%;width:32svh}
-h1{font-size:min(22vw,12svh);margin:21px 0 24px}
-h2{font-size:15vw;margin:17px 0}
-label{font-size:9px;letter-spacing:.17em}
-p{font-size:15px}
+
+h2{font-size:13vw;margin:16px 0 20px}
+label{font-size:10px;letter-spacing:.12em}
+p{font-size:16px;line-height:1.55}
 .cta{margin-top:18px;padding:14px 21px;font-size:14px}
 footer{bottom:0;padding-block:10px;background:linear-gradient(transparent,#050b23 55%);font-size:11px}
 #next span{width:28px;line-height:26px}
 progress{width:54px}
 .tabs{gap:14px}.tabs button{font-size:13px}
-dialog{padding:22px}
+dialog{padding:0}
 }
 @media(prefers-reduced-motion:reduce){:root{scroll-behavior:auto}*{transition:none!important}}
 .fallback{position:absolute;inset:0 0 0 44%}
+@media(min-width:741px){.fallback canvas{max-height:43vw}}
 @media(max-width:740px){.fallback{inset:0 0 56%}}
 nav .active{color:var(--gold)}
 .cta span,header .tg span{display:inline-block;position:relative;font-size:0;width:16px;height:16px;transform:rotate(-45deg)}
 .cta span:after,header .tg span:after{content:'';position:absolute;right:1px;top:3px;width:9px;height:9px;border-top:1.5px solid;border-right:1.5px solid;transform:rotate(45deg)}
 .cta span:before,header .tg span:before{content:'';position:absolute;top:7.5px;right:0;width:16px;height:1.5px;background:currentColor}
 #start .cta span{transform:rotate(90deg)}
-h1{line-height:.86}
+
 @media(max-width:740px){header .tg span{scale:.75}.mark{flex-shrink:0}}
 @media(max-width:740px){
 .orbit{width:28svh}
@@ -114,3 +143,7 @@ section{padding-top:39svh;padding-bottom:86px}
 #stage{z-index:1}
 main{mask-image:linear-gradient(transparent 32svh,black 38svh);mask-size:100% 100%;mask-repeat:no-repeat;mask-position:0 var(--scroll,0px)}
 }
+
+@media(max-width:370px){header .tg{font-size:10px;gap:2px;padding:9px}.mark{font-size:14px}.mark svg{width:28px}.tabs{gap:10px}}
+@media(min-width:741px) and (max-width:1000px){.tabs{gap:14px}.tabs button{font-size:14px}}
+@media(max-width:1160px){#start p br{display:none}}
