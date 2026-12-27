@@ -363,3 +363,72 @@ body.folio{--serif:Forum,Georgia,serif;--sans:Onest,Arial,sans-serif;--text:#fff
 .insert-done{border:none;width:100%;border-radius:11px;background:#751e36;color:#ffefce;font:500 16px var(--sans);min-height:46px}
 #morning-insert button:focus-visible{outline:2px solid #a27133;outline-offset:3px}
 @media(max-width:350px){.authority:has(.morning-bell){gap:3px}.almanac-title:has(.morning-bell){font-size:9px}}
+
+/* The blue bookmark opens the three stages of the personal chronology. */
+.life-form{--navy:#233e61;--gold:#aa6c25}
+.life-heading:empty,.life-form [role=status]:empty,.life-results:empty{display:none}
+.life-now{
+  color:#ffedc5;display:grid;grid-template-columns:36% 1fr;align-items:center;
+  padding:18px 12px 5px;gap:14px 8px;isolation:isolate;position:relative;overflow:hidden;
+  background:radial-gradient(ellipse at 10% 15%,#45628450,transparent 65%),linear-gradient(123deg,#0f223b,#223c5a 65%,#101c35);
+  border-radius:6px 14px 6px 14px;box-shadow:inset 0 0 0 4px #12253b,inset 0 0 0 5px #d6b77fa1,0 2px 5px #431f2530
+}
+.life-now::before{
+  content:"";position:absolute;inset:0;z-index:-1;opacity:.15;
+  background:url(mark.svg) right -95px top -130px/310px no-repeat;filter:brightness(2.8) grayscale(1)
+}
+.life-age{
+  display:flex;flex-direction:column;place-items:center;justify-content:center;justify-self:center;
+  width:min(85%,105px);aspect-ratio:1;border-radius:50%;border:1px solid #fbce7a;
+  outline:1px dashed #e7c58f99;outline-offset:4px;box-shadow:inset 0 0 0 3px #17283b,inset 0 0 0 4px #dbb9756b;
+  background:radial-gradient(#324766,#102339)
+}
+.life-age strong{font:400 clamp(40px,12.4vw,56px)/.9 var(--serif)}
+.life-age span,.life-caption small,.life-stage small{font:500 10px/1.4 var(--sans);text-transform:uppercase;letter-spacing:.13em}
+.life-caption h2{font:400 clamp(27px,8.5vw,40px)/1.05 var(--serif);margin:5px 0;color:#fff4d9}
+.life-caption>span{font:450 15px var(--sans)}
+.life-jump{grid-column:1/-1;display:flex;justify-content:center;align-items:center;gap:8px;
+  background:none;border:none;border-top:1px solid #efc17c6e;min-height:46px;
+  font:400 14px var(--sans);color:#fff1d4}
+.life-jump b{font-weight:550;color:#ffda8f}
+.life-jump span{font-size:19px}
+:is(#tab-panel,.leaf-copy) .life-form .data-fold{padding:0;background:transparent;border:none}
+.life-form .data-fold>.pair-form{padding:10px}
+.life-editor,.life-meaning>summary{padding:12px 10px;text-align:center;font:500 15px/1.4 var(--sans);color:var(--navy)}
+.life-editor,.life-about summary,.life-meaning>summary{list-style:none}
+.life-form summary::-webkit-details-marker{display:none}
+.life-editor::after,.life-about summary::after,.life-meaning>summary::after{content:'＋';margin-left:7px}
+.life-form details[open]>:is(.life-editor,.life-meaning>summary,.life-about summary)::after{content:'−'}
+.life-form .data-fold:not([open]){margin:-9px 0}
+.life-form .life-results{display:flex;flex-direction:column;gap:14px}
+.life-line{position:relative;padding-left:27px}
+.life-line::before{content:"";position:absolute;top:13px;bottom:18px;left:10px;width:1px;background:linear-gradient(#9e753f,#c69954,#8a735b61)}
+:is(#tab-panel,.leaf-copy) .life-line .life-group{background:transparent;border:none;border-radius:0;padding:0}
+.life-group+.life-group{margin-top:22px}
+.life-stage{position:relative;padding:0 0 6px 5px;color:var(--navy)}
+.life-stage::before{content:'✦';position:absolute;top:2px;left:-27px;background:var(--navy);color:#f9da97;font:15px/21px Georgia;text-align:center;width:21px;border-radius:50%;box-shadow:0 0 0 2px #f9ead1,0 0 0 3px #aa7945}
+.life-stage h3{font:400 clamp(28px,7.8vw,36px)/1.12 var(--serif);margin:4px 0}
+.life-stage h3 span{font:500 13px var(--sans);letter-spacing:.12em;color:#795436;border:1px solid #aa79456b;border-radius:4px;padding:3px 6px;vertical-align:middle}
+.life-about summary{display:inline-flex;align-items:center;min-height:34px;font:450 14px var(--sans)}
+.life-about p{margin:2px 0 10px;color:var(--muted);font-size:14px}
+:is(#tab-panel,.leaf-copy) .life-line .code-period{position:relative;border:none;background:none;border-radius:0;border-top:1px solid #a88c7154;scroll-margin-top:10px}
+.life-line .code-period::before{content:'';position:absolute;top:19px;left:-22px;width:11px;height:11px;border-radius:50%;box-sizing:border-box;border:1px solid #826b58;background:#faefd9;box-shadow:0 0 0 3px #f9ead6}
+.life-line .code-period.is-past::before{background:#405779;border-color:#405779}
+:is(#tab-panel,.leaf-copy) .life-line .code-period.is-current{border:1px solid #c8984b;border-radius:9px;background:linear-gradient(115deg,#ffe6ab99,#fffbf175);box-shadow:inset 0 0 0 3px #fff3ce80}
+.life-line .code-period.is-current::before{width:15px;height:15px;top:16px;left:-25px;background:radial-gradient(circle at 35% 28%,#fff4c0,#e4aa39 47%,#a85e1a);border-color:#ad7021;box-shadow:0 0 0 3px #fff3cd,0 0 0 4px #bc8a39,0 0 14px #eda33c}
+.life-line .code-period>summary{padding:12px 26px 12px 6px}
+.life-line .is-current>summary{padding-left:10px}
+.life-line .code-period>summary::after{right:8px;color:var(--navy)}
+:is(#tab-panel,.leaf-copy) .life-line .code-period-age{font:500 13px/1.5 var(--sans);color:#755134}
+:is(#tab-panel,.leaf-copy) .life-line .code-period-title{font:500 16px/1.35 var(--sans);color:var(--navy)}
+:is(#tab-panel,.leaf-copy) .life-line .codes-digit{background:none;min-width:0;color:#874b24;font:550 15px var(--sans)}
+.life-line .codes-digit::after{content:"."}
+:is(#tab-panel,.leaf-copy) .life-line .codes-digit{display:inline}
+.life-line .code-period-body{padding:5px 9px 15px}
+.life-meaning{border-top:1px solid var(--line)}
+.life-meaning .story-card{margin-top:10px}
+@media(max-width:365px){
+  .life-now{padding-inline:8px;gap:11px 5px}
+  .life-caption small,.life-stage small{font-size:9px}
+  .life-jump{font-size:13px;gap:5px}
+}

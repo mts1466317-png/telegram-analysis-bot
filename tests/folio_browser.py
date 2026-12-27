@@ -179,7 +179,16 @@ def qa(b, w, h):
     snap('codes')
     check_bookmarks('codes')
     check_leaf(len(order) + 3)
-    p.tap('#codes-form [type=submit]')
+    p.wait_for_selector('#tab-panel .life-now')
+    expected = payload['tabs']['today']['life_stage']
+    assert p.inner_text('#tab-panel .life-age strong') == str(expected['completed_years'])
+    assert p.locator('#tab-panel .data-fold[open], #tab-panel .code-period[open]').count() == 0
+    assert p.locator('#tab-panel .code-period.is-past').count() == expected['active_position'] - 1
+    assert p.locator('#tab-panel .code-period.is-future').count() == 9 - expected['active_position']
+    p.tap('#tab-panel .life-jump')
+    p.wait_for_timeout(600)
+    p.wait_for_selector('#tab-panel .code-period[aria-current=step][open] .codes-task')
+    p.tap('#tab-panel .life-meaning > summary')
     p.wait_for_selector('.codes-summary')
     p.wait_for_timeout(500)
     snap('result')

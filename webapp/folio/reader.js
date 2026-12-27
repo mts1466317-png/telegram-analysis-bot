@@ -305,6 +305,32 @@ window.folio = (() => {
       animateLeaf(stage,back?snapshot(top):old,back,duration);
     });
   }
+  // The API assigns the active position from completed years in Moscow.
+  // Do not derive age bands from the formatted labels or invent a fourth stage.
+  function lifeHeading(result){
+    const current=result?.current_stage;
+    const stage=result?.stages.find(s=>s.stage===current?.stage);
+    const period=stage?.positions.find(p=>p.position===current.active_position);
+    if(!period)return result?'<p class="muted">В хронологии описаны периоды от рождения до 72 лет.</p>':'';
+    const years=current.completed_years;
+    const unit={one:'год',few:'года',many:'лет'}[new Intl.PluralRules('ru').select(years)] || 'лет';
+    return `<section class="life-now">
+      <div class="life-age"><strong>${years}</strong><span>${unit}</span></div>
+      <div class="life-caption"><small>Жизненный этап</small>
+        <h2>${escapeHtml(stage.title)}</h2>
+        <span>${escapeHtml(stage.ages)}</span>
+      </div>
+      <button type="button" class="life-jump">Текущий период <b>${escapeHtml(period.age)}</b><span aria-hidden="true">↓</span></button>
+    </section>`;
+  }
+
+  function lifeLine(result){
+    // Outside the 0–72 age range, all periods are either ahead or behind.
+    const current=result.current_stage?.active_position ??
+      (new Date(result.year,result.month-1,result.day)>new Date()?0:Infinity);
+    const groups=result.stages.map(stage=>renderCodeStage(stage,{timeline:true,activePosition:current})).join('');
+    return `<div class="life-line">${groups}</div>`;
+  }
   function page(){
     if(!active)return;
     const chapter=activeTab==='passport'&&passportChapter!==null;
@@ -335,24 +361,6 @@ window.folio = (() => {
         tabPanel.append(foot);
       }
     }
-    if(activeTab==='codes'){
-      const form=el('codes-form');
-      if(form){
-        const fold=document.createElement('details');
-        fold.className='data-fold';
-        fold.innerHTML='<summary>Данные для расчёта</summary>';
-        form.querySelector('.muted').after(fold);
-        const submit=form.querySelector('button[type=submit]');
-        while(fold.nextElementSibling&&fold.nextElementSibling!==submit)fold.append(fold.nextElementSibling);
-        fold.open=!codesResult;
-        form.addEventListener('input',readCodesForm);
-        new MutationObserver(()=>{
-          if(!el('codes-result')?.querySelector('.codes-summary'))return;
-          fold.open=false;
-          el('codes-result').scrollIntoView({block:'start',behavior:reduced.matches?'auto':'smooth'});
-        }).observe(el('codes-result'),{childList:true});
-      }
-    }
     if(activeTab==='chronicle'){
       const field=el('entry-text');
       if(field){
@@ -363,5 +371,5 @@ window.folio = (() => {
       }
     }
   }
-  return {get active(){return active},get hasBells(){return active && !!insert},updateBells,tabs,setup,switchMode,cover,open,page,turn,clearTurn};
+  return {get active(){return active},get hasBells(){return active && !!insert},updateBells,lifeHeading,lifeLine,tabs,setup,switchMode,cover,open,page,turn,clearTurn};
 })();

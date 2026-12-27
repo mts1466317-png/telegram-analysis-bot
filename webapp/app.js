@@ -2091,17 +2091,18 @@ function codesField(id, label, value, placeholder) {
     </label>`;
 }
 
-function renderCodeStage(stage, { activePosition = null, expanded = false, today = false } = {}) {
+function renderCodeStage(stage, { activePosition = null, expanded = false, today = false, timeline = false } = {}) {
   const copy = codesCopy();
   const en = L.lang === "en";
   const label = today ? (en ? "Current life stage" : "Текущий жизненный этап") : (en ? `Stage ${stage.stage}` : `Этап ${stage.stage}`);
   const rows = (stage.positions || []).map((row) => {
     const current = row.position === activePosition;
+    const state = timeline ? (row.position < activePosition ? " is-past" : " is-future") : "";
     const marks = [];
     if (row.repeated) marks.push(copy.repeated);
     if (row.matches_personal) marks.push(copy.matches);
     const ageNote = row.age_note ? `, ${row.age_note}` : "";
-    return `<details class="code-period${current ? " is-current" : ""}"${current ? " open" : ""}>
+    return `<details class="code-period${current ? " is-current" : state}"${current && !timeline ? " open" : ""}${current && timeline ? ' aria-current="step"' : ""}>
       <summary>
         <span class="code-period-age">${escapeHtml(row.age || "")}${escapeHtml(ageNote)}${current ? ` · ${en ? "Now" : "Сейчас"}` : ""}</span>
         <span class="code-period-title"><span class="codes-digit">${escapeHtml(row.digit)}</span> ${escapeHtml(row.task_title || "")}</span>
@@ -2114,6 +2115,15 @@ function renderCodeStage(stage, { activePosition = null, expanded = false, today
       </div>
     </details>`;
   }).join("");
+  if (timeline) {
+    return `<section class="code-stage-details life-group">
+      <header class="life-stage">
+        <small>${label} · ${escapeHtml(stage.ages)}</small>
+        <h3>${escapeHtml(stage.title)} <span>${escapeHtml(stage.group)}</span></h3>
+        <details class="life-about"><summary>${escapeHtml(stage.block)}</summary>
+          <p>${escapeHtml(stage.curator)}</p></details>
+      </header>${rows}</section>`;
+  }
   return `<details class="code-stage-details${activePosition ? " is-current" : ""}"${expanded ? " open" : ""}>
     <summary class="code-stage-summary">
       <span class="pair-k">${escapeHtml(label)}</span>
@@ -2132,7 +2142,8 @@ function renderCodesResult(result) {
   if (!result) return "";
   const copy = codesCopy();
   const current = result.current_stage;
-  const stages = (result.stages || []).map((stage) => {
+  const timeline = window.folio?.active;
+  const stages = timeline ? "" : (result.stages || []).map((stage) => {
     const active = stage.stage === current?.stage;
     return renderCodeStage(stage, { expanded: active, activePosition: active ? current.active_position : null });
   }).join("");
@@ -2140,7 +2151,7 @@ function renderCodesResult(result) {
     ? `<article class="story-card"><p class="pair-k">${escapeHtml(copy.previous)}</p><h3>${escapeHtml(result.previous.code || "")}</h3><p>${escapeHtml(copy.personal)} ${escapeHtml(result.previous.personal_number)} · ${escapeHtml(result.previous.personal_title || "")}</p></article>`
     : "";
   const rule = String(result.surname_change_rule || "").split(/\n\n+/).map((part) => `<p>${escapeHtml(part)}</p>`).join("");
-  return `<article class="story-card codes-summary">
+  const description = `<article class="story-card codes-summary">
       <p class="pair-k">${escapeHtml(result.last || "")} ${escapeHtml(result.first || "")} ${escapeHtml(result.middle || result.patronymic_used || "")}</p>
       <p class="codes-code">${escapeHtml(result.code || "")}</p>
       <p class="pair-k">${escapeHtml(copy.personal)}</p>
@@ -2151,12 +2162,15 @@ function renderCodesResult(result) {
     ${stages}
     ${previous}
     <article class="story-card"><p class="pair-k">${escapeHtml(copy.changeRule)}</p>${rule}</article>`;
+  if (!timeline) return description;
+  return `${folio.lifeLine(result)}
+    <details class="life-meaning"><summary>Личный код и главная задача</summary>${description}</details>`;
 }
 
 function renderCodesTab() {
   fillCodesFromProfile();
   const copy = codesCopy();
-  return `<form id="codes-form" class="pair-form">
+  const fields = `
       <h2 class="pair-title">${escapeHtml(copy.title)}</h2>
       <p class="muted">${escapeHtml(copy.lead)}</p>
       ${codesField("codes-last", copy.last, codesForm.last, "")}
@@ -2174,7 +2188,24 @@ function renderCodesTab() {
           ${codesField("codes-prev-middle", copy.middle, codesForm.prevMiddle, "")}
         </div>
       </details>
-      <button type="submit" class="btn-primary">${escapeHtml(copy.submit)}</button>
+      <button type="submit" class="btn-primary">${escapeHtml(copy.submit)}</button>`;
+  if (window.folio?.active) {
+    if (codesResult && codesDay !== (reading?.tabs?.today?.date || "")) codesResult = null;
+    const missing = !canCalculateCodes();
+    return `<form id="codes-form" class="pair-form life-form">
+      <div class="life-heading">${folio.lifeHeading(codesResult)}</div>
+      <details class="data-fold"${missing || codesEdited || codesError ? " open" : ""}>
+        <summary class="life-editor">${missing ? "Дополнить данные" : "Уточнить данные"}</summary>
+        <div class="pair-form">
+          <p class="muted">Уточнения действуют только для этого расчёта. Данные паспорта сохранятся без изменений.</p>
+          ${fields}
+        </div>
+      </details>
+      <p id="codes-status" class="muted" role="status">${escapeHtml(codesError)}</p>
+      <div id="codes-result" class="life-results">${renderCodesResult(codesResult)}</div>
+    </form>`;
+  }
+  return `<form id="codes-form" class="pair-form">${fields}
       <p id="codes-status" class="muted">${escapeHtml(codesError)}</p>
       <div id="codes-result">${renderCodesResult(codesResult)}</div>
     </form>`;
@@ -2192,55 +2223,107 @@ function readCodesForm() {
   codesForm.prevMiddle = read("codes-prev-middle");
 }
 
+let codesPending = null;
+let codesDay = "";
+let codesEdited = false;
+
+function canCalculateCodes() {
+  const usable = s => !!s && !/^[-—]$/.test(s);
+  return usable(codesForm.last) && usable(codesForm.first) &&
+    (usable(codesForm.middle) || usable(codesForm.father)) && !!codesForm.date;
+}
+
 function bindCodesForm() {
   const form = document.getElementById("codes-form");
   if (!form) return;
-  form.addEventListener("submit", async (event) => {
-    event.preventDefault();
+  const fold = form.querySelector(".data-fold");
+  const status = form.querySelector("#codes-status");
+  const submit = form.querySelector("button[type=submit]");
+  const copy = codesCopy();
+
+  let revision = 0;
+  if (fold) {
+    form.addEventListener("input", () => {
+      revision++;
+      codesEdited = true;
+      codesError = status.textContent = "";
+      if (codesResult) {
+        codesResult = null;
+        form.querySelector(".life-heading").replaceChildren();
+        form.querySelector("#codes-result").replaceChildren();
+      }
+      readCodesForm();
+    });
+    form.addEventListener("click", event => {
+      if (!event.target.closest(".life-jump")) return;
+      const period = form.querySelector(".code-period.is-current");
+      if (!period) return;
+      period.open = true;
+      period.querySelector("summary").focus({preventScroll:true});
+      period.scrollIntoView({block:"start",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});
+    });
+  }
+
+  async function calculate(automatic) {
+    const submitted = revision;
     readCodesForm();
-    const copy = codesCopy();
-    const status = document.getElementById("codes-status");
-    if (status) status.textContent = copy.wait;
     const body = {
-      last: codesForm.last,
-      first: codesForm.first,
-      middle: codesForm.middle,
-      father_name: codesForm.father,
-      date: codesForm.date,
+      last: codesForm.last, first: codesForm.first, middle: codesForm.middle,
+      father_name: codesForm.father, date: codesForm.date,
     };
     if (codesForm.prevLast || codesForm.prevFirst || codesForm.prevMiddle) {
-      body.previous = {
-        last: codesForm.prevLast,
-        first: codesForm.prevFirst,
-        middle: codesForm.prevMiddle,
-      };
+      body.previous = {last: codesForm.prevLast, first: codesForm.prevFirst, middle: codesForm.prevMiddle};
     }
-    try {
-      const response = await fetch("/api/codes", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
+    const day = reading?.tabs?.today?.date || "";
+    const json = JSON.stringify(body);
+    status.textContent = automatic ? "Собираем хронологию…" : copy.wait;
+    submit.disabled = true;
+    // Reuse an in-flight calculation if the user returns before it completes.
+    if (!codesPending || codesPending.json !== json || codesPending.day !== day) {
+      const request = fetch("/api/codes", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: json,
+      }).then(async response => {
+        const data = await response.json();
+        return response.ok && data.code ? data : {error: data.error || copy.fail};
       });
-      const data = await response.json();
-      if (!response.ok || !data.code) {
-        codesResult = null;
-        codesError = data.error || copy.fail;
-        if (status) status.textContent = codesError;
-        const root = document.getElementById("codes-result");
-        if (root) root.innerHTML = "";
-        return;
-      }
-      codesResult = data;
-      codesError = "";
-      if (status) status.textContent = "";
-      const root = document.getElementById("codes-result");
-      if (root) root.innerHTML = renderCodesResult(data);
-    } catch (err) {
-      console.error(err);
-      codesError = copy.fail;
-      if (status) status.textContent = copy.fail;
+      codesPending = {json, day, request};
     }
+    const pending = codesPending;
+    let data;
+    try {
+      data = await pending.request;
+    } catch {
+      data = {error: L.lang === "ru" ? "Не удалось получить расчёт. Попробуй ещё раз." : copy.fail};
+    } finally {
+      if (codesPending === pending) codesPending = null;
+    }
+    if (!form.isConnected) return;
+    submit.disabled = false;
+    if (submitted !== revision) return;
+    if (data.error) {
+      status.textContent = codesError = data.error;
+      if (fold) fold.open = true;
+      return;
+    }
+    codesResult = data;
+    codesDay = day;
+    codesError = status.textContent = "";
+    form.querySelector("#codes-result").innerHTML = renderCodesResult(data);
+    if (fold) {
+      form.querySelector(".life-heading").innerHTML = folio.lifeHeading(data);
+      form.querySelector(".life-editor").textContent = "Уточнить данные";
+      if (!automatic) {
+        codesEdited = false;
+        fold.open = false;
+        SCREENS.app.scrollTop = 0;
+      }
+    }
+  }
+  form.addEventListener("submit",event=>{
+    event.preventDefault();
+    if (!submit.disabled) calculate(false);
   });
+  if (fold && !codesResult && !codesEdited && !codesError && canCalculateCodes()) calculate(true);
 }
 
 function renderTab(id) {

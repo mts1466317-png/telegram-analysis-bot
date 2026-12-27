@@ -16,8 +16,10 @@ from playwright.sync_api import sync_playwright, expect
 PROFILE = {"last": "Тестовый", "first": "Алексей", "middle": "Иванович", "date": "15.04.1991", "father_name": ""}
 
 
-def check(browser, width, language):
+def check(browser, width, language, missing=False):
     identity, payload = build_case("Тестовый", "Алексей", "Иванович", 15, 4, 1991)
+    if missing:
+        identity["profile"]["fio"] = "Тестовый Алексей"
     identity["locale"] = language
     result = soul_codes.calculate_from_payload(PROFILE)
     stage = soul_codes.current_life_stage(date(1991, 4, 15), result, as_of=date(2026, 12, 26))
@@ -63,7 +65,19 @@ def check(browser, width, language):
             && b.bottom <= a.bottom + 1 && b.height > 0
     }""")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-    page.locator("#codes-form button[type=submit]").click()
+    if missing:
+        expect(page.locator("#codes-father")).to_be_visible()
+        assert not requests
+        page.locator("#codes-father").fill("Иван")
+        result = soul_codes.calculate_from_payload(dict(PROFILE, middle="", father_name="Иван"))
+    if missing or language != "ru":
+        page.locator("#codes-form button[type=submit]").click()
+    if language == "ru":
+        expect(page.locator(".life-now")).to_be_visible()
+        expect(page.locator(".data-fold[open]")).to_have_count(0)
+        expect(page.locator(".life-line .code-period")).to_have_count(9)
+        assert len(requests) == 1
+        page.locator(".life-meaning > summary").click()
     expect(page.locator(".codes-summary .codes-code")).to_have_text(result["code"])
     expect(page.locator(".code-stage-details")).to_have_count(len(result["stages"]))
     assert requests and requests[0]["last"] == PROFILE["last"] and requests[0]["date"] == PROFILE["date"]
@@ -84,5 +98,6 @@ if __name__ == "__main__":
         for language in ("ru", "en"):
             for width in (320, 390, 540):
                 check(browser, width, language)
+        check(browser, 390, "ru", missing=True)
         browser.close()
-    print("6 Life stages browser cases passed (RU/EN, 320–540 px, unchanged /api/codes contract)")
+    print("7 Life stages browser cases passed (RU/EN, 320–540 px, unchanged /api/codes contract)")
