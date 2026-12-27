@@ -13,6 +13,67 @@ window.folio = (() => {
   const seal = '<svg viewBox="0 0 120 120" fill="none" stroke="currentColor" aria-hidden="true">'+
     Array.from({length:32},(_,i)=>'<ellipse transform="rotate('+i*11.25+' 60 60)" cx="60" cy="60" rx="54" ry="39" stroke-width=".5"/>').join('')+
     '<circle cx="60" cy="60" r="35"/><circle cx="60" cy="60" r="32" stroke-dasharray="1 3"/><path d="M29 60Q60 31 91 60Q60 89 29 60Z" stroke-width="2"/><circle cx="60" cy="60" r="13"/><path d="M60 48L63 57L71 60L63 63L60 72L57 63L49 60L57 57Z" fill="currentColor"/></svg>';
+  const bellArt=`<svg width="24" height="24" viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="16" cy="5" r="2"/><path class="bell-body" d="M8 15a8 8 0 0 1 16 0c0 5 1.4 6 3 7.4.9.9.3 2.1-1 2.1H6c-1.3 0-1.9-1.2-1-2.1C6.6 21 8 20 8 15Z"/>
+    <path d="M13.5 27q2.5 4 5 0"/><path class="bell-rays" d="M3.5 12Q4 8 7 6M28.5 12Q28 8 25 6"/>
+  </svg>`;
+  let insert;
+  function createInsert(){
+    if(!window.HTMLDialogElement || !HTMLDialogElement.prototype.showModal)return;
+    insert=document.createElement('dialog');
+    insert.id='morning-insert';
+    insert.setAttribute('aria-labelledby','morning-title');
+    insert.innerHTML=`<button class="insert-close" type="button" aria-label="Закрыть">×</button>
+      <div class="insert-mark">${bellArt}</div>
+      <div class="insert-office">Небесная канцелярия</div>
+      <h2 id="morning-title">Утреннее послание</h2>
+      <p>Каждое утро получай в Telegram свой персональный ритм дня.</p>
+      <div class="insert-setting">
+        <div><b>Уведомления</b><small>Ежедневно в 09:00 по Москве</small></div>
+        <button type="button" class="notify-switch" role="switch" aria-label="Утренние уведомления" aria-checked="false"><span class="notify-knob"></span></button>
+      </div>
+      <div class="insert-feedback" role="status"></div>
+      <button type="button" class="insert-done">Готово</button>`;
+    document.body.append(insert);
+    bindMorningNotes(insert);
+    insert.querySelector('.insert-close').onclick=insert.querySelector('.insert-done').onclick=()=>insert.close();
+    insert.addEventListener('click',event=>{
+      if(event.target!==insert)return;
+      const r=insert.getBoundingClientRect();
+      if(event.clientX<r.left || event.clientX>r.right || event.clientY<r.top || event.clientY>r.bottom)insert.close();
+    });
+    insert.addEventListener('close',syncTelegramBack);
+  }
+  function updateBells(on,error){
+    if(!insert)return;
+    document.querySelectorAll('.morning-bell').forEach(button=>{
+      button.dataset.on=String(on);
+      button.setAttribute('aria-label','Утренние уведомления '+(on?'включены':'выключены')+'. Настроить');
+    });
+    insert.querySelector('.notify-switch').disabled=savingMorningNotes;
+    insert.querySelector('.insert-feedback').textContent=error || (savingMorningNotes?'Сохраняем…':on?'Уведомления включены':'Уведомления выключены');
+  }
+  function mountBell(parent){
+    if(!insert || !parent)return;
+    const button=document.createElement('button');
+    button.type='button';
+    button.className='morning-bell';
+    button.setAttribute('aria-haspopup','dialog');
+    button.setAttribute('aria-controls',insert.id);
+    button.innerHTML=bellArt;
+    parent.append(button);
+    updateBells(morningNotesOn());
+    button.onclick=()=>{
+      if(opening || insert.open)return;
+      clearTurn();
+      insert.querySelector('.notify-switch').setAttribute('aria-checked',String(morningNotesOn()));
+      insert.showModal();
+      syncTelegramBack();
+      try {
+        if(!reduced.matches && tg?.isVersionAtLeast?.('6.1'))tg.HapticFeedback?.impactOccurred?.('light');
+      } catch { /* Older Telegram clients */ }
+    };
+  }
   function setSize(n) {
     document.body.style.setProperty('--reading', n+'px');
     el('folio-size').textContent='Аа';
@@ -21,6 +82,7 @@ window.folio = (() => {
   }
   function setup(){
     if(L.lang!=='ru')return;
+    createInsert();
     window.addEventListener('resize',clearTurn);
     reduced.addEventListener?.('change',clearTurn);
     const button=document.createElement('button');
@@ -69,6 +131,7 @@ window.folio = (() => {
         <span class="leaves">${seal}</span><span class="face"><span class="foil"></span></span>
        </span>
       </button>`);
+    mountBell(card.querySelector('.authority'));
     const volume=card.querySelector('.volume');
     volume.onclick=()=>playBookOpen('passport');
     volume.onpointermove=e=>{
@@ -255,6 +318,7 @@ window.folio = (() => {
       chapters=[...tabPanel.querySelectorAll('[data-chapter]')].map(b=>({index:+b.dataset.chapter,title:b.querySelector('.toc-title').textContent}));
     }
     printLeaf(chapter);
+    if(activeTab==='today')mountBell(tabPanel.querySelector('.almanac-title'));
     if(chapter){
       const i=chapters.findIndex(row=>row.index===passportChapter);
       const next=chapters[i+1];
@@ -299,5 +363,5 @@ window.folio = (() => {
       }
     }
   }
-  return {get active(){return active},tabs,setup,switchMode,cover,open,page,turn,clearTurn};
+  return {get active(){return active},get hasBells(){return active && !!insert},updateBells,tabs,setup,switchMode,cover,open,page,turn,clearTurn};
 })();

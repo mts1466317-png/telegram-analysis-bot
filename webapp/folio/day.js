@@ -59,7 +59,7 @@ window.dayLeaf = (() => {
     </section>
     <section class="day-reading"><h2 class="pair-title">${escapeHtml(today.headline||'')}</h2>
       ${day}${observe()}</section>
-    ${stage}${other.map(card).join('')}${morningNotesRow()}`;
+    ${stage}${other.map(card).join('')}${window.folio?.hasBells?"":morningNotesRow()}`;
   }
 
   function bind(){

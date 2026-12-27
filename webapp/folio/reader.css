@@ -305,3 +305,61 @@ body.folio{--serif:Forum,Georgia,serif;--sans:Onest,Arial,sans-serif;--text:#fff
   .almanac-title{letter-spacing:.1em}
   .lunar-dial{font-size:11.5px}
 }
+
+/* Both bells open the same paper insert. */
+#cover-notes[hidden]{display:none}
+.authority:has(.morning-bell){gap:7px}
+.morning-bell{
+  position:relative;display:grid;place-items:center;flex:none;
+  width:44px;height:44px;padding:0;border:0;border-radius:50%;
+  background:none;color:#efcc8a;touch-action:manipulation
+}
+.morning-bell::before{
+  content:"";position:absolute;inset:5px;border-radius:inherit;border:1px solid #efca894d;
+  background:radial-gradient(#d1ab6b23,#0a0e250f)
+}
+.morning-bell svg{position:relative;transition:transform .2s}
+.morning-bell:active svg{transform:rotate(-12deg)}
+.morning-bell .bell-rays,.insert-mark .bell-rays{display:none}
+.morning-bell[data-on=true] svg{color:#ffe09b;filter:drop-shadow(0 0 6px #ffb62e9c)}
+.morning-bell[data-on=true] .bell-body{fill:currentColor}
+.morning-bell[data-on=true] .bell-rays{display:block}
+.almanac-title:has(.morning-bell){position:relative;gap:0;min-height:26px;padding:0 30px}
+.almanac-title:has(.morning-bell)::after{display:none}
+.almanac-title:has(.morning-bell)::before{position:absolute;left:10px;font-size:22px}
+.almanac-title .morning-bell{position:absolute;right:-4px;top:50%;transform:translateY(-50%);letter-spacing:0}
+#morning-insert{
+  position:fixed;inset:0;margin:auto;width:min(368px,calc(100% - 30px));max-width:none;
+  max-height:calc(100% - var(--edge) - var(--safe) - 24px);overflow:auto;overscroll-behavior:contain;
+  border:1px solid #cfad80;border-radius:5px 15px 6px 15px;
+  color:#492733;text-align:center;padding:26px clamp(20px,6vw,30px) 22px;
+  background:linear-gradient(115deg,#f9d6c26e,transparent 58%),url(stock.webp) center/320px,#fff1da;
+  box-shadow:inset 0 0 0 5px #f8e9d5,inset 0 0 0 6px #b581578a,0 22px 62px #13021380
+}
+#morning-insert::backdrop{background:#0c0619a3;backdrop-filter:blur(4px)}
+#morning-insert[open]{animation:unseal .26s ease-out}
+@keyframes unseal{from{opacity:0;transform:translateY(15px) rotate(-1deg)}to{opacity:1;transform:none}}
+.insert-close{
+  position:absolute;top:8px;right:8px;width:44px;height:44px;background:none;border:0;
+  color:#782039;font:400 26px/1 var(--sans)
+}
+.insert-mark{
+  display:grid;place-items:center;width:54px;height:54px;color:#ffe4a5;margin:0 auto 15px;
+  background:radial-gradient(circle at 35% 20%,#942d40,#581025);border-radius:50%;
+  border:2px solid #e3b574;outline:1px solid #893741;outline-offset:2px
+}
+.insert-mark svg{width:31px;height:31px}
+.insert-office{letter-spacing:.14em;text-transform:uppercase;font:550 10px var(--sans);color:#865536}
+#morning-title{font:400 clamp(27px,7.5vw,34px)/1.1 var(--serif);margin:9px 0;color:#6d1932}
+#morning-insert p{margin:0 0 19px;font:400 15px/1.55 var(--sans)}
+.insert-setting{display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;padding:14px 0;border-block:1px solid #8734423d}
+.insert-setting b{font:550 16px var(--sans)}
+.insert-setting small{display:block;font:400 13px/1.4 var(--sans);color:#725254;margin-top:4px}
+.insert-setting .notify-switch{background:#ad9584;flex:none}
+.insert-setting .notify-switch::after{content:"";position:absolute;inset:-7px -3px}
+.insert-setting .notify-switch[aria-checked=true]{background:#80203a}
+.insert-setting .notify-switch:disabled{opacity:.65}
+.insert-feedback{font:450 13px/1.45 var(--sans);color:#732039;margin:12px 0 16px}
+.insert-done{border:none;width:100%;border-radius:11px;background:#751e36;color:#ffefce;font:500 16px var(--sans);min-height:46px}
+#morning-insert button:focus-visible{outline:2px solid #a27133;outline-offset:3px}
+@media(max-width:350px){.authority:has(.morning-bell){gap:3px}.almanac-title:has(.morning-bell){font-size:9px}}

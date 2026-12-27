@@ -28,7 +28,11 @@ def route(r, user=None):
     elif path == '/webapp/data/123':
         r.fulfill(json=person)
     elif path == '/webapp/data/123/notifications':
-        r.fulfill(json={'ok': True})
+        assert req.method == 'POST'
+        enabled = req.post_data_json['enabled']
+        assert isinstance(enabled, bool)
+        person['notifications_enabled'] = enabled
+        r.fulfill(json={'ok': True, 'enabled': enabled})
     elif path.startswith('/webapp'):
         file = ROOT / 'webapp' / (path[8:] or 'index.html')
         if file.is_file():
@@ -60,6 +64,24 @@ def qa(b, w, h):
         assert p.evaluate('document.querySelector(".screen:not(.hidden)").scrollWidth <= document.querySelector(".screen:not(.hidden)").clientWidth')
         print(name, p.evaluate('()=>{const a=document.querySelector(".screen:not(.hidden)");return [a.scrollWidth-a.clientWidth,a.scrollTop,a.scrollHeight]}'))
     snap('cover')
+    initial = person.get('notifications_enabled') is True
+    def check_bells(on):
+        expected = str(on).lower()
+        assert p.locator('.morning-bell').count()
+        assert p.locator('.morning-bell:not([data-on="' + expected + '"])').count() == 0
+    check_bells(initial)
+    p.tap('.authority .morning-bell')
+    assert '09:00' in p.inner_text('#morning-insert')
+    p.tap('#morning-insert .notify-switch')
+    p.wait_for_selector('#morning-insert .notify-switch:enabled')
+    p.tap('.insert-done')
+    p.reload()
+    p.wait_for_selector('.authority .morning-bell')
+    check_bells(not initial)
+    p.tap('.authority .morning-bell')
+    p.evaluate('window.back()')
+    assert not p.locator('#morning-insert').is_visible()
+    assert p.locator('#screen-cover').is_visible()
     p.tap('#open-passport-btn')
     p.wait_for_selector('#tab-panel .id-card')
     if w == 390:
@@ -126,7 +148,8 @@ def qa(b, w, h):
     for card in payload['tabs']['today']['cards']:
         assert card['focus'] in p.inner_text('#tab-panel')
     assert p.locator('#tab-panel time').get_attribute('aria-label') == payload['tabs']['today']['date']
-    assert p.locator('#tab-panel > .notify-row:last-child').count() == 1
+    assert p.locator('.notify-row').count() == 0
+    check_bells(not initial)
     note = 'Моё наблюдение <утро> & вечер'
     p.tap('#tab-panel .day-note summary')
     p.fill('#tab-panel .day-form textarea', note)
@@ -140,7 +163,16 @@ def qa(b, w, h):
     p.tap('[data-tab=today]')
     check_bookmarks('today')
     check_leaf(len(order) + 2)
-    p.tap('#tab-panel .notify-switch')
+    p.tap('#tab-panel .morning-bell')
+    p.route('**/data/123/notifications', lambda r: r.fulfill(status=503), times=1)
+    p.tap('#morning-insert .notify-switch')
+    p.wait_for_selector('.insert-feedback:has-text("Не сохранилось")')
+    check_bells(not initial)
+    p.tap('#morning-insert .notify-switch')
+    p.wait_for_selector('#morning-insert .notify-switch:enabled')
+    check_bells(initial)
+    p.tap('.insert-close')
+    assert p.locator('#tab-panel .almanac').is_visible()
     p.tap('#tab-panel .code-stage-summary')
     snap('stage')
     p.tap('[data-tab=codes]')

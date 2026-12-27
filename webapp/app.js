@@ -240,7 +240,7 @@ function syncTelegramBack() {
   const back = tg?.BackButton;
   if (!back) return;
   const inApp = SCREENS.app && !SCREENS.app.classList.contains("hidden");
-  if (inApp) back.show();
+  if (inApp || document.getElementById("morning-insert")?.open) back.show();
   else back.hide();
 }
 
@@ -327,6 +327,8 @@ function playBookOpen(nextId) {
 }
 
 function goBack() {
+  const insert = document.getElementById("morning-insert");
+  if (insert?.open) return insert.close();
   if (SCREENS.app?.classList.contains("hidden")) return;
   if (activeTab === "passport" && passportChapter !== null) {
     const prev = passportReturn;
@@ -491,6 +493,7 @@ function morningNotesRow() {
 }
 
 function paintMorningNotes(on, label) {
+  window.folio?.updateBells(on, label);
   const word = label || (on ? L.notifyOn : L.notifyOff);
   document.querySelectorAll(".notify-switch").forEach((button) => {
     button.setAttribute("aria-checked", on ? "true" : "false");
@@ -504,14 +507,13 @@ let savingMorningNotes = false;
 async function setMorningNotes(enabled) {
   if (savingMorningNotes) return;
   const previous = morningNotesOn();
-  if (contentData) contentData.notifications_enabled = enabled;
-  paintMorningNotes(enabled);
   if (!effectiveUid) {
-    if (contentData) contentData.notifications_enabled = previous;
     paintMorningNotes(previous, L.notifyFail);
     return;
   }
   savingMorningNotes = true;
+  paintMorningNotes(enabled);
+  let failed = false;
   try {
     const response = await fetch(`data/${effectiveUid}/notifications`, {
       method: "POST",
@@ -519,12 +521,13 @@ async function setMorningNotes(enabled) {
       body: JSON.stringify({ enabled }),
     });
     if (!response.ok) throw new Error("save failed");
+    if (contentData) contentData.notifications_enabled = enabled;
   } catch (err) {
+    failed = true;
     console.error(err);
-    if (contentData) contentData.notifications_enabled = previous;
-    paintMorningNotes(previous, L.notifyFail);
   } finally {
     savingMorningNotes = false;
+    paintMorningNotes(morningNotesOn(), failed ? L.notifyFail : "");
   }
 }
 
@@ -2353,7 +2356,8 @@ function renderCover() {
   renderCoverToday();
   const notes = document.getElementById("cover-notes");
   if (notes) {
-    notes.innerHTML = morningNotesRow();
+    notes.hidden = !!window.folio?.hasBells;
+    notes.innerHTML = notes.hidden ? "" : morningNotesRow();
     bindMorningNotes(notes);
   }
   const menu = document.getElementById("cover-sections");
