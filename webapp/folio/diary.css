@@ -212,3 +212,25 @@
 @media(max-height:740px){
   .dj-home .ow-space{width:min(100%,max(270px,46vh))}
 }
+
+/* Body guide */
+#journal .bs-help{font:500 clamp(12px,3.4vw,15px) Onest,sans-serif;color:#fff1c7;width:100%;border:1px solid #d6ae6966;border-radius:24px;background:#1f234499}
+.bs-map{position:relative;width:min(100%,380px);aspect-ratio:320/376;margin:auto}
+.bs-map svg{width:100%;height:100%;display:block}
+#journal .bs-map button{position:absolute;transform:translate(-50%,-50%);width:28%;color:#fff1c7;font:clamp(14px,4vw,17px) Onest,sans-serif}
+#journal .bs-map .bs-zone{background:#171931ef;border:1px solid #d2a75b99;border-radius:24px}
+#journal .bs-map button[aria-pressed=true]{background:#f4d397;color:#49162b}
+#journal .bs-map .bs-dot{width:10%;min-width:26px;min-height:26px;height:7%;border-radius:50%;box-shadow:0 0 12px #ffe49377;animation:bs-breathe 3.2s ease-in-out infinite alternate}
+.bs-intro{display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 30% 100%,#484569,#171932);border:3px double #cb9e57;border-radius:16px;color:#ffedc3;padding:8px 12px;gap:10px;margin-bottom:16px}
+.bs-intro .dj-friend{width:74px;flex:none}
+#journal .bs-option{display:flex;align-items:center;text-align:left;gap:14px;color:var(--wine);font:25px Forum,serif}
+.bs-option i{width:30px;height:30px;border-radius:50%;background:radial-gradient(circle at 33% 24%,#fff,var(--tone) 38%,#351535);flex:none}
+#journal .bs-option small{display:block;font:14px/1.4 Onest,sans-serif;color:#664756}
+@keyframes bs-breathe{to{box-shadow:0 0 20px #ffe493cc}}
+@media(prefers-reduced-motion:reduce){#journal .bs-map .bs-dot{animation:none}}
+.bs-intro span{overflow-wrap:anywhere}
+@media(max-height:700px){
+  #journal main.dj-home{padding-top:6px}
+  .dj-home .ow-switch{margin:2px auto 6px}
+  #journal .dj-modes .dj-choice{padding:7px 2px;margin-top:6px}
+}
