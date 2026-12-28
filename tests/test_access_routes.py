@@ -924,6 +924,9 @@ def test_diary_reminder_rechecks_subscriptions(monkeypatch):
                           bot=SimpleNamespace(send_message=send))
     asyncio.run(server.diary_reminders.evening(ctx))
     send.assert_awaited_once()
+    buttons = send.await_args.kwargs['reply_markup'].inline_keyboard
+    assert buttons[0][0].web_app.url == ctx.job.data
+    assert buttons[1][0].web_app.url == ctx.job.data + '&gratitude=1'
     assert send.await_args.kwargs['chat_id'] == OWNER
 
 

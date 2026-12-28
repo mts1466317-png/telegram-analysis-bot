@@ -39,9 +39,10 @@ def preference(uid, enabled=None):
 
 async def evening(context):
     day = datetime.now(MSK).date()
-    markup = InlineKeyboardMarkup([[InlineKeyboardButton(
-        "Исследовать свой день", web_app=WebAppInfo(url=context.job.data)
-    )]])
+    markup = InlineKeyboardMarkup([
+        [InlineKeyboardButton("Исследовать свой день", web_app=WebAppInfo(url=context.job.data))],
+        [InlineKeyboardButton("Задание дня", web_app=WebAppInfo(url=f"{context.job.data}&gratitude=1"))],
+    ])
     try:
         rows = await asyncio.to_thread(_query, "SELECT telegram_user_id FROM soul_diary_reminder WHERE last_sent IS DISTINCT FROM %s", (day,))
     except Exception:
@@ -54,7 +55,7 @@ async def evening(context):
                 WHERE telegram_user_id=%s AND last_sent IS DISTINCT FROM %s RETURNING telegram_user_id""", (day, uid, day)):
                 continue
             await context.bot.send_message(chat_id=uid, text=(
-                "✦ Небесная канцелярия\n\nКак прошёл твой день? Если хочется, удели пару минут себе."
+                "✦ Небесная канцелярия\n\nКак прошёл твой день? Вспомни одну маленькую деталь, которую хочется сохранить. За что сегодня хочется сказать спасибо?"
                 "\n\nОтключить напоминание можно в дневнике."
             ), reply_markup=markup)
         except Exception as exc:

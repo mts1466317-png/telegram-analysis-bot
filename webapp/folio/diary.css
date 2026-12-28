@@ -375,3 +375,14 @@
 .pr-summary,#journal blockquote{text-align:left;border-left:2px solid #a87436;padding:9px 12px;margin:12px 0;background:#fff5df88}
 #journal .pr-summary p{white-space:pre-wrap;margin:5px 0}
 #journal [data-do=prSave]:disabled{opacity:.55}
+
+/* Daily gratitude */
+.dj-launch .gt-link,#journal .gt-link{display:flex;align-items:center;width:100%;margin:12px 0 4px;padding:10px 16px;gap:14px;text-align:left;border:1px solid #a77c40;border-radius:12px;background:linear-gradient(115deg,#fff6d9bb,#e7c3814d);color:#621b2a;font:24px/1.15 Forum,serif;box-shadow:inset 0 0 0 3px #fff6d772}
+.gt-link i{display:grid;place-items:center;width:44px;height:44px;flex:none;background:radial-gradient(#986031,#50132b 70%);border-radius:50%;box-shadow:0 0 0 1px #c7974e,inset 0 0 0 3px #661b30,inset 0 0 0 4px #dfb167;font:28px Forum,serif;color:#ffe5a7}
+.gt-link span{flex:1}
+.dj-launch .gt-link small,#journal .gt-link small{display:block;font:11px/1.6 Onest,sans-serif;text-transform:uppercase;letter-spacing:.09em}
+#journal .gt-card p{font:22px/1.25 Forum,serif;margin:8px 0;text-wrap:balance}
+.gt-card .dj-friend{max-width:128px}
+#journal .gt-note{white-space:pre-wrap;text-align:left;font:22px/1.25 Forum,serif}
+#journal .gt-entry small{text-transform:none}
+#journal .gt-entry:after{margin-top:-25px}

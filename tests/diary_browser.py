@@ -47,6 +47,11 @@ def check(browser, width, draft_test=False):
         p.fill(f'#journal [data-field="{k}"]',v)
     p.goto('https://mini.test/webapp?tab=today')
     p.click('#tab-panel .dj-invite')
+    if draft_test=='gratitude':
+        check_gratitude(p,click,errors)
+        print('PASS gratitude',width)
+        p.close()
+        return
     if draft_test=='insights':
         check_insights(p,click,errors)
         print('PASS insights',width)
@@ -538,6 +543,63 @@ def check_draft(p,click,fill,errors,returns):
     assert not errors,errors
 
 
+def check_gratitude(p,click,errors):
+    key='soul-journal:v1:123:gratitude-v1'
+    def read():
+        return p.evaluate("k=>JSON.parse(localStorage.getItem(k))",key)
+    click('close')
+    p.click('#tab-panel .gt-link')
+    today=p.inner_text('#journal h2')
+    click('gtSwap')
+    alt=p.inner_text('#journal h2')
+    assert alt!=today
+    click('gtWrite')
+    p.fill('#gtNote','секрет <b>утро</b>')
+    click('gtSave')
+    assert p.inner_text('.gt-note')=='секрет <b>утро</b>'
+    assert not p.locator('.gt-note b').count()
+    assert len(read())==1 and not p.evaluate("localStorage.getItem('soul-journal:v1:123')")
+    click('close')
+    p.goto('https://mini.test/webapp?view=folio&tab=today&diary=1&gratitude=1')
+    p.wait_for_selector('#journal .gt-note')
+    assert p.inner_text('#journal h2')==alt
+    click('gtWrite')
+    p.fill('#gtNote','секрет 2')
+    click('gtSave')
+    assert len(read())==1
+    click('home')
+    click('sky')
+    p.locator('[data-do^="gtMonth:"]').click()
+    p.locator('.gt-entry').click()
+    assert p.inner_text('.gt-note')=='секрет 2'
+    click('back')
+    assert p.locator('.gt-entry').count()==1
+    p.locator('.gt-entry').click()
+    p.once('dialog',lambda d:d.accept())
+    click('gtDelete')
+    assert not read()
+    click('gratitude')
+    assert p.inner_text('#journal h2')==today
+    click('gtWrite')
+    click('gtSave')
+    assert len(read())==1 and not p.locator('.gt-note').count()
+    click('close')
+    saved_day=next(iter(read()))
+    p.clock.set_fixed_time(saved_day+'T21:01:00Z')
+    p.reload()
+    p.wait_for_selector('#journal [data-do=gtWrite]')
+    assert p.inner_text('#journal h2')!=today
+    click('gtWrite')
+    click('gtSave')
+    assert len(read())==2
+    p.clock.set_fixed_time(saved_day+'T12:00:00Z')
+    p.evaluate("k=>localStorage.removeItem(k)",key)
+    p.reload()
+    p.wait_for_selector('#journal [data-do=gtWrite]')
+    assert p.inner_text('#journal h2')==today
+    assert not errors,errors
+
+
 def check_insights(p,click,errors):
     click('insights')
     assert 'пока нет записей' in p.inner_text('.mi-panel')
@@ -629,6 +691,7 @@ def check_stories(p,click,errors):
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH','/usr/bin/chromium'),args=['--no-sandbox'])
     for width in (390,320,640):
+        check(browser,width,'gratitude')
         check(browser,width,'insights')
         check(browser,width)
         check(browser,width,True)

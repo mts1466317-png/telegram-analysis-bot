@@ -10,15 +10,6 @@ window.diary = (() => {
     ['Покой','#fff9ec','Нейтральное состояние']
   ];
   const spheres=['Тело и здоровье','Удовольствие','Работа и финансы','Отношения','Творчество','Познание','Духовность'];
-  const practices=[
-    'Если тебе комфортно, закрой глаза на несколько секунд. Открой их и заметь одну деталь вокруг, которой ты сегодня ещё не замечал.',
-    'Вспомни маленькое проявление заботы. Что тебе захотелось сделать в ответ?',
-    'Прислушайся к самому далёкому звуку, который можешь различить. Что изменилось за эту минуту?',
-    'Какое желание ты сегодня отложил? Хочется ли тебе дать ему немного времени завтра?',
-    'Вспомни момент, когда ты позволил себе остановиться. Что ты заметил?',
-    'Что сегодня получилось по-своему, даже если ты планировал иначе?',
-    'Сделай глоток воды. Заметь температуру, вкус и то, как меняются ощущения.'
-  ];
   const awards=[[7,'Первое созвездие'],[30,'Наблюдатель'],[90,'Исследователь'],[180,'Хранитель опыта'],[365,'Год знакомства с собой']];
   const esc=s=>escapeHtml(String(s??''));
   const dateKey=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Moscow'});
@@ -148,6 +139,8 @@ window.diary = (() => {
   }
   let box, entries, draft, quickPick=false, page, month, day, selected, previous, reminder=null;
   const own=()=>!dataParam && tg?.initData && tgUserId===effectiveUid;
+  const gratitude=window.gratitudeGuide({key,dateKey,dateText,frame,button,esc,companion,home,sky,status:s=>status(s)});
+  let dailyArrival=new URLSearchParams(location.search).get('gratitude')==='1';
   function mount(tab){
     const target=tabPanel.querySelector(tab==='today'?'.almanac':'#chronicle-form');
     if(!target || !['today','chronicle'].includes(tab))return;
@@ -160,6 +153,7 @@ window.diary = (() => {
     const done=state==='bright';
     const evening=msUntilAppDay()<21600000;
     div.innerHTML=button('home',image+`<span><small>Дневник осознанности</small>${done?'Звезда дня зажглась':state==='return'?'Рад снова тебя видеть':evening?'Как прошёл твой день?':'Что ты сейчас ощущаешь?'}</span><b>›</b>`,'dj-invite')+
+      (tab==='today'?gratitude.link():'')+
       (tab==='chronicle'?button('sky','✧　Моя Вселенная　→','dj-sky-link')+'<h3>События</h3>':'');
     div.onclick=e=>{const a=e.target.closest('button');if(a)open(a.dataset.do);};
     target.insertAdjacentElement(tab==='today'?'afterend':'beforebegin',div);
@@ -171,7 +165,7 @@ window.diary = (() => {
     box.setAttribute('aria-label','Дневник осознанности');
     document.body.append(box);
     box.oncancel=e=>{e.preventDefault();back();};
-    box.onclose=()=>{practice=null;insightOpen=[];light=null;stopObservation?.();box.remove();box=null;entries=[];mount(activeTab);};
+    box.onclose=()=>{gratitude.clear();practice=null;insightOpen=[];light=null;stopObservation?.();box.remove();box=null;entries=[];mount(activeTab);};
     box.onclick=click;
     box.onpointermove=look;
     box.onpointerdown=look;
@@ -185,7 +179,9 @@ window.diary = (() => {
     try{useList=localStorage.getItem(viewKey())==='list';}catch{}
     try{entries=read();}catch{frame('error','Записи недоступны','Проверь доступ к памяти устройства.');return;}
     restore();
-    if(arrival)openArrival();else if(start==='sky')sky();else home();
+    if(arrival)openArrival();
+    else if(start==='gratitude'||dailyArrival){dailyArrival=false;gratitude.open('home');}
+    else if(start==='sky')sky();else home();
     if(own())preference();
   }
   function frame(id,title,body,step=''){
@@ -426,6 +422,7 @@ window.diary = (() => {
         ${button('daily','День целиком <small>Несколько эмоций</small>','dj-choice')}
       </div>
       ${count?button('today','Записи за сегодня · '+count,'dj-outline'):''}
+      ${gratitude.link()}
       ${insightLink()}
       ${practiceMenu()}
       ${school?.link()||''}
@@ -972,7 +969,7 @@ window.diary = (() => {
       ${hasPath(row)?'<details open class="iq-history"><summary>От желания к результату</summary>'+pathSummary(row)+'</details>':''}
       ${inquiry.link(row)}
       ${reminderLink(row)}
-      <div class="dj-card"><h3>Практика дня</h3>${practices[Math.floor(Date.parse(day)/86400000)%practices.length]}</div>
+      ${gratitude.link()}
       ${button('again',day===dateKey()?'Разобрать ещё один момент':'Новый момент за сегодня','dj-outline')}${button('sky','Моя Вселенная','dj-gold')}${button('today','Мои записи','dj-quiet')}`);
     try{if(!matchMedia('(prefers-reduced-motion:reduce)').matches)tg?.HapticFeedback?.impactOccurred?.('light');}catch{}
   }
@@ -1120,7 +1117,7 @@ window.diary = (() => {
     const next=awards.find(([n])=>n>all.length);
     const last=awards.filter(([n])=>n<=all.length).pop();
     const title=dateText(month+'-01',{month:'long',year:'numeric'});
-    const months=[...new Set([month,...(school?.months()||[]),...all.map(d=>d.slice(0,7)),dateKey().slice(0,7)])].sort();
+    const months=[...new Set([month,...gratitude.months(),...(school?.months()||[]),...all.map(d=>d.slice(0,7)),dateKey().slice(0,7)])].sort();
     const index=months.indexOf(month);
     const stars=days.map((d,i)=>({d,x:days.length<4?50+(i-(days.length-1)/2)*26:12+(Math.floor(i/4)%2?3-i%4:i%4)*25,y:34+Math.floor(i/4)*77+Math.sin(i*2)*12}));
     const h=Math.ceil(days.length/4)*77+12;
@@ -1132,6 +1129,7 @@ window.diary = (() => {
       </div><p>Звёзд дневника за всё время · ${all.length}${last?' · '+last[1]:''}</p>
       ${next?'<small>'+next[1]+' · '+all.length+' из '+next[0]+'</small>':''}
       ${next?'<progress class="es-meter" aria-label="Звёзды дневника" max="'+next[0]+'" value="'+all.length+'"></progress>':''}
+      ${gratitude.archiveLink(month)}
       ${insightLink()}
       ${school?.achievements(month)||''}
       ${days.length?stats(days):''}${button('home','В дневник','dj-gold')}`);
@@ -1187,6 +1185,7 @@ window.diary = (() => {
   }
   function back(){
     if(!box?.open)return false;
+    if(gratitude.back(page))return true;
     if(page==='insights'){if(insightOrigin==='sky')sky();else home();return true;}
     if(page==='day'&&previous==='insights'){insights(true);return true;}
     if(page==='practice'){if(practice.n)practiceStep(practice.n-1);else leavePractice();return true;}
@@ -1220,6 +1219,7 @@ window.diary = (() => {
     if(!btn)return;
     const [a,v,num]=btn.dataset.do.split(':'), i=Number(v);
     const e=draft?.emotions.find(x=>x.id===selected);
+    if(gratitude.handle(a,v,page))return;
     if(inquiry.handle(a,i,page))return;
     if(a==='heart'||a==='ground'){
       const entry=page==='home'?null:e;
