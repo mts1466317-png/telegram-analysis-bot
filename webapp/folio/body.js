@@ -1,5 +1,5 @@
 // Atlas §5.1.1–3 and §4.4. Body locations are observations, never classifiers.
-window.bodyGuide = ({frame,button,home,palette,companion,esc,finish}) => {
+window.bodyGuide = ({key,status,frame,button,home,palette,companion,esc,finish}) => {
   const zones=[
     ['Голова',160,44,53,34],['Горло',160,76,267,70],
     ['Плечи',121,91,53,105],['Грудь',166,119,267,132],
@@ -37,7 +37,26 @@ window.bodyGuide = ({frame,button,home,palette,companion,esc,finish}) => {
         <button tabindex="-1" aria-hidden="true" class="bs-dot" style="left:${x/3.2}%;top:${y/3.76}%" data-do="bzone:${i}"></button>`).join('')}
       </div></div>`;
   }
+  const storageKey=()=>key()+':body-draft-v1';
+  function pending(){
+    try{return JSON.parse(localStorage.getItem(storageKey())||'null');}catch{return null;}
+  }
+  function clear(){
+    try{localStorage.removeItem(storageKey());}catch{status('Не удалось удалить черновик наблюдения.');}
+  }
+  function persist(){
+    try{localStorage.setItem(storageKey(),JSON.stringify({zone,marks,impulse,part,custom}));}
+    catch{status('Не удалось сохранить наблюдение на устройстве.');}
+  }
   function show(n){
+    render(n);
+    if(zone!==null){
+      const main=document.querySelector('#journal main');
+      main.querySelector('[role=status]').insertAdjacentHTML('beforebegin',button('bdiscard','Удалить черновик наблюдения','dj-quiet'));
+      persist();
+    }
+  }
+  function render(n){
     part=n;
     if(!n)return frame('body','Где в теле ты это ощущаешь?',chart()+button('bzone:8','Трудно определить место','dj-outline'),title());
     const intro=`<div class="bs-intro">${companion('listen','#ffc675',4,0)}<span>${esc(summary())}</span></div>`;
@@ -56,7 +75,13 @@ window.bodyGuide = ({frame,button,home,palette,companion,esc,finish}) => {
   }
   function handle(a,i){
     if(a==='bnext'||a==='bmark')custom=document.getElementById('bs-other')?.value.trim()??custom;
-    if(a==='body'){custom='';zone=null;marks=[];impulse=null;show(0);}
+    if(a==='body'){
+      const prev=pending();
+      if(prev&&[0,1,2,3].includes(prev.part)&&Array.isArray(prev.marks)){
+        ({zone,marks,impulse,part,custom}=prev);show(part);
+      }else{custom='';zone=null;marks=[];impulse=null;show(0);}
+    }
+    else if(a==='bdiscard'){if(confirm('Удалить черновик наблюдения?')){clear();home();}}
     else if(a==='bzone'){if(i!==zone){marks=[];custom='';}zone=i;show(1);}
     else if(a==='bmark'){
       const none=sensations.length-1;
@@ -72,5 +97,5 @@ window.bodyGuide = ({frame,button,home,palette,companion,esc,finish}) => {
     }else return false;
     return true;
   }
-  return {handle,back:()=>part?show(part-1):home()};
+  return {handle,pending,clear,input(value){custom=value;persist();},back:()=>part?show(part-1):home()};
 };

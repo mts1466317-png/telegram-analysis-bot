@@ -175,11 +175,15 @@ window.diary = (() => {
     box.onclick=click;
     box.onpointermove=look;
     box.onpointerdown=look;
-    box.oninput=e=>{if(e.target.dataset.field)draft[e.target.dataset.field]=e.target.value;};
+    box.oninput=e=>{
+      if(e.target.dataset.field){draft[e.target.dataset.field]=e.target.value;checkpoint();}
+      if(e.target.id==='bs-other')guide.input(e.target.value);
+    };
     box.showModal();
     month=dateKey().slice(0,7);
     try{useList=localStorage.getItem(viewKey())==='list';}catch{}
     try{entries=read();}catch{frame('error','Записи недоступны','Проверь доступ к памяти устройства.');return;}
+    restore();
     if(start==='sky')sky();else home();
     if(own())preference();
   }
@@ -199,12 +203,45 @@ window.diary = (() => {
     box.scrollTop=0;
     box.querySelector('h2').focus({preventScroll:true});
   }
-  const status=s=>box.querySelector('[role=status]').textContent=s;
+  const status=s=>{
+    const target=box.querySelector('.dj-savebar [role=status],main > [role=status]');
+    if(target)target.textContent=s;
+  };
   const school=window.emotionSchool?.({palette,key,dateKey,frame,button,home,sky,status});
-  const guide=window.bodyGuide({frame,button,home,palette,companion,esc,finish(observation,id){
+  // Keep work in progress out of the history, monthly totals and star map.
+  const draftKey=()=>key()+':draft-v1';
+  let memoryKey,storageWarning=false;
+  function checkpoint(){
+    const hint=box.querySelector('.dj-sync');
+    try{
+      if(draft)localStorage.setItem(draftKey(),JSON.stringify({draft,selected,focusTone,quickPick}));
+      else localStorage.removeItem(draftKey());
+      storageWarning=false;
+    }catch{storageWarning=true;}
+    if(hint)hint.textContent=storageWarning?'Не удалось сохранить черновик на устройстве':'✓ Черновик на устройстве';
+    else if(storageWarning)status('Не удалось обновить черновик на устройстве.');
+  }
+  function restore(){
+    if(memoryKey===draftKey()&&storageWarning)return;
+    memoryKey=draftKey();storageWarning=false;
+    draft=null;selected=null;focusTone=null;quickPick=false;
+    try{
+      const data=JSON.parse(localStorage.getItem(memoryKey)||'null');
+      const row=data?.draft;
+      if(!row||!['daily','moment'].includes(row.mode)||![0,1,2].includes(row.step)||
+        !Array.isArray(row.emotions)||!row.emotions.every(e=>palette[e.id]&&Array.isArray(e.tones)))return;
+      if(row.id!=null&&!entries.some(r=>r.id===row.id)){localStorage.removeItem(memoryKey);return;}
+      draft=row;selected=data.selected;focusTone=data.focusTone;quickPick=data.quickPick;
+    }catch{storageWarning=true;}
+  }
+  function discard(){
+    draft=null;selected=null;focusTone=null;quickPick=false;checkpoint();
+  }
+  const guide=window.bodyGuide({key,status,frame,button,home,palette,companion,esc,finish(observation,id){
     if(draft&&!confirm('Заменить незавершённую запись новой?'))return;
     begin('moment',true);
     Object.assign(draft,observation);
+    guide.clear();
     if(id===null)return save();
     selected=id;
     draft.emotions.push({id,tones:[]});
@@ -226,13 +263,13 @@ window.diary = (() => {
     const week=Array.from({length:7},(_,i)=>new Date(Date.parse(today)-(6-i)*86400000).toISOString().slice(0,10));
     const stars=week.map(d=>`<i class="${recorded.has(d)?'lit':''}">${recorded.has(d)?'✦':'✧'}</i>`).join('');
     const total=week.filter(d=>recorded.has(d)).length;
-    const help=button('body','✧ Не знаю, что чувствую · Через тело ›','bs-help');
+    const help=button('body',guide.pending()?'✧ Продолжить · Через тело ›':'✧ Не знаю, что чувствую · Через тело ›','bs-help');
     const petLink=button('pet',(useList?image:'')+'<span>'+(name?esc(name)+' · '+hello:'✧ Дать имя спутнику')+'</span>','sp-pet');
     frame('home','Что ты сейчас ощущаешь?',`
       <div class="dj-week">${dateText(today,{day:'numeric',month:'long'})}
         ${button('sky',`<span aria-hidden="true">${stars}</span> ${total} из 7 дней ›`)}
       </div>
-      ${draft?button('resume','Продолжить запись','dj-gold'):''}
+      ${draft?`<div class="dj-resume">${button('resume',(draft.id?'Продолжить правки':'Продолжить запись')+'<small>'+dateText(draft.day,{day:'numeric',month:'long'})+' · '+questions[draft.step]+'</small>')}${button('discard','Удалить черновик')}</div>`:''}
       ${picker(true,{petLink,image,help})}
       <div class="dj-modes">
         ${button('moment','Один момент <small>Одна эмоция</small>','dj-choice')}
@@ -248,6 +285,7 @@ window.diary = (() => {
         ${button('name','Сохранить','dj-quiet')}</details>
       <p class="dj-hint">Записи хранятся только на этом устройстве. При очистке данных приложения они могут исчезнуть.</p>`);
     box.querySelector("main").classList.add("dj-home");
+    if(storageWarning)status('Автосохранение на устройстве недоступно.');
     updateSwitch();
   }
   function updateSwitch(){
@@ -270,7 +308,7 @@ window.diary = (() => {
   }
   function begin(mode,quick=false){
     quickPick=quick;
-    draft={mode,day:dateKey(),emotions:[],step:0};
+    draft={mode,startedAt:Date.now(),day:dateKey(),emotions:[],step:0};
     selected=null;focusTone=null;
   }
   function start(mode){
@@ -370,7 +408,7 @@ window.diary = (() => {
   }
   function adjust(e,n){
     if(n===rating(e))return;
-    setPower(e,n);drawDial(e);status('');
+    setPower(e,n);drawDial(e);status('');checkpoint();
     if(!matchMedia('(prefers-reduced-motion:reduce)').matches&&tg?.isVersionAtLeast?.('6.1')){
       try{tg.HapticFeedback?.selectionChanged?.();}catch{}
     }
@@ -428,7 +466,7 @@ window.diary = (() => {
     const deep=draft.mode==='moment';
     if(!n&&!draft.emotions.some(e=>e.id===selected))focusTone=null;
     const [title,body]=n===0?[deep?'Какая эмоция запомнилась?':'Какие эмоции были сегодня?',
-      `${draft.body?'<p class="dj-hint">'+esc(draft.body)+'</p>':''}${picker(deep)}
+      `${draft.id&&(draft.body||draft.impulse)?'<details class="es-help"><summary>Ощущения и первый порыв</summary>'+field('body','Ощущения')+field('impulse','Первый порыв')+'</details>':draft.body?'<p class="dj-hint">'+esc(draft.body)+'</p>':''}${picker(deep)}
        ${field('note',deep?'Что произошло?':'Что особенно запомнилось?','По желанию')}`]:
       n===1?[deep?'Чего хотелось в тот момент?':'Чего тебе хотелось сегодня?',
         `${field('wish','Моё желание','Например, побыть в тишине')}
@@ -441,17 +479,35 @@ window.diary = (() => {
        ${field('insight','Что ты заметил в себе?','По желанию')}`];
     frame('step',title,`<div class="dj-progress">${questions.map((q,i)=>'<span class="'+(i<=n?'on':'')+'">'+q+'</span>').join('')}</div>
       ${n?'<div class="dj-path">'+draft.emotions.map(e=>emotion(e)[0]).join(' · ')+(n===2&&draft.wish?' → '+esc(draft.wish):'')+'</div>':''}
-      ${body}${button('next',n===2?'Зажечь звезду':'Дальше →','dj-gold')}
-      ${n?button('skip',n===1?'Пропустить желание':'Сохранить без действия','dj-quiet'):''}`,
+      ${body}
+      <div class="dj-savebar">
+        <small class="dj-sync"></small><div role="status"></div>
+        <div>${button(n===2?'next':'quick',draft.id?'Сохранить изменения':n===2?'Зажечь звезду':'Сохранить сейчас','dj-gold')}
+        ${n<2?button('next',questions[n+1]+' →','dj-outline'):''}</div>
+      </div>
+      ${n&&!draft.id?button('skip',n===1?'Пропустить желание':'Сохранить без действия','dj-quiet'):''}
+      ${draft.id?button('cancelEdit','Отменить правки','dj-quiet'):''}`,
       (draft.day!==dateKey()?dateText(draft.day,{day:'numeric',month:'long'}):deep?'Один момент':'День целиком')+' · '+(n+1)+' / 3');
     if(n===0)bindOrbit();
+    checkpoint();
   }
   function save(){
-    const row={...draft,id:Date.now()};
-    try{const all=[...read(),row];write(all);entries=all;}
-    catch{return status('Не удалось сохранить. Проверь свободное место. Черновик пока здесь.');}
-    draft=null;
+    const editing=draft.id!=null;
+    const row={...draft,id:draft.id??Date.now()};
+    try{
+      const all=read();
+      if(editing){
+        const index=all.findIndex(r=>r.id===row.id);
+        if(index<0)return status('Запись уже удалена. Обнови дневник.');
+        if((all[index].editedAt||0)!==(row.editedAt||0))return status('Запись уже изменена. Отмени правки и открой её заново.');
+        row.editedAt=Date.now();
+        all[index]=row;
+      }else all.push(row);
+      write(all);entries=all;
+    }catch{checkpoint();return status('Не удалось сохранить. Проверь свободное место. Черновик пока здесь.');}
+    discard();
     day=row.day;month=day.slice(0,7);
+    if(editing){showDay(row.id);return;}
     const total=dates(entries).length;
     const award=awards.find(([n])=>total===n && entries.filter(r=>r.day===day).length===1);
     frame('done','Звезда дня зажглась',`<div class="dj-heaven dj-birth">${star(day)}${companion('reward','#ffcc70',9,total)}${dateText(day)}</div>
@@ -526,17 +582,24 @@ window.diary = (() => {
       ${school?.achievements(month)||''}
       ${days.length?stats(days):''}${button('home','В дневник','dj-gold')}`);
   }
-  function showDay(){
+  function entryTime(r){
+    const t=new Date(r.startedAt||r.id);
+    return Number.isFinite(t.getTime())&&t.toLocaleDateString('sv-SE',{timeZone:'Europe/Moscow'})===r.day?
+      ' · '+t.toLocaleTimeString('ru',{timeZone:'Europe/Moscow',hour:'2-digit',minute:'2-digit'}):'';
+  }
+  function showDay(updated){
     const rows=entries.filter(r=>r.day===day);
     const keys=[['body','Ощущения'],['impulse','Первый порыв'],['note','Событие'],['wish','Желание'],['desire','Сила желания'],['fulfilled','Осуществилось'],['influence','Что повлияло'],['plan','Намерение'],['action','Действие'],['extent','Выполнено'],['insight','Наблюдение']];
     frame('day',dateText(day),`<div class="dj-heaven">${star(day)}${button('share','Сохранить звезду без записей','dj-outline')}</div>
-      ${rows.map(r=>`<article class="dj-card"><h3>${r.mode==='moment'?'Один момент':'День целиком'}</h3>
+      ${rows.map(r=>`<article class="dj-card" data-row="${Number(r.id)}"><h3>${r.mode==='moment'?'Один момент':'День целиком'}${entryTime(r)}</h3>${updated===r.id?'<small role="status">✓ Изменения сохранены</small>':''}
       ${r.emotions.length?'':'<p>Эмоция пока без названия</p>'}
       ${r.emotions.map(e=>`<p><b>${emotion(e)[0]} · ${e.power}/10</b> ${e.tones.map(i=>emotion(e)[i+2]+(e.ratings?.[i]?' ('+Number(e.ratings[i])+'/10)':'')).join(', ')}</p>`).join('')}
       ${spheres[r.sphere]?'<p>'+spheres[r.sphere]+'</p>':''}
       ${keys.map(([k,label])=>r[k]?'<p><b>'+label+'</b> · '+esc(r[k])+(typeof r[k]==='number'?'/10':'')+'</p>':'').join('')}
+      ${button('edit:'+r.id,draft?.id===r.id?'Продолжить правки':'Редактировать','dj-outline')}
       ${r.mode==='daily'?button('explore:'+r.id,'Разобрать момент этого дня','dj-outline'):''}
       ${button('delete:'+r.id,'Удалить запись','dj-quiet')}</article>`).join('')}${button('sky','Моя Вселенная','dj-gold')}`);
+    if(updated)box.querySelector('[data-row="'+updated+'"]')?.scrollIntoView({block:'center'});
   }
   async function share(){
     try{
@@ -559,7 +622,7 @@ window.diary = (() => {
     }catch(err){if(err.name!=='AbortError')status('Устройство не поддерживает сохранение изображения.');}
   }
   function hasDetails(){
-    return Object.keys(draft).some(k=>!['mode','day','step','emotions'].includes(k)&&draft[k]!=null&&draft[k]!=='');
+    return Object.keys(draft).some(k=>!['mode','day','step','emotions','startedAt'].includes(k)&&draft[k]!=null&&draft[k]!=='');
   }
   function back(){
     if(!box?.open)return false;
@@ -568,6 +631,7 @@ window.diary = (() => {
     if(page==='step'&&!draft.step&&quickPick){
       draft.emotions=draft.emotions.filter(e=>e.power||e.tones.length);
       if(!draft.emotions.length&&!hasDetails())draft=null;
+      checkpoint();
       home();return true;
     }
     if(page==='step'&&!draft.step&&!useList&&selected!==null){leaveOrbit();return true;}
@@ -575,7 +639,7 @@ window.diary = (() => {
     else if(page==='day'&&previous==='sky')sky();
     else if(page==='home'||page==='error')box.close();
     else {
-      if(page==='step'&&!draft.emotions.length&&!hasDetails())draft=null;
+      if(page==='step'&&!draft.emotions.length&&!hasDetails())discard();
       home();
     }
     return true;
@@ -603,7 +667,23 @@ window.diary = (() => {
       catch{status('Не удалось сохранить имя.');}
       return;
     }
-    if(a==='resume')return step(draft.step);
+    if(a==='resume'){
+      if(draft.id){day=draft.day;month=day.slice(0,7);previous='home';}
+      return step(draft.step);
+    }
+    if(a==='discard'||a==='cancelEdit'){
+      if(!confirm(draft.id?'Отменить правки? Исходная запись останется.':'Удалить черновик с устройства?'))return;
+      day=draft.day;discard();
+      return a==='discard'?home():showDay();
+    }
+    if(a==='edit'){
+      if(draft?.id===i)return step(draft.step);
+      if(draft&&!confirm('Заменить незавершённую запись новой?'))return;
+      draft=JSON.parse(JSON.stringify(entries.find(r=>r.id===i)));
+      selected=draft.emotions.length===1?draft.emotions[0].id:null;
+      focusTone=null;quickPick=false;
+      return step(0);
+    }
     if(a==='daily'||a==='moment'||a==='again'){
       if(draft&&!confirm('Заменить незавершённую запись новой?'))return;
       return start(a==='again'?'moment':a);
@@ -622,10 +702,11 @@ window.diary = (() => {
       if(!confirm('Удалить эту запись с устройства?'))return;
       try{const kept=read().filter(r=>r.id!==i);write(kept);entries=kept;}
       catch{return status('Не удалось удалить запись.');}
+      if(draft?.id===i)discard();
       return entries.some(r=>r.day===day)?showDay():sky();
     }
-    if(a==='next'||a==='skip'){
-      if(!draft.emotions.length)return status('Выбери эмоцию или покой.');
+    if(a==='next'||a==='skip'||a==='quick'){
+      if(!draft.emotions.length&&!draft.body)return status('Выбери эмоцию или покой.');
       const missing=draft.emotions.find(x=>!x.power);
       if(missing){
         if(selected!==missing.id){selected=missing.id;focusTone=null;step(0);}
@@ -633,6 +714,7 @@ window.diary = (() => {
         box.querySelector('.ow-panel,.dj-card')?.scrollIntoView({block:'center'});
         return;
       }
+      if(a==='quick')return save();
       if(a==='skip'){
         for(const k of draft.step===1?['wish','sphere','desire','fulfilled','influence']:['plan','action','extent','insight'])delete draft[k];
       }

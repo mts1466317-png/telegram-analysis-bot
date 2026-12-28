@@ -234,3 +234,19 @@
   .dj-home .ow-switch{margin:2px auto 6px}
   #journal .dj-modes .dj-choice{padding:7px 2px;margin-top:6px}
 }
+
+/* Draft bookmark and one-tap save */
+.dj-resume,.dj-savebar>div:last-child{display:flex;align-items:center;gap:8px}
+.dj-resume{background:linear-gradient(115deg,#4d1021,#84253e);border:3px double #dbb575;border-radius:12px;padding:5px 10px;margin:8px auto 12px}
+#journal .dj-resume button{color:#ffe8ba;flex:1}
+#journal .dj-resume [data-do=resume]{font:22px Forum,serif;text-align:left}
+#journal .dj-resume [data-do=discard]{flex:0 0 28%;border-left:1px solid #d6af7b77;font-size:12px;padding-left:8px}
+#journal .dj-resume small{display:block;font:12px Onest,sans-serif;margin-top:3px}
+.dj-savebar{position:sticky;bottom:0;z-index:1;margin:10px -8px 0;padding:8px 8px max(8px,var(--safe));background:#f8eddb url(stock.webp) center/cover;border-top:1px solid #b78b55;box-shadow:0 -6px 12px #58352e12;border-radius:12px}
+#journal .dj-sync{display:block;color:#634a39;font-size:12px;margin-bottom:5px}
+#journal .dj-savebar button{margin:0;flex:1;padding:7px 4px;font-size:14px;min-height:50px}
+#journal .dj-savebar .dj-gold{flex:1.45}
+#journal main:has(.dj-savebar) :is(button,textarea,.ow-panel,.ow-dial){scroll-margin-bottom:102px}
+#journal .dj-savebar button{scroll-margin-bottom:0}
+#journal article{overflow-wrap:anywhere}
+@media(max-height:520px){.dj-savebar{position:static}}

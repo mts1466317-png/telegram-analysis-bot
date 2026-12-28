@@ -7,7 +7,7 @@ from portrait_reader_browser import ROOT, build_case
 identity, reading = build_case('Тестовый','Иван','Иванович',1,2,1993)
 
 
-def check(browser, width):
+def check(browser, width, draft_test=False):
     p = browser.new_page(has_touch=True,viewport={'width':width,'height':844 if width>320 else 648}, reduced_motion='no-preference' if width==390 else 'reduce')
     p.set_default_timeout(3500)
     errors, updates = [], []
@@ -41,6 +41,11 @@ def check(browser, width):
         p.fill(f'#journal [data-field="{k}"]',v)
     p.goto('https://mini.test/webapp?tab=today')
     p.click('#tab-panel .dj-invite')
+    if draft_test:
+        check_draft(p,click,fill,errors)
+        p.close()
+        print('PASS drafts',width)
+        return
     assert p.locator('#journal .ow-node').count()==6
     assert p.locator('.dj-week').is_visible()
     assert p.locator('[data-do=daily]').bounding_box()['y'] < p.viewport_size['height']
@@ -264,8 +269,79 @@ def check(browser, width):
     print('PASS diary',width)
 
 
+def check_draft(p,click,fill,errors):
+    def reopen():
+        p.reload()
+        p.click('#tab-panel .dj-invite')
+    def rows():
+        return p.evaluate("JSON.parse(localStorage.getItem('soul-journal:v1:123')||'[]')")
+    click('pick:1')
+    click('quick')
+    assert not rows() and 'Укажи силу' in p.inner_text('.dj-savebar')
+    click('tone:2')
+    click('adjust:1')
+    fill('note','секрет')
+    reopen()
+    click('resume')
+    assert p.inner_text('.ow-num')=='1'
+    assert p.input_value('[data-field=note]')=='секрет'
+    click('quick')
+    first=rows()[0]
+    assert first['emotions'][0]['tones']==[2]
+    click('today')
+    edit='edit:'+str(first['id'])
+    click(edit)
+    fill('note','секрет 2')
+    click('next')
+    fill('wish','секрет 3')
+    reopen()
+    assert rows()==[first]
+    click('resume')
+    assert p.input_value('[data-field=wish]')=='секрет 3'
+    click('quick')
+    assert len(rows())==1
+    changed=rows()[0]
+    assert changed['id']==first['id'] and changed['day']==first['day']
+    assert changed['note']=='секрет 2' and changed['wish']=='секрет 3'
+    click(edit)
+    fill('note','отмена')
+    p.once('dialog',lambda d:d.accept())
+    click('cancelEdit')
+    assert rows()==[changed]
+    reopen()
+    assert p.locator('[data-do=resume]').count()==0
+    click('body')
+    p.click('.bs-zone[data-do="bzone:0"]')
+    click('bmark:9')
+    p.fill('#bs-other','секрет')
+    reopen()
+    click('body')
+    assert p.input_value('#bs-other')=='секрет'
+    click('bnext')
+    click('bsave')
+    click('today')
+    click('edit:'+str(rows()[-1]['id']))
+    fill('note','тест')
+    click('quick')
+    assert len(rows())==2 and not rows()[-1]['emotions']
+    assert rows()[-1]['note']=='тест'
+    click('back')
+    click('daily')
+    click('pick:0')
+    click('adjust:1')
+    click('orbit')
+    click('pick:1')
+    click('adjust:1')
+    reopen()
+    click('resume')
+    click('quick')
+    assert len(rows()[-1]['emotions'])==2
+    assert not errors,errors
+
+
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH','/usr/bin/chromium'),args=['--no-sandbox'])
     for width in (390,320,640):
         check(browser,width)
+        check(browser,width,True)
     browser.close()
