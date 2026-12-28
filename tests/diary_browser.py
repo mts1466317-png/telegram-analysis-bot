@@ -286,12 +286,21 @@ def check_draft(p,click,fill,errors,returns):
         p.click('#tab-panel .dj-invite')
     def rows():
         return p.evaluate("JSON.parse(localStorage.getItem('soul-journal:v1:123')||'[]')")
+    click('light')
+    click('ltNext')
+    click('ltNext')
+    click('back')
+    click('ltExit')
+    assert not p.locator('[data-do=resume]').count()
     click('pick:1')
     click('quick')
     assert not rows() and 'Укажи силу' in p.inner_text('.dj-savebar')
     click('tone:2')
     click('adjust:1')
     fill('note','секрет')
+    click('light')
+    click('back')
+    assert p.input_value('[data-field=note]')=='секрет'
     click('observe')
     click('pause')
     assert p.inner_text('[data-do=pause]')=='Продолжить'
@@ -302,6 +311,30 @@ def check_draft(p,click,fill,errors,returns):
     click('reflect')
     click('change:1')
     p.fill('#ob-note','секрет <b>пауза</b>')
+    click('light')
+    click('ltNext')
+    click('ltZone:2')
+    click('ltNext')
+    click('ltNext')
+    click('ltNext')
+    assert not p.locator('[data-do=ltNext]').is_visible()
+    for _ in range(3):
+        click('ltCycle')
+    click('ltNext')
+    click('ltMark:6')
+    click('ltDeep')
+    assert 'прошлого' in p.inner_text('#journal')
+    click('ltNext')
+    assert not p.locator('[data-do=ltNext]').is_visible()
+    for _ in range(5):
+        click('ltCycle')
+    assert not p.locator('[data-do=ltCycle]').is_visible()
+    click('ltNext')
+    click('ltMark:6')
+    click('ltMark:1')
+    assert not p.locator('[data-do=ltDeep]').is_visible()
+    click('ltSave')
+    assert p.input_value('#ob-note')=='секрет <b>пауза</b>'
     click('back')
     reopen()
     click('resume')
@@ -310,6 +343,7 @@ def check_draft(p,click,fill,errors,returns):
     click('quick')
     first=rows()[0]
     assert first['emotions'][0]['observation']['change']=='Без изменений'
+    assert first['emotions'][0]['observation']['light']==dict(area='Плечи',rounds=5,signs=['Расслабление'])
     assert first['emotions'][0]['tones']==[2]
     uid=str(first['id'])
     assert not returns
@@ -360,6 +394,7 @@ def check_draft(p,click,fill,errors,returns):
     p.goto('https://mini.test/webapp?tab=today')
     p.click('#tab-panel .dj-invite')
     click('today')
+    assert '5 циклов' in p.inner_text('#journal article')
     assert 'секрет <b>пауза</b>' in p.inner_text('#journal article')
     edit='edit:'+str(first['id'])
     click(edit)

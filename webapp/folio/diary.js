@@ -171,7 +171,7 @@ window.diary = (() => {
     box.setAttribute('aria-label','Дневник осознанности');
     document.body.append(box);
     box.oncancel=e=>{e.preventDefault();back();};
-    box.onclose=()=>{stopObservation?.();box.remove();box=null;entries=[];mount(activeTab);};
+    box.onclose=()=>{light=null;stopObservation?.();box.remove();box=null;entries=[];mount(activeTab);};
     box.onclick=click;
     box.onpointermove=look;
     box.onpointerdown=look;
@@ -426,6 +426,7 @@ window.diary = (() => {
         ${button('daily','День целиком <small>Несколько эмоций</small>','dj-choice')}
       </div>
       ${count?button('today','Записи за сегодня · '+count,'dj-outline'):''}
+      ${button('light','Практика Наблюдателя <small>Эмоция → Свет · пять шагов</small>','dj-choice')}
       ${school?.link()||''}
       ${recap?button('month:'+prior,'Итоги · '+dateText(prior+'-01',{month:'long',year:'numeric'}),'dj-outline'):''}
       ${button('sky','✧　Моя Вселенная　→','dj-outline')}
@@ -612,11 +613,104 @@ window.diary = (() => {
       ${focusTone===null?'':button('base','К общей силе · '+name,'dj-quiet')}${scale('power',ratingName(e)+' · сила',{power:rating(e)})}${observerLink(e)}${button('drop','Убрать эмоцию','dj-quiet')}</section>`;
   }
   // Atlas §4.3.2, §5.1.1–2. The pause length is a UI choice.
+  // Atlas §5.1. The session stays transient until an explicit save from an entry.
+  let light;
+  const signs=['Тепло','Расслабление','Дыхание ровнее','Ясность','Лёгкость','Тихая радость','Без изменений','Ощущается иначе'];
+  function lightSummary(r){
+    return '<p>Эмоция → Свет · '+esc([r.area,r.rounds+(r.rounds===5?' циклов':' цикла'),...r.signs].filter(Boolean).join(' · '))+'</p>';
+  }
+  function leaveLight(){
+    const {origin,entry,scroll}=light;
+    light=null;
+    if(origin==='home')home();
+    else if(origin==='reflect')reflect(entry);
+    else step(0);
+    box.scrollTop=scroll;
+    box.querySelector('[data-do="light"]')?.focus({preventScroll:true});
+  }
+  function lightBack(){
+    if(light.part===0)return leaveLight();
+    showLight(light.part-1);
+  }
+  function showLight(n){
+    const s=light;
+    s.part=n;
+    const area=guide.zoneName(s.zone);
+    const next=label=>button('ltNext',label,'dj-gold');
+    const end=button('ltExit',s.entry?'Вернуться к записи':'Вернуться в дневник','dj-quiet');
+    function draw(title,content){
+      frame('light',title,content+(n===5&&!s.entry?'':end),n?'Эмоция → Свет · '+n+' / 5':'Практика Наблюдателя');
+    }
+    const glow=words=>`<div class="dj-heaven lt-sun">${companion('still','#ffdc91',4,dates(entries).length)}<p>${words}</p></div>`;
+    if(!n)return draw('Эмоция → Свет',glow('Дай себе время. Можно просто побыть здесь.')+
+      '<p>Начни, когда первая волна эмоции уже стихла и ты можешь спокойно наблюдать за собой.</p><p>Дыши как удобно. Если станет некомфортно, остановись.</p>'+
+      next('Мне спокойно · начать')+(s.entry?'':'<p class="dj-hint">Практика без записи. Чтобы сохранить итог, открой её при выборе эмоции.</p>'));
+    if(n===1)return draw('Где это ощущается?','<p>Заметь сжатие, тепло, тяжесть или другое ощущение. Коснись этой области на карте.</p>'+
+      guide.chart(s.zone,'ltZone')+next(area?area+' · продолжить':'Продолжить без отметки'));
+    if(n===2)return draw('Я наблюдаю',glow('«Я есть Дух. Я замечаю эту реакцию. Я могу выбирать, как поступить».')+
+      '<p>Понаблюдай за ощущением'+(area?' в отмеченной области («'+area+'»)':'')+'. Позволь ему быть таким, какое оно есть.</p>'+next('К вопросу сердца'));
+    if(n===3)return draw('Духовное сердце',glow(s.deeper?'«Знакомо ли мне это ощущение? Что из моего прошлого сейчас отзывается?»':'«Какое чувство или какую мою потребность пытается защитить эта реакция?»')+
+      '<p>Задай вопрос про себя. Ответ может прийти без слов. Можно продолжить и без ответа.</p>'+next('К визуализации'));
+    if(n===4){draw('Дыхание и Свет',`<div class="lt-map">${guide.chart(s.zone,'',true)}</div>
+      <div class="lt-steps"><p><b>Вдох.</b> Представь белый Свет, входящий через макушку. В центре груди он становится тёплым Солнцем.</p>
+      <p><b>Выдох.</b> Представь, как луч Солнца проходит через точку между бровями и направляется ${area?'в отмеченную область («'+area+'»)':'к ощущению в теле'}.</p></div>
+      <div class="lt-count" aria-live="polite"></div>
+      ${button('ltCycle','Отметить цикл','dj-gold')}${button('ltNext','Что изменилось?','dj-outline')}`);
+      return cycleState();}
+    draw('Что ты замечаешь?',glow('Снова обрати внимание на тело. Любой результат подходит.')+
+      '<div class="dj-chips">'+signs.map((x,i)=>button('ltMark:'+i,x,s.marks.includes(i)?'on':'')).join('')+'</div>'+
+      '<div class="lt-deeper">'+button('ltDeep','Вернуться к вопросу сердца','dj-outline')+'</div>'+
+      (s.entry?button('ltSave',s.entry.observation?.light?'Заменить итог в черновике':'Добавить итог к записи','dj-gold'):button('ltExit','Завершить практику','dj-gold')));
+    updateMarks();
+  }
+  function updateMarks(){
+    box.querySelector('.lt-deeper').hidden=!light.marks.includes(6);
+    box.querySelectorAll('[data-do^="ltMark:"]').forEach((b,i)=>{
+      const on=light.marks.includes(i);
+      b.classList.toggle('on',on);
+      b.setAttribute('aria-pressed',String(on));
+    });
+  }
+  function cycleState(){
+    const n=light.rounds;
+    box.querySelector('.lt-count').textContent='Циклы · '+n+' из 5　'+(n<3?'В своём темпе · 3–5':'Можно завершить');
+    const cycle=box.querySelector('[data-do="ltCycle"]');
+    const next=box.querySelector('[data-do="ltNext"]');
+    cycle.hidden=n===5;
+    next.hidden=n<3;
+    if(n===5)next.focus();
+    else if(n===3)next.scrollIntoView({block:'nearest'});
+  }
+  function lightAction(a,i){
+    const s=light;
+    if(a==='ltExit')return leaveLight();
+    if(a==='ltNext')return showLight(s.part+1);
+    if(a==='ltZone'){
+      s.zone=s.zone===i?null:i;
+      s.rounds=0;s.marks=[];s.deeper=false;
+      const scroll=box.scrollTop;
+      showLight(1);box.scrollTop=scroll;
+      box.querySelector('[data-do="ltZone:'+i+'"]').focus({preventScroll:true});
+    }
+    if(a==='ltCycle'&&s.rounds<5){s.marks=[];s.rounds++;cycleState();}
+    if(a==='ltMark'){
+      if(s.marks.includes(i))s.marks=s.marks.filter(j=>j!==i);
+      else s.marks=i===6?[6]:[...s.marks.filter(j=>j!==6),i];
+      updateMarks();
+    }
+    if(a==='ltDeep'){s.deeper=true;s.rounds=0;s.marks=[];showLight(3);}
+    if(a==='ltSave'){
+      const o=s.entry.observation||={subject:emotion(s.entry)[0]};
+      o.light={area:guide.zoneName(s.zone),rounds:s.rounds,signs:s.marks.map(j=>signs[j])};
+      checkpoint();leaveLight();
+    }
+  }
   const changes=['Стало тише','Без изменений','Стало сильнее','Ощущается иначе','Пока не знаю'];
   let stopObservation,returnScroll=0;
   function observerLink(e){
     if(!e)return '';
     return '<div class="ob-tools">'+button('observe','✧　Понаблюдать · 20 с','ob-link')+
+      button('light','Эмоция → Свет · 5 шагов','ob-link')+
       (e.observation?button('reflect','Моё наблюдение ›','dj-quiet'):'')+'</div>';
   }
   function returnToEntry(){
@@ -694,6 +788,8 @@ window.diary = (() => {
       <div class="dj-chips">${changes.map((c,i)=>button('change:'+i,c,o?.change===c?'on':'')).join('')}</div>
       <label>Моё наблюдение<textarea id="ob-note" maxlength="600" placeholder="Можно оставить пустым">${esc(o?.note)}</textarea></label>
       <small class="dj-sync"></small>
+      ${o?.light?lightSummary(o.light):''}
+      ${button('light','Практика Наблюдателя · 5 шагов','dj-outline')}
       ${button('back','Вернуться к записи','dj-gold')}`,'Наблюдатель');
     box.querySelector('#ob-note').oninput=ev=>{
       e.observation ||= {subject:emotion(e)[0]};
@@ -877,7 +973,7 @@ window.diary = (() => {
       ${rows.map(r=>`<article class="dj-card" data-row="${Number(r.id)}"><h3>${r.mode==='moment'?'Один момент':'День целиком'}${entryTime(r)}</h3>${updated===r.id?'<small role="status">✓ Изменения сохранены</small>':''}
       ${r.emotions.length?'':'<p>Эмоция пока без названия</p>'}
       ${r.emotions.map(e=>`<p><b>${emotion(e)[0]} · ${e.power}/10</b> ${e.tones.map(i=>emotion(e)[i+2]+(e.ratings?.[i]?' ('+Number(e.ratings[i])+'/10)':'')).join(', ')}</p>`).join('')}
-      ${r.emotions.map(({observation:o})=>o&&(o.completed||o.note||o.change)?`<div class="ob-record"><b>✧ Наблюдатель · ${esc(o.subject)}</b>${o.change?'<p>'+esc(o.change)+'</p>':''}${o.note?'<p>'+esc(o.note)+'</p>':''}</div>`:'').join('')}
+      ${r.emotions.map(({observation:o})=>o&&(o.completed||o.note||o.change||o.light)?`<div class="ob-record"><b>✧ Наблюдатель · ${esc(o.subject)}</b>${o.change?'<p>'+esc(o.change)+'</p>':''}${o.light?lightSummary(o.light):''}${o.note?'<p>'+esc(o.note)+'</p>':''}</div>`:'').join('')}
       ${spheres[r.sphere]?'<p>'+spheres[r.sphere]+'</p>':''}
       ${hasPath(r)?pathSummary(r):''}
       ${keys.map(([k,label])=>r[k]&&!(hasPath(r)&&['wish','action'].includes(k))?'<p><b>'+label+'</b> · '+esc(r[k])+(typeof r[k]==='number'?'/10':'')+'</p>':'').join('')}
@@ -916,6 +1012,7 @@ window.diary = (() => {
   }
   function back(){
     if(!box?.open)return false;
+    if(page==='light'){lightBack();return true;}
     if(page==='inquiry'){inquiry.back();return true;}
     if(page==='observe'||page==='reflect'){returnToEntry();return true;}
     if(page==='body'){guide.back();return true;}
@@ -946,6 +1043,11 @@ window.diary = (() => {
     const [a,v,num]=btn.dataset.do.split(':'), i=Number(v);
     const e=draft?.emotions.find(x=>x.id===selected);
     if(inquiry.handle(a,i,page))return;
+    if(a==='light'){
+      light={origin:page,scroll:box.scrollTop,entry:page==='home'?null:e,zone:null,rounds:0,marks:[]};
+      return showLight(0);
+    }
+    if(page==='light'&&a.startsWith('lt'))return lightAction(a,i);
     if(a==='pause')return;
     if(a==='observe')return observe(e);
     if(a==='reflect')return reflect(e);

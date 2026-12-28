@@ -325,3 +325,15 @@
 #journal [data-do^="story:"] i{flex-shrink:0}
 #journal [data-do^="story:"] small{white-space:nowrap}
 #journal [data-do="journey"]{margin-bottom:14px}
+
+/* Self-paced light practice */
+#journal .lt-sun p{color:#ffebbe;font:24px/1.18 Forum,serif;text-wrap:balance;margin:8px 0}
+.lt-sun svg{width:125px;max-height:116px}
+.lt-map .bs-map{width:min(47vw,25vh,220px)}
+.lt-ray{stroke-dasharray:4 7;animation:lt-flow 1.8s linear infinite;filter:drop-shadow(0 0 4px #ffce57)}
+@keyframes lt-flow{to{stroke-dashoffset:-44}}
+@media(prefers-reduced-motion:reduce){.lt-ray{animation:none}}
+#journal .lt-steps p{text-align:left;font-size:15px;line-height:1.42;margin:10px 0}
+.lt-steps b,.lt-count{color:var(--wine)}
+.lt-count{font-size:14px}
+#journal [data-do^="lt"][hidden],#journal .lt-deeper[hidden]{display:none}

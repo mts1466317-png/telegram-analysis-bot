@@ -19,7 +19,13 @@ window.bodyGuide = ({key,status,frame,button,home,palette,companion,esc,finish})
   const title=()=> 'Через тело · '+(part+1)+' / 4';
   const summary=()=>[zones[zone]?.[0]||'Без точной области',...marks.map(i=>i===9&&custom?custom:sensations[i])].join(' · ');
   const noLabel=()=>button('bsave','Сохранить без названия эмоции','dj-quiet');
-  function chart(){
+  function chart(selected=zone,action='bzone',beam=false){
+    const [,tx,ty]=zones[selected]||['',160,119];
+    const light=`<path fill="none" stroke="white" stroke-width="2" d="M160 0V119"/>
+      <circle cx="160" cy="119" r="45" fill="url(#bsun)"/>
+      <circle cx="160" cy="119" r="9" fill="#ffecaa"/>
+      <path class="lt-ray" fill="none" stroke="#ffda82" stroke-width="3" d="M160 119 Q194 72 160 37 Q${tx>160?278:42} ${ty/2} ${tx} ${ty}"/>
+      <circle cx="${tx}" cy="${ty}" r="29" fill="url(#bsun)"/>`;
     const half='M160 20 C142 20 141 36 144 47 Q147 59 152 62 L151 72 Q150 78 126 82 Q115 84 114 100 L111 122 Q108 132 107 142 Q99 150 96 171 L92 184 Q84 189 82 202 L88 196 L87 214 Q93 224 100 205 L101 188 Q112 171 118 150 L132 113 Q134 135 137 145 Q134 167 127 186 C121 216 132 243 133 267 Q129 285 137 311 L141 341 L132 354 Q131 360 148 357 L152 351 L150 341 Q151 315 154 297 Q155 284 151 267 Q154 244 158 213 L160 200';
     const ink=Array.from({length:115},(_,i)=>`<circle cx="${(i*131)%318}" cy="${(i*i*71)%365}" r="${i%6===0?1:.5}" opacity="${.25+i%5*.14}"/>`).join('');
     const figure=`<path d="${half}" fill="url(#bsilk)" stroke="#ffe2a0" stroke-width=".85"/>
@@ -31,10 +37,10 @@ window.bodyGuide = ({key,status,frame,button,home,palette,companion,esc,finish})
         <g fill="#ffe5a3">${ink}</g>
         <g fill="none" stroke="#efc57e" opacity=".39"><ellipse cx="160" cy="188" rx="111" ry="179"/><ellipse cx="160" cy="188" rx="105" ry="174" stroke-dasharray="1 4"/><circle cx="160" cy="120" r="92"/><circle cx="160" cy="120" r="84" stroke-dasharray="1 5"/></g>
         ${figure}<g transform="translate(320 0) scale(-1 1)">${figure}</g>
-        ${zones.map(([,x,y,u,v],i)=>`<path stroke="#ffdb8e" opacity=".67" fill="none" d="M${u} ${v} L${u<160?101:219} ${v} L${x} ${y}"/><circle fill="url(#bsun)" cx="${x}" cy="${y}" r="${zone===i?35:13}"/><circle cx="${x}" cy="${y}" r="3" fill="#fff6cc"/>`).join('')}
+        ${beam?light:zones.map(([,x,y,u,v],i)=>`<path stroke="#ffdb8e" opacity=".67" fill="none" d="M${u} ${v} L${u<160?101:219} ${v} L${x} ${y}"/><circle fill="url(#bsun)" cx="${x}" cy="${y}" r="${selected===i?35:13}"/><circle cx="${x}" cy="${y}" r="3" fill="#fff6cc"/>`).join('')}
       </svg>
-      ${zones.map(([name,x,y,u,v],i)=>`<button class="bs-zone" style="left:${u/3.2}%;top:${v/3.76}%" data-do="bzone:${i}" aria-pressed="${i===zone}">${name}</button>
-        <button tabindex="-1" aria-hidden="true" class="bs-dot" style="left:${x/3.2}%;top:${y/3.76}%" data-do="bzone:${i}"></button>`).join('')}
+      ${beam?'':zones.map(([name,x,y,u,v],i)=>`<button class="bs-zone" style="left:${u/3.2}%;top:${v/3.76}%" data-do="${action}:${i}" aria-pressed="${i===selected}">${name}</button>
+        <button tabindex="-1" aria-hidden="true" class="bs-dot" style="left:${x/3.2}%;top:${y/3.76}%" data-do="${action}:${i}"></button>`).join('')}
       </div></div>`;
   }
   const storageKey=()=>key()+':body-draft-v1';
@@ -97,5 +103,5 @@ window.bodyGuide = ({key,status,frame,button,home,palette,companion,esc,finish})
     }else return false;
     return true;
   }
-  return {handle,pending,clear,input(value){custom=value;persist();},back:()=>part?show(part-1):home()};
+  return {chart,zoneName:i=>zones[i]?.[0],handle,pending,clear,input(value){custom=value;persist();},back:()=>part?show(part-1):home()};
 };
