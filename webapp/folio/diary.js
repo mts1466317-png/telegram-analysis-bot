@@ -171,7 +171,7 @@ window.diary = (() => {
     box.setAttribute('aria-label','Дневник осознанности');
     document.body.append(box);
     box.oncancel=e=>{e.preventDefault();back();};
-    box.onclose=()=>{light=null;stopObservation?.();box.remove();box=null;entries=[];mount(activeTab);};
+    box.onclose=()=>{insightOpen=[];light=null;stopObservation?.();box.remove();box=null;entries=[];mount(activeTab);};
     box.onclick=click;
     box.onpointermove=look;
     box.onpointerdown=look;
@@ -426,6 +426,7 @@ window.diary = (() => {
         ${button('daily','День целиком <small>Несколько эмоций</small>','dj-choice')}
       </div>
       ${count?button('today','Записи за сегодня · '+count,'dj-outline'):''}
+      ${insightLink()}
       ${button('light','Практика Наблюдателя <small>Эмоция → Свет · пять шагов</small>','dj-choice')}
       ${school?.link()||''}
       ${recap?button('month:'+prior,'Итоги · '+dateText(prior+'-01',{month:'long',year:'numeric'}),'dj-outline'):''}
@@ -910,6 +911,99 @@ window.diary = (() => {
     return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120"><circle cx="60" cy="60" r="46" stroke="#f4ca80" stroke-opacity=".6" fill="none" stroke-dasharray="1 5"/>'+paths+'<circle cx="60" cy="60" r="'+radius+'" fill="#fff6c9"/><circle cx="60" cy="60" r="6" fill="white"/></svg>';
   }
   function star(d){return '<div class="dj-star">'+drawing(d)+'</div>';}
+  // Atlas §§4.3.2, 4.5, 10.15. Counts describe entries, never inferred causes.
+  const insightLink=()=>button('insights','Мои наблюдения<small>Эмоции, потребности и действия за месяц</small>','dj-choice');
+  let insightOrigin,insightTab,insightScroll,insightOpen;
+  const insightLabels=['Эмоции','Потребности','Действия'];
+  function categories(row,tab){
+    if(tab===0)return row.emotions.map(e=>emotion(e)[0]);
+    if(tab===1)return [...(row.needs||[]),row.personalNeed];
+    return [row.action];
+  }
+  function groupRows(rows,tab){
+    const groups=new Map();
+    for(const r of rows){
+      const seen=new Set();
+      for(const value of categories(r,tab)){
+        const label=value?.trim().replace(/\s+/g,' ');
+        if(!label)continue;
+        const k=label.toLocaleLowerCase('ru');
+        if(seen.has(k))continue;
+        seen.add(k);
+        if(!groups.has(k))groups.set(k,{label,items:[]});
+        groups.get(k).items.push(r);
+      }
+    }
+    return [...groups.values()].sort((a,b)=>b.items.length-a.items.length);
+  }
+  function actionCounts(items,later){
+    const answers=items.map(r=>later?r.review?.outcome:r.outcome);
+    const counts=outcomes.map(x=>[x,answers.filter(a=>x===a).length]).filter(([,n])=>n);
+    const n=counts.reduce((sum,[,count])=>sum+count,0);
+    return '<p><b>'+(later?'Позже':'Сразу')+' · '+n+' из '+items.length+'</b><br>'+
+      (counts.map(([x,count])=>x+' · '+count).join('　')||'Нет оценок')+'</p>';
+  }
+  function insightCard({label,items},total){
+    const days=dates(items).length;
+    const color=insightTab===0?palette.find(p=>p[0]===label)[1]:insightTab===1?'#f6ca72':'#83e3cb';
+    let detail='';
+    if(insightTab===2){
+      const paired=items.filter(r=>outcomes.includes(r.outcome)&&outcomes.includes(r.review?.outcome));
+      const changed=paired.filter(r=>r.outcome!==r.review.outcome).length;
+      detail='<b>Удалось получить то, что было важно?</b>'+actionCounts(items,false)+actionCounts(items,true);
+      if(paired.length)detail+=`<p>Записей с обеими оценками · ${paired.length}<br>Оценка изменилась · ${changed} из ${paired.length}</p>`;
+      else detail+='<p>Чтобы сравнить оценки, открой запись и выбери «Вернуться к моменту».</p>';
+    }else{
+      const moments=items.filter(r=>r.mode==='moment'&&r.emotions.length===1);
+      const related=groupRows(moments,1-insightTab);
+      detail=related.length?`<b>${insightTab?'Эмоции':'Потребности'} в тех же моментах</b>
+        <p>${related.map(g=>esc(g.label)+' · '+g.items.length).join('<br>')}</p>`:
+        '<p>Здесь появятся сочетания, когда в «Одном моменте» будут отмечены и эмоция, и потребность.</p>';
+    }
+    return `<details class="mi-card" style="--ink:${color}">
+      <summary><span>${esc(label)}</span><small>${items.length} из ${total}</small>
+        <i aria-hidden="true"><b style="width:${100*items.length/total}%"></b></i></summary>
+      <section><small>Дней с отметкой · ${days}</small><hr>${detail}
+        <b>Записи за месяц</b>
+        ${items.map(r=>{
+          const when=dateText(r.day,{day:'numeric',month:'short'})+entryTime(r);
+          const mode=r.mode==='moment'?'Один момент':'День целиком';
+          const marks=[r.outcome&&'Сразу · '+r.outcome,r.review?.outcome&&'Позже · '+r.review.outcome].filter(Boolean);
+          const line=insightTab===2?r.motive:r.mode==='moment'?(insightTab?categories(r,0).join(', '):needText(r)):null;
+          return button('source:'+Number(r.id),`<b>${when} · ${mode} ›</b>
+            ${line?'<span>'+esc((insightTab===2?'Мотив · ':'')+line)+'</span>':''}
+            ${r.action&&insightTab!==2?'<span>'+esc(r.action)+'</span>':''}
+            ${marks.length?'<small>'+esc(marks.join('　'))+'</small>':''}`,'mi-source');
+        }).join('')}</section></details>`;
+  }
+  function insights(restoreView=false){
+    const months=[...new Set([month,dateKey().slice(0,7),...entries.map(r=>r.day.slice(0,7))])].sort();
+    const ix=months.indexOf(month);
+    const rows=entries.filter(r=>r.day.startsWith(month)).sort((a,b)=>b.day.localeCompare(a.day)||b.id-a.id);
+    const groups=groupRows(rows,insightTab);
+    const filled=new Set(groups.flatMap(g=>g.items)).size;
+    const hints=['Выбери эмоцию, чтобы увидеть, какие потребности ты отмечаешь вместе с ней.',
+      'Выбери потребность, чтобы вспомнить, с какими эмоциями она встречалась.',
+      'Сравни свои оценки сразу и позже. Вместе собраны действия с одинаковой формулировкой.'];
+    const empty=['Отметь эмоцию в дневнике, чтобы увидеть её здесь.','В шаге «Желание» открой «Что стоит за желанием?» и отметь потребность.','На шаге «Действие» опиши поступок. Его результат можно оценить сразу и позже.'];
+    const nav=(offset,caption)=>months[ix+offset]?button('period:'+months[ix+offset],caption):'';
+    frame('insights','Мои наблюдения',`
+      <div class="dj-month">${nav(-1,'‹')}${dateText(month+'-01',{month:'long',year:'numeric'})}${nav(1,'›')}</div>
+      <div class="mi-tabs">${insightLabels.map((label,i)=>button('lens:'+i,label)).join('')}</div>
+      <div class="dj-heaven mi-panel">
+        <small>Записей · ${rows.length}　Дней · ${dates(rows).length}</small>
+        ${groups.length?groups.map(g=>insightCard(g,rows.length)).join(''):'<p>'+ (rows.length?empty[insightTab]:'В этом месяце пока нет записей. Начни с одного момента или выбери другой месяц.')+'</p>'}
+      </div>
+      ${groups.length?'<p>'+hints[insightTab]+'</p>':''}
+      ${rows.length?'<p class="dj-hint">Заполнено в '+filled+' из '+rows.length+' записей. '+(insightTab===2?'Пропущенные оценки не учитываются.':'В одной записи может быть несколько отметок. Сочетания считаются только для «Одного момента».')+'</p>':''}
+      ${button('home','В дневник','dj-outline')}`,'Летопись');
+    box.querySelectorAll('[data-do^="period:"]').forEach(b=>b.ariaLabel='Открыть '+dateText(b.dataset.do.slice(7)+'-01',{month:'long',year:'numeric'}));
+    box.querySelectorAll('.mi-tabs button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===insightTab)));
+    if(restoreView){
+      box.querySelectorAll('.mi-card').forEach(d=>{d.open=insightOpen.includes(d.querySelector('summary span').textContent);});
+      box.scrollTop=insightScroll;
+    }
+  }
   function stats(days){
     const rows=entries.filter(r=>days.includes(r.day));
     const toneSet=items=>new Set(items.flatMap(r=>r.emotions.flatMap(e=>e.tones.map(t=>palette[e.id][t+2]))));
@@ -946,7 +1040,7 @@ window.diary = (() => {
     const next=awards.find(([n])=>n>all.length);
     const last=awards.filter(([n])=>n<=all.length).pop();
     const title=dateText(month+'-01',{month:'long',year:'numeric'});
-    const months=[...new Set([...(school?.months()||[]),...all.map(d=>d.slice(0,7)),dateKey().slice(0,7)])].sort();
+    const months=[...new Set([month,...(school?.months()||[]),...all.map(d=>d.slice(0,7)),dateKey().slice(0,7)])].sort();
     const index=months.indexOf(month);
     const stars=days.map((d,i)=>({d,x:days.length<4?50+(i-(days.length-1)/2)*26:12+(Math.floor(i/4)%2?3-i%4:i%4)*25,y:34+Math.floor(i/4)*77+Math.sin(i*2)*12}));
     const h=Math.ceil(days.length/4)*77+12;
@@ -958,6 +1052,7 @@ window.diary = (() => {
       </div><p>Звёзд дневника за всё время · ${all.length}${last?' · '+last[1]:''}</p>
       ${next?'<small>'+next[1]+' · '+all.length+' из '+next[0]+'</small>':''}
       ${next?'<progress class="es-meter" aria-label="Звёзды дневника" max="'+next[0]+'" value="'+all.length+'"></progress>':''}
+      ${insightLink()}
       ${school?.achievements(month)||''}
       ${days.length?stats(days):''}${button('home','В дневник','dj-gold')}`);
   }
@@ -1012,6 +1107,8 @@ window.diary = (() => {
   }
   function back(){
     if(!box?.open)return false;
+    if(page==='insights'){if(insightOrigin==='sky')sky();else home();return true;}
+    if(page==='day'&&previous==='insights'){insights(true);return true;}
     if(page==='light'){lightBack();return true;}
     if(page==='inquiry'){inquiry.back();return true;}
     if(page==='observe'||page==='reflect'){returnToEntry();return true;}
@@ -1068,6 +1165,25 @@ window.diary = (() => {
     if(a==='back')return back();
     if(a==='home')return home();
     if(a==='sky')return sky();
+    if(a==='insights'){
+      insightOrigin=page;insightTab=0;
+      if(page==='home')month=dateKey().slice(0,7);
+      return insights();
+    }
+    if(a==='period'){month=v;return insights();}
+    if(a==='lens'){insightTab=i;return insights();}
+    if(a==='source'){
+      const row=entries.find(r=>r.id===i);
+      if(!row)return insights();
+      insightOpen=Array.from(box.querySelectorAll('.mi-card[open] summary span'),el=>el.textContent);
+      insightScroll=box.scrollTop;
+      previous='insights';day=row.day;
+      showDay();
+      const target=box.querySelector('[data-row="'+i+'"]');
+      target.tabIndex=-1;target.focus({preventScroll:true});
+      target.scrollIntoView({block:'start'});
+      return;
+    }
     if(a==='month'){month=v;return sky();}
     if(a==='reminder')return preference(reminder!=='error');
     if(a==='name'){
@@ -1145,7 +1261,7 @@ window.diary = (() => {
       inquiry.clear(i);
       clearReturn(i);
       if(draft?.id===i)discard();
-      return entries.some(r=>r.day===day)?showDay():sky();
+      return entries.some(r=>r.day===day)?showDay():previous==='insights'?insights(true):sky();
     }
     if(a==='next'||a==='skip'||a==='quick'){
       if(!draft.emotions.length&&!draft.body)return status('Выбери эмоцию или покой.');

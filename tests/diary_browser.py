@@ -47,6 +47,11 @@ def check(browser, width, draft_test=False):
         p.fill(f'#journal [data-field="{k}"]',v)
     p.goto('https://mini.test/webapp?tab=today')
     p.click('#tab-panel .dj-invite')
+    if draft_test=='insights':
+        check_insights(p,click,errors)
+        print('PASS insights',width)
+        p.close()
+        return
     if draft_test=='stories':
         check_stories(p,click,errors)
         print('PASS stories',width)
@@ -490,6 +495,53 @@ def check_draft(p,click,fill,errors,returns):
     assert not errors,errors
 
 
+def check_insights(p,click,errors):
+    click('insights')
+    assert 'пока нет записей' in p.inner_text('.mi-panel')
+    click('close')
+    p.evaluate("""() => {
+        const m=new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Moscow'}).slice(0,7);
+        const anger={id:0,power:5,tones:[1]},joy={id:1,power:4,tones:[]};
+        const row={day:m+'-01',mode:'moment',emotions:[anger],needs:['Отдых'],action:'Взял паузу'};
+        localStorage.setItem('soul-journal:v1:123',JSON.stringify([
+          {...row,id:1,day:'2020-11-02',outcome:'Нет'},
+          {...row,id:2,personalNeed:' отдых ',outcome:'Отчасти',review:{outcome:'Да'},motive:'секрет <b>дом</b>'},
+          {...row,id:3,action:'  взял   ПАУЗУ ',outcome:'Пока не знаю'},
+          {...row,id:4,day:m+'-02',mode:'daily',needs:['Поддержка'],emotions:[anger,joy],action:''},
+          {...row,id:5,day:m+'-03',emotions:[],needs:[],body:'Плечи',action:'Взял паузу',personalNeed:'секрет <b>тихо</b>'}
+        ]))
+    }""")
+    p.reload()
+    p.click('#tab-panel .dj-invite')
+    click('sky')
+    click('insights')
+    def first():
+        p.locator('.mi-card summary').first.click()
+        return p.locator('.mi-card[open]').first.inner_text()
+    t=first()
+    assert '3 из 4' in t and 'Отдых · 2' in t and 'Поддержка' not in t and 'Дней с отметкой · 2' in t,t
+    click('lens:1')
+    assert 'секрет <b>тихо</b>' in p.inner_text('.mi-panel')
+    assert '2 из 4' in first()
+    click('lens:2')
+    t=first()
+    assert 'Сразу · 2 из 3' in t and 'Позже · 1 из 3' in t and 'Пока не знаю · 1' in t and 'секрет <b>дом</b>' in t,t
+    assert 'Оценка изменилась · 1 из 1' in t
+    click('source:2')
+    assert p.evaluate("document.activeElement.dataset.row")=='2'
+    click('back')
+    assert 'Сразу · 2 из 3' in p.inner_text('.mi-card[open]')
+    click('period:2020-11')
+    assert 'Нет · 1' in first()
+    p.once('dialog',lambda d:d.accept())
+    click('source:1')
+    click('delete:1')
+    assert 'пока нет записей' in p.inner_text('.mi-panel')
+    click('back')
+    assert p.locator('.es-awards').is_visible()
+    assert not errors,errors
+
+
 def check_stories(p,click,errors):
     click('learn')
     click('journey')
@@ -534,6 +586,7 @@ def check_stories(p,click,errors):
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH','/usr/bin/chromium'),args=['--no-sandbox'])
     for width in (390,320,640):
+        check(browser,width,'insights')
         check(browser,width)
         check(browser,width,True)
         check(browser,width,'stories')
