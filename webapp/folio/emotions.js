@@ -169,5 +169,5 @@ window.emotionSchool = ({palette,key,dateKey,frame,button,home,sky,status}) => {
     else return false;
     return true;
   }
-  return {link,glossary,achievements,months,back,handle};
+  return {link,glossary,achievements,months,back,handle,meaning:(i,j)=>chapters[i].cards[j].meaning};
 };

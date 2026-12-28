@@ -178,6 +178,7 @@ window.diary = (() => {
     box.oninput=e=>{if(e.target.dataset.field)draft[e.target.dataset.field]=e.target.value;};
     box.showModal();
     month=dateKey().slice(0,7);
+    try{useList=localStorage.getItem(viewKey())==='list';}catch{}
     try{entries=read();}catch{frame('error','Записи недоступны','Проверь доступ к памяти устройства.');return;}
     if(start==='sky')sky();else home();
     if(own())preference();
@@ -250,7 +251,7 @@ window.diary = (() => {
   }
   function start(mode){
     draft={mode,day:dateKey(),emotions:[],step:0};
-    selected=null;step(0);
+    selected=null;focusTone=null;step(0);
   }
   const questions=['Эмоция','Желание','Действие'];
   function scale(field,label,source=draft){
@@ -258,6 +259,132 @@ window.diary = (() => {
   }
   const field=(name,label,placeholder='')=>`<label>${label}<textarea data-field="${name}" maxlength="600" rows="2" placeholder="${placeholder}">${esc(draft[name])}</textarea></label>`;
   const emotion=e=>palette[e.id];
+  let useList=false, focusTone=null;
+  const viewKey=()=>key()+':emotion-view';
+  function rating(e){
+    return focusTone===null?e.power:e.ratings?.[focusTone];
+  }
+  function setPower(e,n){
+    if(focusTone===null){
+      e.base=n;
+    }else{
+      e.ratings ||= {};
+      if(n)e.ratings[focusTone]=n;
+      else delete e.ratings[focusTone];
+    }
+    e.power=e.base||Math.max(0,...Object.values(e.ratings||{}))||undefined;
+  }
+  const ratingName=e=>emotion(e)[focusTone===null?0:focusTone+2];
+  const point=(angle,r=37)=>[50+r*Math.sin(angle*Math.PI/180),50-r*Math.cos(angle*Math.PI/180)];
+  const marks=Array.from({length:120},(_,i)=>{
+    const [x,y]=point(3*i,31),[u,v]=point(3*i,i%10?32:33.5);
+    return `<path d="M${x.toFixed(2)} ${y.toFixed(2)}L${u.toFixed(2)} ${v.toFixed(2)}"/>`;
+  }).join('');
+  const skyDial=`<svg class="ow-lines" viewBox="0 0 100 100" aria-hidden="true" fill="none" stroke="#f8d598" stroke-width=".18">
+    <g opacity=".52"><circle cx="50" cy="50" r="37"/><circle cx="50" cy="50" r="36"/>
+    <circle cx="50" cy="50" r="30" stroke-dasharray=".3 1.2"/>${marks}</g>
+    <g opacity=".26">${[0,60,120].map(a=>`<ellipse cx="50" cy="50" rx="20" ry="37" transform="rotate(${a} 50 50)"/>`).join('')}</g></svg>`;
+  const sparks=Array.from({length:14},(_,i)=>`<i style="--angle:${i*137}deg;--wait:-${i*.53}s;--reach:${5+i%5*2.4}%"></i>`).join('');
+  function orbitalNode(label,color,i,action,value,on,angle){
+    const [x,y]=point(angle,37.5);
+    return `<button type="button" class="ow-node" aria-current="${action==='tone:'+focusTone}" data-do="${action}" aria-pressed="${on}" style="left:${x}%;top:${y}%;--orb:${color};--delay:${i*.045}s">
+      <span class="ow-globe">${on?'<b>'+(value||'✓')+'</b>':''}</span><span class="ow-label">${label}</span></button>`;
+  }
+  function dial(e){
+    const level=rating(e);
+    return `<div class="ow-dial" role="slider" tabindex="0" aria-label="Сила · ${ratingName(e)}" aria-valuemin="1" aria-valuemax="10" aria-valuenow="${level||1}" aria-valuetext="${level?level+' из 10':'Не выбрано'}">
+      <svg viewBox="0 0 100 100" aria-hidden="true"><g transform="rotate(130 50 50)" fill="none" stroke-linecap="round">
+        <circle cx="50" cy="50" r="42" pathLength="360" stroke="#fff3cf66" stroke-width="1.1" stroke-dasharray="280 360"/>
+        <circle class="ow-arc" cx="50" cy="50" r="42" pathLength="360" stroke="#ffdc88" stroke-width="2"/></g>
+        ${Array.from({length:10},(_,i)=>{const [x,y]=point(-140+i*280/9,42);return `<circle cx="${x}" cy="${y}" r="1.5" fill="#fff1cd"/>`;}).join('')}</svg>
+      <div class="ow-dust">${sparks}</div><span class="ow-globe"></span>
+      <span class="ow-num"></span><span class="ow-hand"></span><small>1　10</small></div>`;
+  }
+  function picker(deep){
+    const e=draft.emotions.find(x=>x.id===selected);
+    const controls=`<div class="ow-switch">${button('view:orbit','Колесо',useList?'':'active')}${button('view:list','Список',useList?'active':'')}</div>`;
+    if(useList)return controls+wheel()+detail();
+    let content,footer='';
+    if(!e){
+      content=palette.slice(0,6).map(([name,color],i)=>{
+        const row=draft.emotions.find(x=>x.id===i);
+        return orbitalNode(name,color,i,'pick:'+i,row?.power,!!row,i*60);
+      }).join('');
+      const calm=draft.emotions.find(x=>x.id===6);
+      content+=button('pick:6',companion('still','#fff9ec',6,dates(entries).length)+'<span>Покой'+(calm?' · '+(calm.power||'✓'):'')+'</span>','ow-peace');
+      footer=deep?'Выбери одну эмоцию или покой':'Можно отметить несколько эмоций';
+    }else{
+      const [name,color,...tones]=emotion(e);
+      const angles={1:[0],3:[0,77,-77],4:[-42,42,132,-132],5:[0,68,130,-130,-68]}[tones.length];
+      content=tones.map((t,i)=>orbitalNode(t,color,i,'tone:'+i,e.ratings?.[i],e.tones.includes(i),angles[i])).join('')+dial(e);
+      footer=`<div class="ow-level">${button('adjust:-1','−')}${button('base',ratingName(e)+'<small>'+(focusTone===null?'Общая сила':'К общей силе · '+name)+'</small>')}${button('adjust:1','+')}</div>
+        <div>Веди ручку по дуге или нажми на деление</div>`;
+    }
+    const definition=e&&focusTone!==null?school?.meaning?.(e.id,focusTone):'';
+    return controls+`<section class="ow-panel${e?' ow-zoom':''}" style="--orb:${e?emotion(e)[1]:'#ffda84'}">
+      <div class="ow-space">${skyDial}${content}</div><div class="ow-foot">${footer}</div></section>`+
+      (e?`<div class="ow-actions">${button('orbit',deep?'Все эмоции':'К выбору эмоций')}${button('drop','Убрать · '+emotion(e)[0])}</div>
+      ${e.tones.length?'<small class="ow-total">Общая сила · '+(e.power||'–')+'/10'+(e.base?' · задана вручную':' · по самому сильному оттенку')+'</small>':''}
+      ${definition?'<p class="ow-meaning">'+definition+'</p>':''}
+      ${school?'<details class="es-help"><summary>Как различить оттенки?</summary>'+school.glossary(e.id)+'</details>':''}`:'');
+  }
+  function drawDial(e){
+    const ring=box.querySelector('.ow-dial');
+    if(!ring)return;
+    const n=rating(e),arc=((n||1)-1)*280/9;
+    ring.style.setProperty('--turn',(arc-140)+'deg');
+    ring.style.setProperty('--size',(42+(n||0)*2.15)+'%');
+    ring.style.setProperty('--speed',(9-(n||0)*.6)+'s');
+    ring.style.setProperty('--glow',(5+(n||0)*1.8)+'px');
+    ring.querySelector('.ow-arc').setAttribute('stroke-dasharray',arc+' 360');
+    ring.querySelector('.ow-num').textContent=n||'–';
+    ring.setAttribute('aria-valuenow',n||1);
+    ring.setAttribute('aria-valuetext',n?n+' из 10':'Не выбрано');
+    const total=box.querySelector('.ow-total');
+    if(total)total.textContent='Общая сила · '+(e.power||'–')+'/10'+(e.base?' · задана вручную':' · по самому сильному оттенку');
+    if(focusTone!==null)box.querySelector('[data-do="tone:'+focusTone+'"] b').textContent=n||'✓';
+  }
+  function adjust(e,n){
+    if(n===rating(e))return;
+    setPower(e,n);drawDial(e);status('');
+    if(!matchMedia('(prefers-reduced-motion:reduce)').matches&&tg?.isVersionAtLeast?.('6.1')){
+      try{tg.HapticFeedback?.selectionChanged?.();}catch{}
+    }
+  }
+  function bindOrbit(){
+    box.querySelectorAll('.ow-switch button').forEach(b=>b.setAttribute('aria-pressed',b.classList.contains('active')));
+    const ring=box.querySelector('.ow-dial');
+    if(!ring)return;
+    const e=draft.emotions.find(x=>x.id===selected);
+    drawDial(e);
+    const title=ratingName(e);
+    for(const [key,label] of [['adjust:-1','Уменьшить'],['adjust:1','Увеличить']]){
+      box.querySelector('[data-do="'+key+'"]').ariaLabel=label+' · '+title;
+    }
+    let drag=null;
+    function seek(ev){
+      const r=ring.getBoundingClientRect();
+      const dx=ev.clientX-r.left-r.width/2,dy=ev.clientY-r.top-r.height/2;
+      if(Math.hypot(dx,dy)<r.width*.23)return;
+      const angle=Math.atan2(dx,-dy)*180/Math.PI;
+      if(Math.abs(angle)>154)return;
+      const n=Math.min(10,Math.max(1,1+Math.round((angle+140)*9/280)));
+      if(drag!==null && Math.abs((rating(e)||n)-n)>6 && ev.type==='pointermove')return;
+      adjust(e,n);
+    }
+    ring.onpointerdown=ev=>{
+      if(drag!==null||ev.button!==0)return;
+      drag=ev.pointerId;ring.setPointerCapture(drag);seek(ev);
+    };
+    ring.onpointermove=ev=>{if(ev.pointerId===drag)seek(ev);};
+    ring.onlostpointercapture=()=>{drag=null;};
+    ring.onkeydown=ev=>{
+      const n=rating(e)||0;
+      const next={ArrowRight:n+1,ArrowUp:n+1,ArrowLeft:n-1,ArrowDown:n-1,Home:1,End:10}[ev.key];
+      if(next===undefined)return;
+      ev.preventDefault();adjust(e,Math.min(10,Math.max(1,next)));
+    };
+  }
   function wheel(){
     return '<div class="dj-palette">'+palette.map(([name,color],i)=>{
       const e=draft.emotions.find(x=>x.id===i);
@@ -268,15 +395,16 @@ window.diary = (() => {
     const e=draft.emotions.find(x=>x.id===selected);
     if(!e)return '';
     const [name,color,...tones]=emotion(e);
-    return `<section class="dj-card" style="--tone:${color}"><div class="sp-focus">${companion(e.id===6?'still':e.id===1?'bright':'listen',color,e.power,dates(entries).length)}<h3>${name}<small>${e.power?e.power+' / 10':'Выбери силу'}</small></h3></div><div class="dj-chips">${tones.map((t,i)=>button('tone:'+i,t,e.tones.includes(i)?'on':'')).join('')}</div>
+    return `<section class="dj-card" style="--tone:${color}"><div class="sp-focus">${companion(e.id===6?'still':e.id===1?'bright':'listen',color,e.power,dates(entries).length)}<h3>${name}<small>${rating(e)?rating(e)+' / 10':'Выбери силу'}</small></h3></div><div class="dj-chips">${tones.map((t,i)=>button('tone:'+i,t+(e.ratings?.[i]?' · '+e.ratings[i]:''),e.tones.includes(i)?'on':'')).join('')}</div>
       ${school?'<details class="es-help"><summary>Как различить оттенки?</summary>'+school.glossary(e.id)+'</details>':''}
-      ${scale('power','Насколько сильно?',e)}${button('drop','Убрать эмоцию','dj-quiet')}</section>`;
+      ${focusTone===null?'':button('base','К общей силе · '+name,'dj-quiet')}${scale('power',ratingName(e)+' · сила',{power:rating(e)})}${button('drop','Убрать эмоцию','dj-quiet')}</section>`;
   }
   function step(n){
     draft.step=n;
     const deep=draft.mode==='moment';
+    if(!n&&!draft.emotions.some(e=>e.id===selected))focusTone=null;
     const [title,body]=n===0?[deep?'Какая эмоция запомнилась?':'Какие эмоции были сегодня?',
-      `<p>${deep?'Выбери одну эмоцию и её оттенки.':'Можно выбрать несколько. Нажми на эмоцию, чтобы уточнить оттенок и силу.'}</p>${wheel()}${detail()}
+      `${picker(deep)}
        ${field('note',deep?'Что произошло?':'Что особенно запомнилось?','По желанию')}`]:
       n===1?[deep?'Чего хотелось в тот момент?':'Чего тебе хотелось сегодня?',
         `${field('wish','Моё желание','Например, побыть в тишине')}
@@ -292,6 +420,7 @@ window.diary = (() => {
       ${body}${button('next',n===2?'Зажечь звезду':'Дальше →','dj-gold')}
       ${n?button('skip',n===1?'Пропустить желание':'Сохранить без действия','dj-quiet'):''}`,
       (draft.day!==dateKey()?dateText(draft.day,{day:'numeric',month:'long'}):deep?'Один момент':'День целиком')+' · '+(n+1)+' / 3');
+    if(n===0)bindOrbit();
   }
   function save(){
     const row={...draft,id:Date.now()};
@@ -377,7 +506,7 @@ window.diary = (() => {
     const keys=[['note','Событие'],['wish','Желание'],['desire','Сила желания'],['fulfilled','Осуществилось'],['influence','Что повлияло'],['plan','Намерение'],['action','Действие'],['extent','Выполнено'],['insight','Наблюдение']];
     frame('day',dateText(day),`<div class="dj-heaven">${star(day)}${button('share','Сохранить звезду без записей','dj-outline')}</div>
       ${rows.map(r=>`<article class="dj-card"><h3>${r.mode==='moment'?'Один момент':'День целиком'}</h3>
-      ${r.emotions.map(e=>`<p><b>${emotion(e)[0]} · ${e.power}/10</b> ${e.tones.map(i=>emotion(e)[i+2]).join(', ')}</p>`).join('')}
+      ${r.emotions.map(e=>`<p><b>${emotion(e)[0]} · ${e.power}/10</b> ${e.tones.map(i=>emotion(e)[i+2]+(e.ratings?.[i]?' ('+Number(e.ratings[i])+'/10)':'')).join(', ')}</p>`).join('')}
       ${spheres[r.sphere]?'<p>'+spheres[r.sphere]+'</p>':''}
       ${keys.map(([k,label])=>r[k]?'<p><b>'+label+'</b> · '+esc(r[k])+(typeof r[k]==='number'?'/10':'')+'</p>':'').join('')}
       ${r.mode==='daily'?button('explore:'+r.id,'Разобрать момент этого дня','dj-outline'):''}
@@ -406,11 +535,16 @@ window.diary = (() => {
   function back(){
     if(!box?.open)return false;
     if(school?.back(page))return true;
+    if(page==='step'&&!draft.step&&!useList&&selected!==null){leaveOrbit();return true;}
     if(page==='step'&&draft.step)step(draft.step-1);
     else if(page==='day'&&previous==='sky')sky();
     else if(page==='home'||page==='error')box.close();
     else home();
     return true;
+  }
+  function leaveOrbit(){
+    draft.emotions=draft.emotions.filter(e=>e.id!==selected||e.power||e.tones.length);
+    selected=null;focusTone=null;step(0);
   }
   function click(event){
     const btn=event.target.closest('[data-do]');
@@ -453,13 +587,29 @@ window.diary = (() => {
     if(a==='next'||a==='skip'){
       if(!draft.emotions.length)return status('Выбери эмоцию или покой.');
       const missing=draft.emotions.find(x=>!x.power);
-      if(missing)return status('Укажи силу эмоции «'+emotion(missing)[0]+'».');
+      if(missing){
+        if(selected!==missing.id){selected=missing.id;focusTone=null;step(0);}
+        status('Укажи силу эмоции «'+emotion(missing)[0]+'».');
+        box.querySelector('.ow-panel,.dj-card')?.scrollIntoView({block:'center'});
+        return;
+      }
       if(a==='skip'){
         for(const k of draft.step===1?['wish','sphere','desire','fulfilled','influence']:['plan','action','extent','insight'])delete draft[k];
       }
       return draft.step===2?save():step(draft.step+1);
     }
-    if(a==='pick' && selected===i && draft.mode==='daily'){
+    if(a==='view'){
+      useList=v==='list';
+      try{localStorage.setItem(viewKey(),v);}catch{}
+      step(0);return;
+    }
+    if(a==='orbit')return leaveOrbit();
+    if(a==='adjust')return adjust(e,Math.max(1,Math.min(10,(rating(e)||0)+i)));
+    if(a==='pick'||a==='drop')focusTone=null;
+    if(a==='base'){
+      if(focusTone===null)return;
+      focusTone=null;
+    }else if(a==='pick' && selected===i && draft.mode==='daily'){
       selected=null;
     }else if(a==='pick'){
       if(draft.mode==='moment'&&selected!==i)draft.emotions=[];
@@ -468,14 +618,22 @@ window.diary = (() => {
     }else if(a==='drop'){
       draft.emotions=draft.emotions.filter(x=>x!==e);selected=null;
     }else if(a==='tone'){
-      e.tones=e.tones.includes(i)?e.tones.filter(t=>t!==i):[...e.tones,i];
+      if(focusTone===i){
+        setPower(e,undefined);
+        e.tones=e.tones.filter(t=>t!==i);
+        focusTone=null;
+      }else{
+        if(!e.tones.includes(i))e.tones.push(i);
+        focusTone=i;
+      }
     }else if(a==='sphere'){
       draft.sphere=draft.sphere===i?undefined:i;
     }else if(a==='rate'){
-      const target=v==='power'?e:draft;
-      target[v]=target[v]===+num?undefined:+num;
+      if(v==='power')setPower(e,rating(e)===+num?undefined:+num);
+      else draft[v]=draft[v]===+num?undefined:+num;
     }else return;
     // Preserve the current flap, gaze and blink across field updates.
+    const source=a==='pick'&&!useList?btn.querySelector('.ow-globe,.dj-friend')?.getBoundingClientRect():null;
     const oldSpirit=box.querySelector('.sp-focus svg');
     const motion=oldSpirit?.getAnimations?.({subtree:true}).reduce((times,anim)=>{
       times[anim.animationName]=anim.currentTime;
@@ -483,6 +641,7 @@ window.diary = (() => {
     },{});
     const scroll=box.scrollTop;
     step(draft.step);
+
     box.scrollTop=scroll;
     const newSpirit=box.querySelector('.sp-focus svg');
     if(oldSpirit&&newSpirit&&motion){
@@ -491,7 +650,19 @@ window.diary = (() => {
       });
       newSpirit.querySelector('.sp-face').style.transform=oldSpirit.querySelector('.sp-face').style.transform;
     }
-    if(a==='pick' && selected!==null){
+    if(a==='pick' && !useList){
+      box.querySelector('.ow-panel').scrollIntoView({block:'nearest',behavior:'instant'});
+      const globe=box.querySelector('.ow-dial .ow-globe');
+      if(globe&&source&&!matchMedia('(prefers-reduced-motion:reduce)').matches){
+        const dest=globe.getBoundingClientRect();
+        const x=source.left-dest.left+(source.width-dest.width)/2;
+        const y=source.top-dest.top+(source.height-dest.height)/2;
+        globe.animate?.([{transform:'translate('+x+'px,'+y+'px) scale(.56)'},{transform:'none'}],
+          {duration:440,easing:'cubic-bezier(.2,.7,.22,1)'});
+        box.querySelector('.ow-space').classList.add('ow-enter');
+      }
+    }
+    if(a==='pick' && useList && selected!==null){
       const panel=box.querySelector('.dj-card');
       if(panel.getBoundingClientRect().bottom>innerHeight)panel.scrollIntoView({block:'center'});
     }

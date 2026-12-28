@@ -126,3 +126,70 @@
 @keyframes sp-blink{0%,40%,44%,90%,94%,100%{transform:scaleY(1)}42%,92%{transform:scaleY(.08)}}
 @keyframes sp-pulse{50%{transform:scale(.85)}}
 @keyframes sp-shine{0%,100%{opacity:.3;transform:scale(.5)}50%{opacity:1;transform:scale(1.18)}}
+
+/* The star chart and its controls share a square coordinate system. */
+.ow-switch,.ow-level,.ow-actions{display:flex;align-items:center;justify-content:center}
+.ow-switch{width:fit-content;margin:5px auto 12px;padding:3px;border-radius:32px;border:1px solid #a1795966;background:#c598771a}
+#journal .ow-switch button{border-radius:28px;min-height:37px;padding:5px 22px;font-size:14px;color:var(--wine)}
+#journal .ow-switch .active{background:linear-gradient(125deg,#581129,#88243c);color:#fff0cb;box-shadow:0 2px 5px #51112240}
+.ow-panel{isolation:isolate;position:relative;margin:0 -6px;overflow:hidden;border-radius:16px;border:1px solid #69482f;color:#fff3d2;box-shadow:inset 0 0 0 3px #171c36,inset 0 0 0 4px #d6a960a1,0 5px 12px #542a252b;background:radial-gradient(ellipse at 48% 37%,#17265866,#080f27de 79%),url(dawn.webp) center 20%/cover,#091127;scroll-margin-top:75px}
+.ow-panel:before{content:'';position:absolute;inset:0;z-index:-1;background:radial-gradient(1px 1px at 28% 36%,#fff,transparent) 0 0/53px 61px,radial-gradient(1.5px 1.5px at 71% 77%,#ffe5aa,transparent) 0 0/83px 79px;opacity:.7}
+.ow-space{position:relative;width:min(100%,425px);aspect-ratio:1;margin:5px auto 0;container-type:inline-size}
+.ow-lines,.ow-dial svg,.ow-dust{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.ow-lines{filter:drop-shadow(0 0 3px #ffe1927a)}
+#journal .ow-node,#journal .ow-peace{position:absolute;transform:translate(-50%,-50%);width:31%;display:grid;justify-items:center;place-content:center;gap:5px;min-height:54px;color:#fff5de;font:500 clamp(12px,3.65cqw,16px)/1.13 Onest,sans-serif;text-shadow:0 1px 4px #020418}
+#journal .ow-node{padding-top:5.5%;z-index:1}
+#journal .ow-peace{top:50%;left:50%;width:39%;gap:0;font:22px Forum,serif}
+.ow-peace .dj-friend{width:100%}
+.ow-label{position:relative;white-space:nowrap;padding:2px;background:#0e162eb3;border-radius:8px}
+.ow-globe{display:grid;place-items:center;width:13cqw;height:13cqw;border-radius:50%;box-shadow:inset 0 0 1px 1px #fff9d884,inset -4px -5px 10px #1811286b,0 0 12px color-mix(in srgb,var(--orb) 65%,transparent),0 0 28px color-mix(in srgb,var(--orb) 32%,transparent);background:radial-gradient(ellipse 24% 16% at 30% 20%,#fffdf3,transparent),radial-gradient(ellipse 70% 58% at 69% 96%,var(--orb),transparent 69%),radial-gradient(circle at 35% 27%,#ffffffab,transparent 35%),radial-gradient(circle at 42% 31%,var(--orb) 14%,transparent 75%),linear-gradient(145deg,var(--orb),#0c092a 86%)}
+.ow-globe:before{content:'';position:absolute;inset:5%;border-radius:50%;border-top:1px solid #fff9c9a8;transform:rotate(-23deg);pointer-events:none}
+.ow-node .ow-globe{position:relative}
+.ow-node[aria-pressed=true] .ow-globe{outline:1.5px solid #ffe299;outline-offset:3px}
+.ow-node b{color:#fff;font:600 14px Onest;text-shadow:0 1px 3px #151027,0 0 6px #261229}
+#journal .ow-zoom .ow-node{font-size:clamp(11px,3.35cqw,15px);padding-top:0}
+.ow-zoom .ow-globe{width:9cqw;height:9cqw}
+.ow-zoom .ow-node:nth-of-type(2) .ow-globe{filter:saturate(1.3) brightness(.95)}
+.ow-zoom .ow-node:nth-of-type(1) .ow-globe{filter:brightness(1.38) saturate(.8)}
+.ow-zoom .ow-node:nth-of-type(4) .ow-globe{filter:saturate(1.6)}
+.ow-zoom .ow-node:nth-of-type(5) .ow-globe{filter:brightness(.82) saturate(1.7)}
+.ow-foot{font:13px/1.35 Onest,sans-serif;color:#f5dfb9;margin:0 10px 16px}
+.ow-dial{position:absolute;inset:26%;border-radius:50%;touch-action:none;cursor:grab;user-select:none;display:grid;place-items:center;z-index:2;background:radial-gradient(#0c112c 15%,#10152ed9 55%,transparent 70%)}
+.ow-dial:active{cursor:grabbing}
+.ow-dial:focus-visible{outline:2px solid white}
+.ow-dial>*{pointer-events:none}
+.ow-dial .ow-globe{position:absolute;width:var(--size);height:var(--size);filter:drop-shadow(0 0 var(--glow) var(--orb))}
+.ow-num{position:relative;color:white;text-shadow:0 2px 5px #0c0826,0 0 10px #281421;font:500 8.2cqw/1 Onest,sans-serif}
+#journal .ow-dial small{position:absolute;bottom:4%;font-size:12px}
+.ow-hand{position:absolute;inset:0;transform:rotate(var(--turn));border-radius:50%}
+.ow-hand:before{content:'';position:absolute;left:50%;top:8%;transform:translate(-50%,-50%);width:5.4cqw;height:5.4cqw;border-radius:50%;background:radial-gradient(circle at 35% 30%,white,#ffeec3 33%,#ba7216 74%);box-shadow:0 0 10px #ffda79,0 0 0 2px #402012,0 0 0 3px #fce6b5}
+.ow-dust i{position:absolute;inset:var(--reach);transform:rotate(var(--angle))}
+.ow-dust i:before{content:'';position:absolute;left:50%;width:3px;height:3px;border-radius:50%;background:white;box-shadow:0 0 5px 2px var(--orb)}
+.ow-level{margin:-2% auto 10px;position:relative}
+#journal .ow-level button{font:24px Forum,serif;color:#ffe4a9;min-width:44px;border-radius:50%;border:1px solid #ffe2a769}
+#journal .ow-level [data-do=base]{width:62%;border:none;font-size:clamp(20px,5.5vw,26px);color:#fff1cc}
+#journal .ow-level small{display:block;font:12px Onest,sans-serif;color:#ffd392}
+.ow-actions{justify-content:space-between;gap:10px}
+#journal .ow-actions button{font:14px Onest;color:#76233b;text-decoration:underline;text-underline-offset:4px}
+#journal .ow-meaning{font:17px/1.35 Forum,serif;margin:5px auto 10px}
+@media(prefers-reduced-motion:no-preference){
+ .ow-node .ow-globe{animation:ow-float 3.7s calc(-10 * var(--delay)) ease-in-out infinite}
+ .ow-dust{animation:ow-spin var(--speed) linear infinite}
+ .ow-dust i:before{animation:sp-shine 1.8s var(--wait) ease-in-out infinite}
+ .ow-dial .ow-globe{transition:width .18s,height .18s,filter .18s}
+ .ow-hand{transition:transform .1s ease-out}
+ .ow-enter .ow-node{animation:ow-in .44s cubic-bezier(.2,.75,.25,1) var(--delay) backwards}
+
+}
+@keyframes ow-spin{to{transform:rotate(360deg)}}
+
+@keyframes ow-in{from{opacity:0;left:50%;top:50%;scale:.5}}
+@keyframes ow-float{50%{transform:translateY(-3px) scale(1.045)}}
+
+.ow-node[aria-current=true] .ow-label{background:#fff0ca;color:#4b1026;text-shadow:none;border-radius:4px}
+.ow-node .ow-globe{filter:saturate(1.3)}
+.ow-dust{z-index:1}
+.ow-hand,.ow-num{z-index:2}
+#journal .ow-total{display:block;color:#714c42;margin:3px auto 8px}
+.ow-dust i:before{width:2px;height:2px}
+#journal .ow-panel .ow-level [data-do=base]{overflow-wrap:anywhere}

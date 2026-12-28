@@ -8,7 +8,7 @@ identity, reading = build_case('Тестовый','Иван','Иванович',
 
 
 def check(browser, width):
-    p = browser.new_page(viewport={'width':width,'height':844 if width>320 else 648}, reduced_motion='no-preference' if width==390 else 'reduce')
+    p = browser.new_page(has_touch=True,viewport={'width':width,'height':844 if width>320 else 648}, reduced_motion='no-preference' if width==390 else 'reduce')
     p.set_default_timeout(3500)
     errors, updates = [], []
     p.on('pageerror',lambda e:errors.append(str(e)))
@@ -108,6 +108,38 @@ def check(browser, width):
         assert 'Новых звёзд за выбранный месяц · 1' in p.inner_text('#journal')
     click('home' if width==390 else 'back')
     click('daily')
+    assert p.locator('.ow-node').count()==6
+    assert p.locator('.ow-peace svg').is_visible()
+    click('pick:0')
+    assert p.locator('.ow-node').count()==5
+    click('tone:1')
+    assert 'снова' in p.inner_text('.ow-meaning')
+    ring=p.locator('.ow-dial')
+    ring.scroll_into_view_if_needed()
+    if width==390:
+        import math
+        rect=ring.bounding_box()
+        client=p.context.new_cdp_session(p)
+        for index in range(19):
+            angle=math.radians(-140+280*index/18)
+            x=rect['x']+rect['width']*(.5+.42*math.sin(angle))
+            y=rect['y']+rect['height']*(.5-.42*math.cos(angle))
+            client.send('Input.dispatchTouchEvent',{'type':'touchMove' if index else 'touchStart','touchPoints':[dict(x=x,y=y)]})
+        client.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]})
+        assert ring.get_attribute('aria-valuenow')=='10'
+    ring.press('Home')
+    assert p.inner_text('.ow-num')=='1'
+    click('adjust:1')
+    click('tone:3')
+    ring.press('End')
+    click('view:list')
+    assert '10 / 10' in p.inner_text('.sp-focus')
+    click('view:orbit')
+    assert p.inner_text('.ow-num')=='10'
+    click('tone:1')
+    assert p.inner_text('.ow-num')=='2'
+    click('drop')
+    click('view:list')
     click('pick:3')
     p.click('.es-help>summary')
     assert p.locator('.es-word').count()==5
@@ -150,6 +182,7 @@ def check(browser, width):
     assert p.locator('#journal article').count()==2
     assert '<b>тест</b>' in p.inner_text('#journal')
     assert 'Гнев' not in p.inner_text('#journal')
+    assert 'Уважение (7/10)' in p.inner_text('#journal')
     if width == 390:
         with p.expect_download() as image:
             click('share')
