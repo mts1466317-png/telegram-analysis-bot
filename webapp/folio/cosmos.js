@@ -103,7 +103,7 @@ window.diaryCosmos=({palette,button,dateText,star,home,sky,entries,month,dialog}
     return '<nav class="cx-dock" aria-label="Разделы дневника">'+labels.map((name,i)=>button('cxNav:'+i,`<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${paths[i]}"/></svg>${name}`,i===(page==='sky'?1:0)?'cx-active':'')).join('')+'</nav>';
   }
   // A single perspective dust field lives for the lifetime of the open journal.
-  let stage,stopDust,warmup;
+  let stage,stopDust,warmup,flight,lastSpark=0;
   function dust(canvas){
     const gl=canvas.getContext('webgl',{alpha:true,depth:false,antialias:false,powerPreference:'low-power'});
     if(!gl)return;
@@ -118,10 +118,10 @@ window.diaryCosmos=({palette,button,dateText,star,home,sky,entries,month,dialog}
     shader(gl.VERTEX_SHADER,`
       attribute vec4 a;
       uniform vec2 gaze, origin;
-      uniform float clock, pulse, aspect, density;
+      uniform float clock, pulse, aspect, density, travel;
       varying vec4 tint;
       void main(){
-        float z=1.0+mod(a.z-clock*.023,3.0);
+        float z=1.0+mod(a.z-clock*.023-travel,3.0);
         vec2 p=a.xy;
         p.x+=.09*sin(clock*.13+a.w*22.)+gaze.x*.075;
         p.y+=.05*cos(clock*.17+a.w*9.)+gaze.y*.055;
@@ -158,8 +158,10 @@ window.diaryCosmos=({palette,button,dateText,star,home,sky,entries,month,dialog}
     gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,4,gl.FLOAT,false,0,0);
     gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
     const uniform=name=>gl.getUniformLocation(program,name);
-    const aspect=uniform('aspect'),density=uniform('density'),clock=uniform('clock'),pulse=uniform('pulse'),origin=uniform('origin'),gaze=uniform('gaze');
+    const distance=uniform('travel'),aspect=uniform('aspect'),density=uniform('density'),clock=uniform('clock'),pulse=uniform('pulse'),origin=uniform('origin'),gaze=uniform('gaze');
     let quality=Math.min(devicePixelRatio,1.5),frame,last=0,elapsed=0,slow=0,x=0,y=0,tx=0,ty=0,start=-10000;
+    let travel=0,remaining=0;
+    flight=()=>{remaining=Math.min(.54,remaining+.32);};
     function resize(){
       const w=canvas.clientWidth,h=canvas.clientHeight;
       if(!w||!h)return;
@@ -175,6 +177,9 @@ window.diaryCosmos=({palette,button,dateText,star,home,sky,entries,month,dialog}
       if(dt>85&&last&&++slow===8){quality=.85;resize();}
       last=t;elapsed+=Math.min(dt,75)/1000;
       x+=(tx-x)*.16;y+=(ty-y)*.16;
+      const advance=remaining*(1-Math.exp(-Math.min(dt,75)/210));
+      remaining-=advance;travel=(travel+advance)%3;
+      gl.uniform1f(distance,travel);
       gl.uniform1f(clock,elapsed);gl.uniform2f(gaze,x,y);
       gl.uniform1f(pulse,Math.min(1,(t-start)/850));
       gl.clear(gl.COLOR_BUFFER_BIT);gl.drawArrays(gl.POINTS,0,quality<1?900:count);
@@ -204,7 +209,7 @@ window.diaryCosmos=({palette,button,dateText,star,home,sky,entries,month,dialog}
     };
   }
   function dispose(){
-    clearTimeout(warmup);stopDust?.();stopDust=null;stage=null;
+    clearTimeout(warmup);stopDust?.();stopDust=null;stage=null;flight=null;
     if(space)space.style.transform='';
   }
   function skyStage(){
@@ -234,6 +239,16 @@ window.diaryCosmos=({palette,button,dateText,star,home,sky,entries,month,dialog}
       ['light','observe','reflect'].includes(page)?'still':
       ['day','review','psView','psAlbum','insights'].includes(page)?'archive':
       ['done','reward'].includes(page)?'action':'orbit';
+    const previous=dialog().dataset;
+    if(previous.scene&&(previous.scene!==page||previous.sky!==sky)&&!motion.matches){
+      flight?.();
+      if(stage.animate){
+        const back=page==='home'||page==='sky';
+        stage.animate([{transform:back?'scale(1.105)':'scale(1)'},
+          {transform:back?'scale(1)':'scale(1.105)',offset:.47},
+          {transform:'scale(1)'}],{duration:840,easing:'cubic-bezier(.23,.8,.4,1)'});
+      }
+    }
     dialog().dataset.sky=sky;
     const box=dialog(),full=page==='home'||page==='sky';
     box.dataset.scene=page;
@@ -243,7 +258,7 @@ window.diaryCosmos=({palette,button,dateText,star,home,sky,entries,month,dialog}
       const main=sheet.querySelector('main');
       main.before(main.querySelector('h2'));
       const wheel=main.querySelector('.ow-panel');
-      if(page==='step'&&wheel&&main.children[1]?.matches('.ow-switch')){
+      if(page==="step"&&wheel){
         const leaf=document.createElement('div');
         leaf.className='cx-leaf';
         const bar=main.querySelector('.dj-savebar');
@@ -284,6 +299,19 @@ window.diaryCosmos=({palette,button,dateText,star,home,sky,entries,month,dialog}
   function parallax(e){
     if(motion.matches||!space)return;
     const b=dialog().getBoundingClientRect();
+    // Decorative particles stay behind the sheet, away from inputs and labels.
+    if(stage?.animate&&e.timeStamp-lastSpark>46&&
+       (e.buttons||e.type==='pointerdown')&&!e.target.closest('textarea,input,select,header,nav,.dj-savebar')){
+      lastSpark=e.timeStamp;
+      const dot=document.createElement('i');
+      dot.className='cx-spark';
+      dot.style.left=(e.clientX-b.left)+'px';dot.style.top=(e.clientY-b.top)+'px';
+      stage.append(dot);
+      const dx=Math.sin(e.timeStamp*.02)*16;
+      const anim=dot.animate([{transform:'scale(.25)',opacity:0},{transform:'scale(1)',opacity:.95,offset:.16},
+        {transform:'translate('+dx+'px,-32px) scale(.2)',opacity:0}],{duration:680});
+      anim.onfinish=()=>dot.remove();
+    }
     space.style.transform='translate3d('+((e.clientX-b.left)/b.width-.5)*-16+'px,'+((e.clientY-b.top)/b.height-.5)*-12+'px,0)';
   }
   let lens=-1,mode='stars',scale=1,viewMonth,offset={x:0,y:0};

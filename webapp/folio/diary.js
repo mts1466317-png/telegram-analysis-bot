@@ -1203,8 +1203,8 @@ window.diary = (() => {
       ctx.fillStyle=bg;ctx.fillRect(0,0,960,960);ctx.fillStyle='#ffe6af';
       for(let i=0;i<260;i++)ctx.fillRect(Math.random()*960,Math.random()*960,2,2);
       ctx.shadowColor='#ffda86';ctx.shadowBlur=25;ctx.drawImage(img,155,98,650,650);
-      ctx.textAlign='center';ctx.font='62px Forum, serif';ctx.fillText('Звезда моего дня',480,795);
-      ctx.font='32px Onest, sans-serif';ctx.fillText('Паспорт души',480,866);
+      ctx.textAlign='center';ctx.font='54px Onest, sans-serif';ctx.fillText('Звезда моего дня',480,795);
+      ctx.font='32px Onest, sans-serif';ctx.fillText('Дневник осознанности',480,866);
       const file=new File([await new Promise(resolve=>canvas.toBlob(resolve))],'star.png',{type:'image/png'});
       if(navigator.canShare?.({files:[file]}))return await navigator.share({files:[file]});
       const a=document.createElement('a');a.download=file.name;a.href=canvas.toDataURL();a.click();

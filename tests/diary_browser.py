@@ -42,7 +42,12 @@ def check(browser, width, draft_test=False):
     p.route('**/*', route)
     def click(a):
         p.click(f'#journal [data-do="{a}"]')
-        assert p.evaluate('!document.querySelector("#journal") || document.querySelector("#journal").scrollWidth<=innerWidth')
+        assert p.evaluate("""()=>{
+            const box=document.querySelector('#journal');
+            if(!box)return true;
+            return box.scrollWidth<=innerWidth && [...box.querySelectorAll('main,.cx-library,.dj-savebar,.cx-leaf')]
+                .every(el=>!getComputedStyle(el).backgroundImage.includes('stock.webp'));
+        }""")
     def fill(k,v):
         p.fill(f'#journal [data-field="{k}"]',v)
     p.goto('https://mini.test/webapp?tab=today')
@@ -604,8 +609,10 @@ def check_cosmos(p,click,errors):
 def check_seals(p,click,errors):
     click('seals')
     assert p.locator('.ps-grid .ps-wait').count()==6
+    assert p.locator('.ps-stamp textPath').count()==0
+    assert p.inner_text('#journal h2')=='Мои достижения'
     click('psItem:1')
-    assert 'Ещё не получена' in p.inner_text('#journal')
+    assert 'Пока не открыто' in p.inner_text('#journal')
     click('back')
     click('back')
     click('pick:1')
@@ -660,7 +667,7 @@ def check_seals(p,click,errors):
     for tab,item,stamp in [(0,1,'07.01.2025'),(1,7,'05.01.2025'),(1,8,'07.01.2025'),(2,12,'07.01.2025'),(3,15,'21.01.2025')]:
         click('psTab:'+str(tab))
         click('psItem:'+str(item))
-        assert 'Выдана '+stamp in p.inner_text('#journal')
+        assert 'Открыто '+stamp in p.inner_text('#journal')
         click('back')
         assert p.get_attribute('[data-do="psTab:'+str(tab)+'"]','aria-pressed')=='true'
     assert not errors,errors

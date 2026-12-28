@@ -1,7 +1,7 @@
 // Only dated milestones enter this view. No journal text or separate tracking store.
 window.passportSeals=({sources,frame,button,home,sky,scroll})=>{
   const sets=['Дневник','Школа','Благодарность','Путешествие'];
-  const inks=['#80203a','#243f7b','#176151','#84440f'];
+  const inks=['#8aeaff','#c5adff','#ffbc97','#8affcf'];
   const petals=(n,shape)=>Array.from({length:n},(_,i)=>`<g transform="rotate(${360*i/n})">${shape}</g>`).join('');
   const ray='<path d="M0 -8L4 -20 0 -38 -4 -20Z M0 -14V-30"/>';
   const lens='<path d="M0 0Q-16 -19 0 -36Q16 -19 0 0Z"/>';
@@ -60,42 +60,39 @@ window.passportSeals=({sources,frame,button,home,sky,scroll})=>{
   }
   const date=d=>d.split('-').reverse().join('.');
   function stamp(item){
-    const {id,day,group}=item,serial=String(id+1).padStart(2,'0');
-    const ink=day?inks[group]:'#76624f';
-    return `<svg viewBox="-84 -84 168 168" class="ps-stamp" aria-hidden="true" style="color:${ink};--tilt:${[-7,5,-4,8][id%4]}deg" fill="none" stroke="currentColor">
-      <defs><path id="ps-top-${id}" d="M-58 0A58 58 0 0 1 58 0"/>
-      <path id="ps-low-${id}" d="M-68 0A68 68 0 0 0 68 0"/></defs>
-      <circle r="78" stroke-width="2.6"/><circle r="74" stroke-dasharray="1 2" stroke-width="3"/>
-      <circle r="71"/><circle r="53"/><circle r="50" stroke-width="1.6"/>
-      <g stroke-width=".72">${petals(24,'<ellipse cy="-44" rx="8" ry="4"/>')}</g>
-      <g fill="currentColor" stroke="none" text-anchor="middle" font-family="Georgia,serif" font-weight="bold">
-        <text font-size="11.2" letter-spacing="1.1"><textPath href="#ps-top-${id}" startOffset="50%">ПАСПОРТ ДУШИ</textPath></text>
-        <text font-size="13" letter-spacing="1.3"><textPath href="#ps-low-${id}" startOffset="50%">${day?date(day):'№ '+serial}</textPath></text>
-        <text x="-62" y="5" font-size="14">✦</text><text x="62" y="5" font-size="14">✦</text></g>
-      <g stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round">${icons[id]}</g></svg>`;
+    const {id,day,group}=item;
+    const ink=day?inks[group]:'#aec0e0';
+    const stars=Array.from({length:5},(_,n)=>{
+      const t=n*2.4+id,r=55+9*Math.cos(n+id);
+      return `<circle cx="${r*Math.cos(t)}" cy="${r*Math.sin(t)}" r="${n%2?1:2}" fill="currentColor"/>`;
+    }).join('');
+    return `<svg viewBox="-84 -84 168 168" class="ps-stamp" aria-hidden="true" style="color:${ink};--tilt:0deg" fill="none" stroke="currentColor">
+      <g stroke-width=".8" opacity=".48" transform="rotate(${-30+id%4*17})">
+        <ellipse rx="76" ry="43"/><ellipse rx="45" ry="68" stroke-dasharray="1 5"/></g>
+      ${stars}<g stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round">${icons[id]}</g></svg>`;
   }
   let origin,tab,offset,selected,known;
   function reset(){known=new Set(collection().filter(x=>x.day).map(x=>x.id));}
   function announce(){
     const all=collection(),newItems=all.filter(x=>x.day&&!known.has(x.id));
     known=new Set(all.filter(x=>x.day).map(x=>x.id));
-    return newItems.map(x=>`<details class="ps-issued"><summary>${stamp(x)}<span><small>Новая печать</small>${x.label}</span></summary><p>${x.meaning}</p></details>`).join('');
+    return newItems.map(x=>`<details class="ps-issued"><summary>${stamp(x)}<span><small>Новое достижение</small>${x.label}</span></summary><p>${x.meaning}</p></details>`).join('');
   }
   function link(){
     const items=collection(),n=items.filter(x=>x.day).length;
-    return button('seals',`<span>Печати достижений<small>Небесная канцелярия · ${n} из ${items.length}</small></span>›`,'ps-link');
+    return button('seals',`<span>Мои достижения<small>Открыто · ${n} из ${items.length}</small></span>›`,'ps-link');
   }
   function album(restore=false){
     const all=collection(),earned=all.filter(x=>x.day);
     const shown=tab<0?earned:all.filter(x=>x.group===tab);
     if(tab<0)shown.sort((a,b)=>b.day.localeCompare(a.day)||a.id-b.id);
-    frame('psAlbum','Печати достижений',`
+    frame('psAlbum','Мои достижения',`
       <div class="ps-count">✦　${earned.length} из ${all.length}　✦</div>
-      <div class="ps-tabs">${['Мои печати',...sets].map((name,i)=>button('psTab:'+(i-1),name)).join('')}</div>
-      ${!shown.length?'<p>Сохрани первую запись в дневнике, чтобы зажечь звезду и получить печать «Первая строка».</p>':''}
+      <div class="ps-tabs">${['Открытые',...sets].map((name,i)=>button('psTab:'+(i-1),name)).join('')}</div>
+      ${!shown.length?'<p>Сохрани первую запись в дневнике, чтобы зажечь звезду и открыть достижение «Первая строка».</p>':''}
       <div class="ps-grid">${shown.map(x=>button('psItem:'+x.id,`${stamp(x)}<span>${x.label}</span><small>${x.day?date(x.day):x.count+' из '+x.goal}</small>`,x.day?'ps-given':'ps-wait')).join('')}</div>
-      <p class="dj-hint">Печати рассчитаны по сохранённым данным этого устройства. При удалении записей дата и доступность печати могут измениться.</p>
-      ${button('back','Назад','dj-outline')}`,'Небесная канцелярия');
+      <p class="dj-hint">Достижения зависят от записей на этом устройстве. Если удалить запись, прогресс может измениться.</p>
+      ${button('back','Назад','dj-outline')}`,'Созвездия');
     document.querySelectorAll('#journal .ps-tabs button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i-1===tab)));
     if(restore){
       scroll(offset);
@@ -106,10 +103,10 @@ window.passportSeals=({sources,frame,button,home,sky,scroll})=>{
     selected=i;offset=scroll();
     const x=collection()[i];
     frame('psView',x.label,`<div class="ps-large ${x.day?'ps-given':'ps-wait'}">${stamp(x)}</div>
-      <h3>${x.day?'Выдана '+date(x.day):'Ещё не получена'}</h3>
+      <h3>${x.day?'Открыто '+date(x.day):'Пока не открыто'}</h3>
       <p>${x.meaning}</p><div class="dj-card"><b>${x.day?'Условие выполнено':'Как получить'}</b><p>${x.rule}</p>
       ${x.day?'':'<progress class="es-meter" max="'+x.goal+'" value="'+x.count+'"></progress>'+x.count+' из '+x.goal}</div>
-      ${button('back','К коллекции','dj-gold')}`,sets[x.group]+' · № '+String(i+1).padStart(2,'0'));
+      ${button('back','К коллекции','dj-gold')}`,sets[x.group]);
   }
   function handle(a,v,page){
     if(a==='seals'){origin=page;tab=collection().some(x=>x.day)?-1:0;album();}
