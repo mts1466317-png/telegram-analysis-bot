@@ -165,5 +165,5 @@ window.journeyGuide=({key,dateKey,dateText,frame,button,esc,companion,home,sky,s
     else return false;
     return true;
   }
-  return {link,open,back,handle};
+  return {link,open,back,handle,sealDates:()=>(read()||[]).map(r=>r.day)};
 };

@@ -190,6 +190,7 @@ window.diary = (() => {
     try{useList=localStorage.getItem(viewKey())==='list';}catch{}
     try{entries=read();}catch{frame('error','Записи недоступны','Проверь доступ к памяти устройства.');return;}
     restore();
+    seals.reset();
     if(arrival)openArrival();
     else if(start==='gratitude'||dailyArrival){dailyArrival=false;gratitude.open('home');}
     else if(start==='journey21')journey.open('home');
@@ -204,6 +205,11 @@ window.diary = (() => {
       const reward=box.querySelector('.es-reward');
       reward.insertAdjacentHTML('afterbegin',companion('reward',reward.style.getPropertyValue('--tone'),8,dates(entries).length));
     }
+    if(id==='gtArchive')seals.reset();
+    if(['done','reward','jrReward','jrTotal','gtDetail'].includes(id)){
+      const newStamps=seals.announce();
+      if(newStamps)box.querySelector('main > h2').insertAdjacentHTML('afterend',newStamps);
+    }
     box.querySelectorAll('.dj-palette button,.dj-chips button,.dj-scale button').forEach(b=>{
       b.setAttribute('aria-pressed',String(b.classList.contains('on')||b.classList.contains('chosen')));
     });
@@ -217,6 +223,10 @@ window.diary = (() => {
     if(target)target.textContent=s;
   };
   const school=window.emotionSchool?.({palette,key,dateKey,frame,button,home,sky,status});
+  const seals=window.passportSeals({frame,button,home,sky,
+    scroll:y=>y===undefined?box.scrollTop:(box.scrollTop=y),
+    sources:()=>({diary:dates(entries),school:school.sealDates(),gratitude:gratitude.sealDates(),journey:journey.sealDates()})
+  });
   // Keep work in progress out of the history, monthly totals and star map.
   const draftKey=()=>key()+':draft-v1';
   let memoryKey,storageWarning=false;
@@ -434,6 +444,7 @@ window.diary = (() => {
         ${button('daily','День целиком <small>Несколько эмоций</small>','dj-choice')}
       </div>
       ${count?button('today','Записи за сегодня · '+count,'dj-outline'):''}
+      ${seals.link()}
       ${journey.link()}
       ${gratitude.link()}
       ${insightLink()}
@@ -1142,6 +1153,7 @@ window.diary = (() => {
       </div><p>Звёзд дневника за всё время · ${all.length}${last?' · '+last[1]:''}</p>
       ${next?'<small>'+next[1]+' · '+all.length+' из '+next[0]+'</small>':''}
       ${next?'<progress class="es-meter" aria-label="Звёзды дневника" max="'+next[0]+'" value="'+all.length+'"></progress>':''}
+      ${seals.link()}
       ${journey.link()}
       ${gratitude.archiveLink(month)}
       ${insightLink()}
@@ -1199,6 +1211,7 @@ window.diary = (() => {
   }
   function back(){
     if(!box?.open)return false;
+    if(seals.back(page))return true;
     if(journey.back(page))return true;
     if(gratitude.back(page))return true;
     if(page==='insights'){if(insightOrigin==='sky')sky();else home();return true;}
@@ -1234,6 +1247,7 @@ window.diary = (() => {
     if(!btn)return;
     const [a,v,num]=btn.dataset.do.split(':'), i=Number(v);
     const e=draft?.emotions.find(x=>x.id===selected);
+    if(seals.handle(a,v,page))return;
     if(journey.handle(a,v,page))return;
     if(gratitude.handle(a,v,page))return;
     if(inquiry.handle(a,i,page))return;
@@ -1369,7 +1383,7 @@ window.diary = (() => {
     if(a==='share')return share();
     if(a==='delete'){
       if(!confirm('Удалить эту запись с устройства?'))return;
-      try{const kept=read().filter(r=>r.id!==i);write(kept);entries=kept;}
+      try{const kept=read().filter(r=>r.id!==i);write(kept);entries=kept;seals.reset();}
       catch{return status('Не удалось удалить запись.');}
       inquiry.clear(i);
       clearReturn(i);

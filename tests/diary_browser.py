@@ -47,6 +47,11 @@ def check(browser, width, draft_test=False):
         p.fill(f'#journal [data-field="{k}"]',v)
     p.goto('https://mini.test/webapp?tab=today')
     p.click('#tab-panel .dj-invite')
+    if draft_test=='seals':
+        check_seals(p,click,errors)
+        print('PASS seals',width)
+        p.close()
+        return
     if draft_test=='journey':
         check_journey(p,click,errors)
         print('PASS journey',width)
@@ -548,6 +553,71 @@ def check_draft(p,click,fill,errors,returns):
     assert not errors,errors
 
 
+def check_seals(p,click,errors):
+    click('seals')
+    assert p.locator('.ps-grid .ps-wait').count()==6
+    click('psItem:1')
+    assert 'Ещё не получена' in p.inner_text('#journal')
+    click('back')
+    click('back')
+    click('pick:1')
+    click('adjust:1')
+    click('quick')
+    assert 'Первая строка' in p.inner_text('.ps-issued')
+    click('again')
+    click('pick:1')
+    click('adjust:1')
+    click('quick')
+    assert not p.locator('.ps-issued').count()
+    click('sky')
+    click('seals')
+    assert p.locator('.ps-grid .ps-given').count()==1
+    click('psTab:0')
+    click('psItem:1')
+    assert '1 из 7' in p.inner_text('#journal')
+    click('back')
+    click('back')
+    assert p.locator('.es-awards').is_visible()
+    click('learn')
+    click('lesson:6')
+    click('play')
+    click('answer:6-0')
+    assert p.locator('.ps-issued').count()==2
+    click('learn')
+    click('lesson:6')
+    click('play')
+    click('answer:6-0')
+    assert not p.locator('.ps-issued').count()
+    click('close')
+    p.evaluate("""() => {
+        const key='soul-journal:v1:123',day=n=>new Date(Date.UTC(2025,0,n)).toISOString().slice(0,10);
+        const dates=Array.from({length:365},(_,i)=>day(i+1));
+        const save=(suffix,data)=>localStorage.setItem(key+suffix,JSON.stringify(data));
+        save('',dates.map((day,i)=>({day,id:i+1,emotions:[],body:'секрет'})));
+        save(':journey-v1',dates.slice(0,21).map(day=>({day,note:'секрет'})));
+        save(':gratitude-v1',Object.fromEntries(dates.slice(0,7).map(day=>[day,{id:0,note:'секрет'}])));
+        const school={};
+        [5,5,5,5,4,3,1].forEach((n,i)=>{
+            for(let j=0;j<n;j++)school[i+'-'+j]=day(1+i+j)
+        });
+        for(let i=0;i<6;i++)school['story-'+Math.floor(i/2)+'-'+i%2]=day(i+1);
+        save(':school-v1',school);
+    }""")
+    p.reload()
+    p.click('.dj-invite')
+    click('seals')
+    assert '16 из 16' in p.inner_text('.ps-count')
+    assert 'секрет' not in p.inner_text('#journal')
+    assert '31.12.2025' in p.inner_text('[data-do="psItem:5"]')
+    for tab,item,stamp in [(0,1,'07.01.2025'),(1,7,'05.01.2025'),(1,8,'07.01.2025'),(2,12,'07.01.2025'),(3,15,'21.01.2025')]:
+        click('psTab:'+str(tab))
+        click('psItem:'+str(item))
+        assert 'Выдана '+stamp in p.inner_text('#journal')
+        click('back')
+        assert p.get_attribute('[data-do="psTab:'+str(tab)+'"]','aria-pressed')=='true'
+    assert not errors,errors
+
+
 def check_journey(p,click,errors):
     from datetime import date,timedelta
     key='soul-journal:v1:123:journey-v1'
@@ -770,6 +840,7 @@ def check_stories(p,click,errors):
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH','/usr/bin/chromium'),args=['--no-sandbox'])
     for width in (390,320,640):
+        check(browser,width,'seals')
         check(browser,width,'journey')
         check(browser,width,'gratitude')
         check(browser,width,'insights')

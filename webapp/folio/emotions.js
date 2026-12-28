@@ -257,5 +257,9 @@ window.emotionSchool = ({palette,key,dateKey,frame,button,home,sky,status}) => {
     else return false;
     return true;
   }
-  return {link,glossary,achievements,months,back,handle,meaning:(i,j)=>chapters[i].cards[j].meaning};
+  function sealDates(){
+    const saved=load(),day=c=>saved[c.id];
+    return {chapters:chapters.map(c=>c.cards.map(day)),stories:exercises.map(day)};
+  }
+  return {sealDates,link,glossary,achievements,months,back,handle,meaning:(i,j)=>chapters[i].cards[j].meaning};
 };
