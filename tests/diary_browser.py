@@ -47,6 +47,11 @@ def check(browser, width, draft_test=False):
         p.fill(f'#journal [data-field="{k}"]',v)
     p.goto('https://mini.test/webapp?tab=today')
     p.click('#tab-panel .dj-invite')
+    if draft_test=='stories':
+        check_stories(p,click,errors)
+        print('PASS stories',width)
+        p.close()
+        return
     if draft_test:
         check_draft(p,click,fill,errors,returns)
         p.close()
@@ -450,9 +455,51 @@ def check_draft(p,click,fill,errors,returns):
     assert not errors,errors
 
 
+def check_stories(p,click,errors):
+    click('learn')
+    click('journey')
+    click('story:0')
+    click('tryStory:1')
+    assert 'Попробуй' in p.inner_text('.es-feedback')
+    click('tryStory:0')
+    click('back')
+    assert p.locator('.es-meter').evaluate('m=>m.value')==1
+    click('close')
+    p.reload()
+    p.click('#tab-panel .dj-invite')
+    click('learn')
+    click('journey')
+    click('story:0')
+    assert '2 из 2' in p.inner_text('#journal header')
+    click('tryStory:0')
+    for i in (1,2):
+        click('story:'+str(i))
+        click('tryStory:0')
+        click('continueStory')
+        click('tryStory:0')
+    click('sky')
+    assert 'Ясный взгляд' in p.inner_text('.earned')
+    assert p.locator('.es-awards .earned').count()==1
+    assert 'Вопросов в историях за месяц · 6' in p.inner_text('#journal')
+    assert p.locator('.es-orbit progress').evaluate('m=>m.value')==0
+    click('learn')
+    click('journey')
+    click('story:1')
+    click('tryStory:0')
+    click('back')
+    assert p.locator('.es-meter').evaluate('m=>m.value')==6
+    click('back')
+    click('back')
+    assert p.locator('.es-awards').is_visible()
+    click('home')
+    assert p.locator('.es-entry progress').evaluate('m=>m.value')==6
+    assert not errors,errors
+
+
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH','/usr/bin/chromium'),args=['--no-sandbox'])
     for width in (390,320,640):
         check(browser,width)
         check(browser,width,True)
+        check(browser,width,'stories')
     browser.close()

@@ -58,9 +58,81 @@ window.emotionSchool = ({palette,key,dateKey,frame,button,home,sky,status}) => {
   const score=()=>cards.filter(known).length;
   const complete=c=>c.cards.every(known);
   const meter=(n,total)=>`<progress class="es-meter" aria-label="Пройдено заданий" value="${n}" max="${total}"></progress>`;
+  // Atlas §§4.4.1, 4.5 and 10.15. Fictional situations, never scored diary entries.
+  const stories=[
+    ['Сообщение без ответа','#92d6ff',[
+      ['Телесная реакция','Лена прочитала моё сообщение и молчит. У меня сжались плечи. Кажется, я её обидел.','Что герой заметил в теле?',
+       [['Плечи сжались','Напряжение можно почувствовать прямо сейчас. Что означает молчание Лены, пока неизвестно.'],['Лена обиделась','Это предположение о Лене. Что герой чувствует в собственном теле?'],['Ответа пока нет','Это факт из переписки. А как откликнулось тело?']],
+       'Как тело подсказывает тебе, что ты волнуешься?'],
+      ['Отношение к человеку','Сначала я разозлился. Потом немного успокоился. Мне по-прежнему дорога Лена, хотя я думаю, что она меня избегает.','Что осталось важным для героя, когда первая реакция стихла?',
+       [['Мне дорога Лена','Злость прошла, а тёплое отношение осталось. Его можно заметить даже во время разногласий.'],['Я разозлился','Это первая реакция. Что осталось после неё?'],['Она меня избегает','Это попытка объяснить молчание. Что герой говорит о своём отношении к Лене?']],
+       'Что ты чувствуешь к близкому человеку, когда обида стихает?']
+    ]],
+    ['Вечер после работы','#ffd783',[
+      ['Две потребности','Сил почти нет, хочется прилечь. И так хочется, чтобы кто-нибудь выслушал, как прошёл мой день.','Какие две потребности звучат в этих словах?',
+       [['Отдых и поддержка','Тело просит отдыха, а человеку хочется быть услышанным. Обе потребности можно учитывать одновременно.'],['Отдых и признание','Усталость заметна. Есть ли просьба оценить успехи или хочется просто выговориться?'],['Безопасность и поддержка','Желание выговориться ты заметил. О чём говорит желание прилечь?']],
+       'Какие два желания у тебя сегодня возникали одновременно?'],
+      ['Способ позаботиться о себе','Друг зовёт в гости. Я хочу поговорить с ним, но на дорогу совсем нет сил.','В каком варианте есть место и отдыху, и разговору сегодня?',
+       [['Прилечь и предложить созвониться','Разговор по телефону позволяет остаться дома и побыть на связи. Это один из возможных вариантов.'],['Лечь спать и написать завтра','Так можно отдохнуть. В каком варианте разговор тоже состоится сегодня?'],['Поехать через весь город','Встреча даст возможность поговорить. Как ещё можно это сделать, сберегая силы?']],
+       'Какой маленький шаг учёл бы сразу две твои потребности?']
+    ]],
+    ['Один поступок, два мотива','#cfb1ff',[
+      ['Мотив поступка','Ира и Саша остались помочь с выставкой. Ире хотелось поддержать подругу. Саша надеялся, что его заметит куратор.','Что мы узнали бы, если бы только видели их поступок?',
+       [['Оба остались помогать','Поступок виден со стороны. О разных мотивах мы узнали из рассказа ребят.'],['Оба ждали признания','Об этом желании рассказал Саша. Что видно без его объяснения?'],['Оба хотели поддержать подругу','Так объяснила свой выбор Ира. Можно ли увидеть намерение Саши со стороны?']],
+       'Зачем тебе хотелось сделать то, что ты сегодня сделал?'],
+      ['Результат действия','Я остался, чтобы куратор увидел мои работы. Мы успели открыть выставку вовремя. Увидел ли он мои картины, я пока не знаю.','Какой результат Саша уже может записать в дневник?',
+       [['Выставка открылась вовремя','Общий результат уже известен. К личной цели Саша может вернуться позже и дополнить запись.'],['Куратор заметил картины','Саша на это надеялся. Что уже произошло наверняка?'],['Куратор прошёл мимо','Отсутствие ответа оставляет вопрос открытым. Какой итог уже можно проверить?']],
+       'Что изменилось после твоего поступка? Что станет понятно позже?']
+    ]]
+  ];
+  const exercises=stories.flatMap(([name,color,pair],i)=>pair.map(([word,scene,question,options,prompt],j)=>
+    ({id:'story-'+i+'-'+j,name,color,word,scene,question,options,prompt})));
+  let current;
+  const countStories=()=>exercises.filter(known).length;
+  function journey(){
+    progress=load();
+    const n=countStories();
+    frame('journey','От реакции к выбору',`<div class="dj-heaven">
+      <div class="es-trail" aria-hidden="true">${exercises.map(c=>known(c)?'✦':'☆').join(' ')}</div>
+      <small>${n===6?'Ясный взгляд · 6 из 6':'Пройдено · '+n+' из 6'}</small>${meter(n,6)}</div>
+      <p>Три истории по два вопроса. Ищи подсказки в словах героев. Личные вопросы в конце каждого задания можно просто обдумать.</p>
+      ${stories.map(([name,color],i)=>{
+        const pair=exercises.slice(i*2,i*2+2);
+        return button('story:'+i,`<i style="--tone:${color}"></i>${name}<small>${pair.filter(known).length}/2</small>`,'es-row');
+      }).join('')}${button('learn','Все главы','dj-quiet')}`,'Школа осознанности');
+  }
+  function story(index){
+    current=index;
+    const c=exercises[index];
+    const order=[0,1,2];
+    for(let j=2;j>0;j--){
+      const k=Math.floor(Math.random()*(j+1));
+      [order[k],order[j]]=[order[j],order[k]];
+    }
+    frame('story',c.name,`<div class="dj-heaven es-scene">«${c.scene}»</div>
+      <p>${c.question}</p>${order.map(j=>button('tryStory:'+j,c.options[j][0],'dj-outline')).join('')}
+      <div class="es-feedback" aria-live="polite"></div>`,'История '+(1+Math.floor(index/2))+' · Вопрос '+(index%2+1)+' из 2');
+  }
+  function tryStory(j,box){
+    const c=exercises[current];
+    if(j){
+      const feedback=box.querySelector('.es-feedback');
+      feedback.textContent=c.options[j][1]+' Попробуй ещё раз.';
+      feedback.scrollIntoView({block:'nearest'});
+      return;
+    }
+    if(!record(c))return;
+    const n=countStories();
+    const next=exercises.findIndex(x=>!known(x));
+    frame('reward',c.word,`<div class="dj-heaven es-reward" style="--tone:${c.color}">
+      <small>${c.options[0][1]}</small>${meter(n,6)}<small>${n===6?'✦ Ясный взгляд · ':''}${n} из 6</small></div>
+      <div class="dj-card"><h3>Вспомни свой опыт</h3>${c.prompt}</div>
+      ${current%2===0?button('continueStory','Второй вопрос','dj-gold'):next>=0?button('story:'+Math.floor(next/2),'Следующая история','dj-gold'):button('sky','Мои достижения','dj-gold')}
+      ${button('journey','Все истории','dj-outline')}${button('home','Вернуться в дневник','dj-quiet')}`,'От реакции к выбору');
+  }
   function link(){
     progress=load();
-    return button('learn',`Школа эмоций <small>Узнай оттенок по ситуации · ${score()} из ${cards.length}</small>${meter(score(),cards.length)}`,'dj-choice es-entry');
+    return button('learn',`Школа осознанности <small>Эмоции · ${score()}/28　Истории · ${countStories()}/6</small>${meter(score()+countStories(),cards.length+exercises.length)}`,'dj-choice es-entry');
   }
   function constellation(){
     const rays=chapters.map((c,i)=>{
@@ -79,7 +151,8 @@ window.emotionSchool = ({palette,key,dateKey,frame,button,home,sky,status}) => {
   function atlas(from){
     if(from)origin=from;
     progress=load();
-    frame('atlas','Школа эмоций',constellation()+
+    current=null;
+    frame('atlas','Школа осознанности',button('journey',`От реакции к выбору <small>Три истории · Вопросы ${countStories()}/6</small>`,'dj-choice')+constellation()+
       '<p>Выбери главу. За каждую разгаданную ситуацию загорается звезда. Можно повторять без штрафов.</p>'+
       chapters.map((c,i)=>button('lesson:'+i,`<i style="--tone:${c.color}"></i>${c.name}<small>${complete(c)?'✦ ':''}${c.cards.filter(known).length} / ${c.cards.length}</small>`,'es-row')).join('')+
       button('sky','Моя Вселенная','dj-outline'));
@@ -115,6 +188,13 @@ window.emotionSchool = ({palette,key,dateKey,frame,button,home,sky,status}) => {
       ${choices.map(c=>button('answer:'+c.id,c.word,'dj-outline')).join('')}
       <div class="es-feedback" aria-live="polite"></div>${button('hint','Посмотреть подсказку','dj-quiet')}`,chapter.name+' · '+chapter.cards.filter(known).length+' / '+chapter.cards.length);
   }
+  function record(card){
+    progress=load();
+    if(known(card))return true;
+    progress[card.id]=dateKey();
+    try{localStorage.setItem(storeKey(),JSON.stringify(progress));return true;}
+    catch{delete progress[card.id];status('Не удалось сохранить прогресс. Попробуй ещё раз.');return false;}
+  }
   function answer(id,box){
     if(solved)return;
     const response=box.querySelector('.es-feedback');
@@ -124,13 +204,8 @@ window.emotionSchool = ({palette,key,dateKey,frame,button,home,sky,status}) => {
       response.scrollIntoView({block:'nearest'});
       return;
     }
-    progress=load();
     const repeat=known(target);
-    if(!repeat){
-      progress[target.id]=dateKey();
-      try{localStorage.setItem(storeKey(),JSON.stringify(progress));}
-      catch{delete progress[target.id];status('Не удалось сохранить прогресс. Попробуй ещё раз.');return;}
-    }
+    if(!record(target))return;
     solved=true;
     const finished=complete(chapter);
     const title=repeat?'Верно':score()===cards.length?'Палитра души':finished?'Глава пройдена':'Звезда зажглась';
@@ -146,23 +221,36 @@ window.emotionSchool = ({palette,key,dateKey,frame,button,home,sky,status}) => {
     const n=newCards.length;
     const badges=[['Первая искра',score()>0],['Первая глава',chapters.some(complete)],['Семь лучей',chapters.every(c=>c.cards.some(known))],['Палитра души',score()===cards.length]];
     const criteria=['1 задание','Пройти главу','По заданию в каждой главе','Все 28 заданий'];
+    badges.push(['Ясный взгляд',countStories()===6]);
+    criteria.push('Все 6 вопросов в историях');
+    const recent=exercises.filter(c=>progress[c.id]?.startsWith(month));
     return `<section class="es-awards">${constellation()}
       <p>Новых звёзд за выбранный месяц · ${n}</p>
       ${n?'<details class="es-word"><summary>Что удалось распознать</summary><p>'+newCards.map(c=>c.word).join(', ')+'</p></details>':''}
       <h3>Достижения за всё время</h3>
       <div class="es-badges">${badges.map(([name,ok],i)=>`<div class="${ok?'earned':''}"><b>${ok?'✦':'☆'} ${name}</b><small>${criteria[i]}</small></div>`).join('')}</div>
-      ${button('learn','В Школу эмоций','dj-outline')}</section>`;
+      <p>Вопросов в историях за месяц · ${recent.length}</p>
+      ${recent.length?'<details class="es-word"><summary>Чему я учился</summary><p>'+recent.map(c=>c.word).join(' · ')+'</p></details>':''}
+      ${button('learn','В Школу осознанности','dj-outline')}</section>`;
   }
-  function months(){progress=load();return cards.filter(known).map(c=>progress[c.id].slice(0,7));}
+  function months(){progress=load();return [...cards,...exercises].filter(known).map(c=>progress[c.id].slice(0,7));}
   function back(page){
     if(page==='atlas'){if(origin==='sky')sky();else home();}
-    else if(page==='lesson')atlas();
+    else if(page==='journey'||page==='lesson')atlas();
+    else if(page==='story'||(page==='reward'&&current!=null))journey();
     else if(page==='quiz'||page==='reward')lesson(chapters.indexOf(chapter));
     else return false;
     return true;
   }
   function handle(a,v,page,box){
     if(a==='learn')atlas(page==='home'||page==='sky'?page:null);
+    else if(a==='journey')journey();
+    else if(a==='story'){
+      const start=Number(v)*2;
+      story(start+Number(known(exercises[start])&&!known(exercises[start+1])));
+    }
+    else if(a==='tryStory'&&page==='story')tryStory(Number(v),box);
+    else if(a==='continueStory')story(current+1);
     else if(a==='lesson')lesson(Number(v));
     else if(a==='play')play();
     else if(a==='answer'||a==='hint')answer(v,box);
