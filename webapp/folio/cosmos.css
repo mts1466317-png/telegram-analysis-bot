@@ -7,7 +7,7 @@
 #journal header{color:#ffe4b3;background:linear-gradient(#060b1c,#0a1124);border-bottom:1px solid var(--line);font:19px Forum,serif;z-index:5;padding-bottom:4px}
 #journal header button{color:#ffdfaa;min-width:44px}
 #journal header:after{content:'✦';position:absolute;font:12px/1 Georgia;bottom:-6px;left:calc(50% - 9px);width:18px;text-align:center;background:#0d1327}
-#journal main{margin:12px auto 0;width:calc(100% - 14px);padding:23px clamp(13px,4.2vw,24px) 30px;border-radius:8px;background:linear-gradient(115deg,#fff9ed44,#f1d1940d),url(stock.webp) center/cover,#fbedd8;box-shadow:inset 0 0 0 2px #c99760,inset 0 0 0 5px #fff1da,inset 0 0 0 6px #bc8b5f80}
+#journal main,#journal .cx-leaf{margin:12px auto 0;width:calc(100% - 14px);padding:23px clamp(13px,4.2vw,24px) 30px;border-radius:8px;background:linear-gradient(115deg,#fff9ed44,#f1d1940d),url(stock.webp) center/cover,#fbedd8;box-shadow:inset 0 0 0 2px #c99760,inset 0 0 0 5px #fff1da,inset 0 0 0 6px #bc8b5f80}
 #journal :is(.dj-heaven,.ow-panel,.nd-path){background:linear-gradient(135deg,#060d24b8,#21264e37),url(dawn.webp) center 24%/cover,#0b1430}
 #journal:is([data-scene=home],[data-scene=sky]) .dj-sheet{padding-bottom:0;color:#fff0d3}
 #journal:is([data-scene=home],[data-scene=sky]) main{margin:0;width:100%;border-radius:0;padding:17px clamp(14px,4vw,22px) 24px;background:none;box-shadow:none}
@@ -16,9 +16,9 @@
 #journal .dj-week button{color:#fff0d3;font-size:11px}
 #journal .dj-week i{color:#ccb793}
 #journal .dj-week i.lit{color:#ffe4a4}
-#journal .dj-home .ow-switch{margin:0 auto 3px;background:#060f2496;border-color:var(--line)}
-#journal .dj-home .ow-switch button{font-size:13px;min-height:33px;color:#eaebff}
-#journal .dj-home .ow-switch .active{background:linear-gradient(120deg,#ffe4ab,#e0ae61);color:#211e29}
+#journal :is(.dj-home,.cx-open) .ow-switch{margin:0 auto 3px;background:#060f2496;border-color:var(--line)}
+#journal :is(.dj-home,.cx-open) .ow-switch button{font-size:13px;min-height:33px;color:#eaebff}
+#journal :is(.dj-home,.cx-open) .ow-switch .active{background:linear-gradient(120deg,#ffe4ab,#e0ae61);color:#211e29}
 #journal .dj-home .ow-panel{border:0;box-shadow:none;background:none;overflow:visible;margin:0}
 #journal .dj-home .ow-panel:before{display:none}
 #journal .dj-home .ow-space{width:min(100%,max(272px,46dvh),432px);margin:4px auto}
@@ -87,7 +87,7 @@
  #journal[data-scene=home] main{padding-top:9px}
  #journal .dj-week button{min-height:33px}
  #journal .dj-home .ow-space{width:min(100%,max(252px,42dvh))}
- #journal .dj-home .ow-switch button{min-height:32px}
+ #journal :is(.dj-home,.cx-open) .ow-switch button{min-height:32px}
  #journal .dj-modes .dj-choice{padding:7px 0}
  #journal .dj-home .bs-help{min-height:36px}
  #journal .dj-home .ow-foot .sp-pet{min-height:30px}
@@ -100,4 +100,56 @@
   #journal .dj-map button{animation:cx-ignite .42s ease-out}
   @keyframes cx-trace{from{stroke-dashoffset:36;opacity:0}}
   @keyframes cx-ignite{from{opacity:.3;filter:brightness(2)}}
+}
+
+/* The sky stays in place when a new folio opens. */
+#journal .cx-stage{position:fixed;inset:0;margin:auto;width:min(100vw,540px);overflow:hidden;pointer-events:none;isolation:isolate;background:#060c1f}
+#journal .cx-stage .cx-space,#journal .cx-stage .cx-stars{position:absolute;inset:-3%;width:106%;height:106%}
+.cx-stage:before,.cx-stage:after{content:'';position:absolute;inset:0;pointer-events:none}
+.cx-stage:before{background:radial-gradient(ellipse 68% 36% at 4% 35%,#2e64d686,transparent),radial-gradient(ellipse 45% 27% at 94% 16%,#8952ae99,transparent);mix-blend-mode:screen}
+.cx-stage:after{background:linear-gradient(160deg,#040a1cdd,transparent 30%,#03081d55 63%,#04091ddd),radial-gradient(ellipse at 50% 43%,transparent 36%,#05081f66)}
+.cx-dust{position:absolute;inset:0;width:100%;height:100%;mix-blend-mode:screen}
+#journal .cx-stage .cx-space{transition:filter .85s,transform 1.1s ease-out}
+#journal .cx-stage:before{transition:filter .85s,opacity .65s}
+#journal[data-sky=desire]{--shift:149deg;--ray:#ffd484;--halo:#fda22f80}
+#journal[data-sky=action]{--shift:120deg;--ray:#ffca87;--halo:#ff642ba6}
+#journal[data-sky=ground]{--shift:-65deg;--ray:#bcffe9;--halo:#39f1ca85}
+#journal[data-sky=heart]{--shift:79deg;--ray:#ffe0c2;--halo:#ff719eb3}
+#journal[data-sky=still]{--shift:-22deg;--ray:#e0eeff;--halo:#5f8ced80}
+#journal[data-sky=dawn]{--shift:98deg;--ray:#ffe4ab;--halo:#fb9655ad}
+#journal[data-sky=path]{--shift:-37deg;--ray:#ffeab9;--halo:#3b9ed5a6}
+#journal[data-sky=archive]{--shift:28deg;--ray:#ffdaa5;--halo:#b07be477}
+#journal .cx-stage .cx-space,#journal .cx-stage:before{filter:hue-rotate(var(--shift,0deg))}
+#journal .dj-sheet>h2{text-align:center;color:#fff1d4;text-shadow:0 1px 6px #020414,0 0 24px var(--halo,#a595ffa6);font-size:clamp(28px,7.9vw,37px);padding:22px 14px 24px;margin:0;position:relative}
+#journal .dj-sheet>h2:after{content:'';position:absolute;pointer-events:none;bottom:0;left:4%;width:92%;height:20px;border-radius:50% 50% 0 0/100% 100% 0 0;background:radial-gradient(ellipse 44% 90% at 50% 100%,var(--ray,#ffe4a5) 1%,var(--halo,#907aff96) 19%,transparent 90%)}
+#journal .dj-sheet>h2:before{content:'';position:absolute;bottom:0;left:7%;width:86%;height:1px;background:linear-gradient(90deg,transparent,var(--ray,#eec994),transparent)}
+#journal .dj-sheet>h2+main{margin-top:0;padding-top:15px;border-radius:15px 15px 8px 8px}
+#journal[data-sky=action] .dj-sheet>h2:after,#journal[data-sky=dawn] .dj-sheet>h2:after{background:radial-gradient(circle at 50% 100%,#ffffe0 0 8px,#ffd998 9px,transparent 11px),radial-gradient(ellipse 45% 95% at 50% 100%,#ffe89c,var(--halo) 34%,transparent)}
+#journal[data-sky=heart] .pr-scene{background:radial-gradient(ellipse at 50% 20%,#ed8f9277,transparent 60%),linear-gradient(#261832cc,#4e1132cc),url(dawn.webp) center/cover}
+#journal[data-sky=dawn] .gt-card{background:linear-gradient(#261632e0,#702c3aaa),url(dawn.webp) center 72%/cover}
+#journal[data-sky=still] .dj-heaven,#journal[data-sky=still] .ow-panel{background:radial-gradient(ellipse at 50% 33%,#2756a433,#03081ec7),url(dawn.webp) center top/cover}
+#journal:is([data-scene=observe],[data-sky=ground]) .dj-sheet main{color:#fff3db;background:none;box-shadow:none}
+#journal:is([data-scene=observe],[data-sky=ground]) main :is(.pr-scene,.ob-night){background:linear-gradient(transparent,#05091d55);box-shadow:none;border:0}
+#journal:is([data-scene=observe],[data-sky=ground]) main .dj-quiet{color:#ffe8c2}
+@media(prefers-reduced-motion:no-preference){
+  #journal .cx-stage:before{animation:cx-drift 22s ease-in-out infinite alternate}
+  #journal .dj-sheet>h2{animation:cx-title .34s ease-out}
+  #journal .dj-sheet>h2:after{animation:cx-rise .65s ease-out}
+  @keyframes cx-rise{from{opacity:0;transform:scaleX(.35)}}
+  @keyframes cx-drift{from{transform:scale(1.2) translate(-6%,4%)}to{transform:scale(1.2) translate(6%,-5%)}}
+}
+@media(prefers-reduced-motion:reduce){
+  #journal .cx-stage .cx-space,#journal .cx-stage:before{transition:none}
+}
+@media(max-height:700px){#journal .dj-sheet>h2{padding-block:14px 20px}}
+#journal .dj-sheet main.cx-open{background:none;box-shadow:none;padding-top:5px}
+#journal .cx-open .dj-progress span{color:#d6d5e5;border-color:#92898e66}
+#journal .cx-open .dj-progress .on{color:#ffd894;border-color:#ffd894}
+#journal .cx-open .ow-panel{background:radial-gradient(ellipse at center,#03051b44,transparent);border:0;box-shadow:none}
+#journal .cx-open .ow-panel:before{display:none}
+#journal .cx-open .cx-leaf{width:auto;padding:15px 13px;margin:4px -8px 0;border-radius:16px}
+#journal .cx-open .ow-foot{text-shadow:0 1px 5px #000}
+@media(prefers-reduced-motion:no-preference){
+  #journal .cx-dust{animation:cx-fade .9s ease-out}
+  @keyframes cx-fade{from{opacity:0}}
 }

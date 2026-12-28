@@ -219,11 +219,13 @@ def check(browser, width, draft_test=False):
     assert p.locator('.sp-focus .sp-spark').count()>=10
     fill('note','секрет <b>тест</b>')
     click('next')
+    assert p.locator('#journal').get_attribute('data-sky')=='desire'
     fill('wish','секрет')
     click('sphere:4')
     click('rate:desire:9')
     click('rate:fulfilled:5')
     click('next')
+    assert p.locator('#journal').get_attribute('data-sky')=='action'
     fill('plan','Прогуляться')
     fill('action','Вышел')
     click('rate:extent:6')
@@ -560,6 +562,14 @@ def check_draft(p,click,fill,errors,returns):
 
 def check_cosmos(p,click,errors):
     assert p.locator('.ow-node canvas').count() == 6
+    stage=p.locator('.cx-stage').element_handle()
+    assert stage.get_attribute('aria-hidden')=='true'
+    if p.evaluate("matchMedia('(prefers-reduced-motion: reduce)').matches"):
+        assert p.locator('.cx-dust').count()==0
+    click('ground')
+    assert p.locator('#journal').get_attribute('data-sky')=='ground'
+    click('prExit')
+    assert stage.evaluate('el=>el.isConnected')
     for i in (2,3,0):
         click('cxNav:'+str(i))
         p.wait_for_timeout(620)

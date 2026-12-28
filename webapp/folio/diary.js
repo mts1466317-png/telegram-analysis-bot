@@ -177,7 +177,7 @@ window.diary = (() => {
     box.setAttribute('aria-label','Дневник осознанности');
     document.body.append(box);
     box.oncancel=e=>{e.preventDefault();back();};
-    box.onclose=()=>{gratitude.clear();practice=null;insightOpen=[];light=null;stopObservation?.();box.remove();box=null;entries=[];mount(activeTab);};
+    box.onclose=()=>{cosmos.dispose();gratitude.clear();practice=null;insightOpen=[];light=null;stopObservation?.();box.remove();box=null;entries=[];mount(activeTab);};
     box.onclick=click;
     box.onpointermove=look;
     box.onpointerdown=look;
@@ -200,8 +200,10 @@ window.diary = (() => {
   }
   function frame(id,title,body,step=''){
     page=id;
-    box.innerHTML=`<div class="dj-sheet"><header>${button('back','‹','dj-back')}<span>${step||'Дневник осознанности'}</span>${button('close','×','dj-close')}</header>
-      <main><h2 tabindex="-1">${title}</h2>${body}<div role="status"></div></main></div>`;
+    let sheet=box.querySelector('.dj-sheet');
+    if(!sheet){sheet=document.createElement('div');sheet.className='dj-sheet';box.append(sheet);}
+    sheet.innerHTML=`<header>${button('back','‹','dj-back')}<span>${step||'Дневник осознанности'}</span>${button('close','×','dj-close')}</header>
+      <main><h2 tabindex="-1">${title}</h2>${body}<div role="status"></div></main>`;
     if(id==='reward'){
       const reward=box.querySelector('.es-reward');
       reward.insertAdjacentHTML('afterbegin',companion('reward',reward.style.getPropertyValue('--tone'),8,dates(entries).length));
@@ -216,7 +218,7 @@ window.diary = (() => {
     });
     box.querySelector('.dj-close').ariaLabel='Закрыть';
     box.querySelector('.dj-back').ariaLabel='Назад';
-    cosmos.decorate(id);
+    cosmos.decorate(id,id==='step'?draft.step:practice?.kind);
     box.scrollTop=0;
     box.querySelector('h2').focus({preventScroll:true});
   }
