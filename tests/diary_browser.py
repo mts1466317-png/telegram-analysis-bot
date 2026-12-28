@@ -281,14 +281,27 @@ def check_draft(p,click,fill,errors):
     click('tone:2')
     click('adjust:1')
     fill('note','секрет')
+    click('observe')
+    click('pause')
+    assert p.inner_text('[data-do=pause]')=='Продолжить'
+    click('back')
+    assert p.input_value('[data-field=note]')=='секрет'
+    assert p.inner_text('.ow-num')=='1'
+    click('observe')
+    click('reflect')
+    click('change:1')
+    p.fill('#ob-note','секрет <b>пауза</b>')
+    click('back')
     reopen()
     click('resume')
     assert p.inner_text('.ow-num')=='1'
     assert p.input_value('[data-field=note]')=='секрет'
     click('quick')
     first=rows()[0]
+    assert first['emotions'][0]['observation']['change']=='Без изменений'
     assert first['emotions'][0]['tones']==[2]
     click('today')
+    assert 'секрет <b>пауза</b>' in p.inner_text('#journal article')
     edit='edit:'+str(first['id'])
     click(edit)
     fill('note','секрет 2')

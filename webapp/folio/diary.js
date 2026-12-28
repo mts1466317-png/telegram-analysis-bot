@@ -171,7 +171,7 @@ window.diary = (() => {
     box.setAttribute('aria-label','Дневник осознанности');
     document.body.append(box);
     box.oncancel=e=>{e.preventDefault();back();};
-    box.onclose=()=>{box.remove();box=null;entries=[];mount(activeTab);};
+    box.onclose=()=>{stopObservation?.();box.remove();box=null;entries=[];mount(activeTab);};
     box.onclick=click;
     box.onpointermove=look;
     box.onpointerdown=look;
@@ -380,7 +380,7 @@ window.diary = (() => {
       const angles={1:[0],3:[0,77,-77],4:[-42,42,132,-132],5:[0,68,130,-130,-68]}[tones.length];
       content=tones.map((t,i)=>orbitalNode(t,color,i,'tone:'+i,e.ratings?.[i],e.tones.includes(i),angles[i])).join('')+dial(e);
       footer=`<div class="ow-level">${button('adjust:-1','−')}${button('base',ratingName(e)+'<small>'+(focusTone===null?'Общая сила':'К общей силе · '+name)+'</small>')}${button('adjust:1','+')}</div>
-        <div>Веди ручку по дуге или нажми на деление</div>`;
+        <div>Веди ручку по дуге или нажми на деление</div>${observerLink(e)}`;
     }
     const definition=e&&focusTone!==null?school?.meaning?.(e.id,focusTone):'';
     return controls+`<section class="ow-panel${e?' ow-zoom':''}" style="--orb:${e?emotion(e)[1]:'#ffda84'}">
@@ -459,7 +459,98 @@ window.diary = (() => {
     const [name,color,...tones]=emotion(e);
     return `<section class="dj-card" style="--tone:${color}"><div class="sp-focus">${companion(e.id===6?'still':e.id===1?'bright':'listen',color,e.power,dates(entries).length)}<h3>${name}<small>${rating(e)?rating(e)+' / 10':'Выбери силу'}</small></h3></div><div class="dj-chips">${tones.map((t,i)=>button('tone:'+i,t+(e.ratings?.[i]?' · '+e.ratings[i]:''),e.tones.includes(i)?'on':'')).join('')}</div>
       ${school?'<details class="es-help"><summary>Как различить оттенки?</summary>'+school.glossary(e.id)+'</details>':''}
-      ${focusTone===null?'':button('base','К общей силе · '+name,'dj-quiet')}${scale('power',ratingName(e)+' · сила',{power:rating(e)})}${button('drop','Убрать эмоцию','dj-quiet')}</section>`;
+      ${focusTone===null?'':button('base','К общей силе · '+name,'dj-quiet')}${scale('power',ratingName(e)+' · сила',{power:rating(e)})}${observerLink(e)}${button('drop','Убрать эмоцию','dj-quiet')}</section>`;
+  }
+  // Atlas §4.3.2, §5.1.1–2. The pause length is a UI choice.
+  const changes=['Стало тише','Без изменений','Стало сильнее','Ощущается иначе','Пока не знаю'];
+  let stopObservation,returnScroll=0;
+  function observerLink(e){
+    if(!e)return '';
+    return '<div class="ob-tools">'+button('observe','✧　Понаблюдать · 20 с','ob-link')+
+      (e.observation?button('reflect','Моё наблюдение ›','dj-quiet'):'')+'</div>';
+  }
+  function returnToEntry(){
+    stopObservation?.();
+    step(0);
+    box.scrollTop=returnScroll;
+    box.querySelector('[data-do="observe"]')?.focus({preventScroll:true});
+  }
+  function observe(e){
+    returnScroll=box.scrollTop;
+    const prompts=[
+      'Где в теле ты замечаешь эту реакцию?',
+      'Я есть Дух. Я наблюдаю эту эмоцию. Я могу выбирать, как поступить.',
+      'Просто побудь рядом с этим ощущением. Можно ничего не менять.'
+    ];
+    frame('observe',ratingName(e),`
+      <section class="ow-panel ob-night" style="--orb:${emotion(e)[1]}">
+        <div class="ob-scene" aria-hidden="true">
+          <svg viewBox="0 0 300 300" fill="none" stroke="#efcc8b">
+            <circle cx="150" cy="150" r="134" opacity=".24"/>
+            <circle cx="150" cy="150" r="126" stroke-dasharray="1 5" opacity=".68"/>
+            <g class="ob-orbits">${[0,60,120].map(a=>`<ellipse transform="rotate(${a} 150 150)" cx="150" cy="150" rx="110" ry="51" opacity=".34"/>`).join('')}
+            <circle cx="260" cy="150" r="3" fill="#fff4c6"/><circle cx="95" cy="55" r="2" fill="#fff4c6"/></g>
+            <circle class="ob-time" transform="rotate(-90 150 150)" cx="150" cy="150" r="134" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+          <span class="ow-globe"></span>${companion('still',emotion(e)[1],4,dates(entries).length)}
+        </div>
+        <p aria-live="polite">${prompts[0]}</p>
+        <div class="ob-clock"><span role="timer">20 с</span>${button('pause','Пауза')}</div>
+      </section>
+      ${button('reflect','Завершить наблюдение','dj-gold')}
+      ${button('back','Вернуться к записи','dj-quiet')}`,'Наблюдатель');
+    const scene=box.querySelector('.ob-night');
+    const timer=scene.querySelector('[role=timer]'), arc=scene.querySelector('.ob-time');
+    const pause=scene.querySelector('button');
+    let elapsed=0,last=performance.now(),paused=false,phase=0;
+    function tick(){
+      const now=performance.now();
+      if(!paused&&!document.hidden)elapsed+=now-last;
+      last=now;
+      if(elapsed>=20000)return reflect(e,true);
+      const next=elapsed<6000?0:elapsed<14000?1:2;
+      if(next!==phase){
+        phase=next;
+        scene.querySelector('p').textContent=prompts[phase];
+      }
+      const seconds=Math.ceil((20000-elapsed)/1000)+' с';
+      if(timer.textContent!==seconds)timer.textContent=seconds;
+      arc.setAttribute('stroke-dashoffset',100-elapsed/200);
+    }
+    pause.onclick=()=>{
+      paused=!paused;last=performance.now();
+      pause.textContent=paused?'Продолжить':'Пауза';
+      scene.classList.toggle('ob-paused',paused);
+    };
+    function visibility(){last=performance.now();}
+    document.addEventListener('visibilitychange',visibility);
+    const interval=setInterval(tick,100);
+    stopObservation=()=>{
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange',visibility);
+      stopObservation=null;
+    };
+  }
+  function reflect(e,complete=false){
+    if(page==='step')returnScroll=box.scrollTop;
+    stopObservation?.();
+    if(complete){
+      e.observation ||= {subject:emotion(e)[0]};
+      e.observation.completed=true;
+    }
+    const o=e.observation;
+    frame('reflect','Что ты замечаешь сейчас?',`
+      <div class="bs-intro">${companion('still',emotion(e)[1],4,dates(entries).length)}<span>${esc(emotion(e)[0])}<br><small>Любой ответ подходит</small></span></div>
+      <div class="dj-chips">${changes.map((c,i)=>button('change:'+i,c,o?.change===c?'on':'')).join('')}</div>
+      <label>Моё наблюдение<textarea id="ob-note" maxlength="600" placeholder="Можно оставить пустым">${esc(o?.note)}</textarea></label>
+      <small class="dj-sync"></small>
+      ${button('back','Вернуться к записи','dj-gold')}`,'Наблюдатель');
+    box.querySelector('#ob-note').oninput=ev=>{
+      e.observation ||= {subject:emotion(e)[0]};
+      e.observation.note=ev.target.value;
+      checkpoint();
+    };
+    checkpoint();
   }
   function step(n){
     draft.step=n;
@@ -594,6 +685,7 @@ window.diary = (() => {
       ${rows.map(r=>`<article class="dj-card" data-row="${Number(r.id)}"><h3>${r.mode==='moment'?'Один момент':'День целиком'}${entryTime(r)}</h3>${updated===r.id?'<small role="status">✓ Изменения сохранены</small>':''}
       ${r.emotions.length?'':'<p>Эмоция пока без названия</p>'}
       ${r.emotions.map(e=>`<p><b>${emotion(e)[0]} · ${e.power}/10</b> ${e.tones.map(i=>emotion(e)[i+2]+(e.ratings?.[i]?' ('+Number(e.ratings[i])+'/10)':'')).join(', ')}</p>`).join('')}
+      ${r.emotions.map(({observation:o})=>o&&(o.completed||o.note||o.change)?`<div class="ob-record"><b>✧ Наблюдатель · ${esc(o.subject)}</b>${o.change?'<p>'+esc(o.change)+'</p>':''}${o.note?'<p>'+esc(o.note)+'</p>':''}</div>`:'').join('')}
       ${spheres[r.sphere]?'<p>'+spheres[r.sphere]+'</p>':''}
       ${keys.map(([k,label])=>r[k]?'<p><b>'+label+'</b> · '+esc(r[k])+(typeof r[k]==='number'?'/10':'')+'</p>':'').join('')}
       ${button('edit:'+r.id,draft?.id===r.id?'Продолжить правки':'Редактировать','dj-outline')}
@@ -626,10 +718,11 @@ window.diary = (() => {
   }
   function back(){
     if(!box?.open)return false;
+    if(page==='observe'||page==='reflect'){returnToEntry();return true;}
     if(page==='body'){guide.back();return true;}
     if(school?.back(page))return true;
     if(page==='step'&&!draft.step&&quickPick){
-      draft.emotions=draft.emotions.filter(e=>e.power||e.tones.length);
+      draft.emotions=draft.emotions.filter(e=>e.power||e.tones.length||e.observation);
       if(!draft.emotions.length&&!hasDetails())draft=null;
       checkpoint();
       home();return true;
@@ -645,7 +738,7 @@ window.diary = (() => {
     return true;
   }
   function leaveOrbit(){
-    draft.emotions=draft.emotions.filter(e=>e.id!==selected||e.power||e.tones.length);
+    draft.emotions=draft.emotions.filter(e=>e.id!==selected||e.power||e.tones.length||e.observation);
     selected=null;focusTone=null;step(0);
   }
   function click(event){
@@ -653,10 +746,23 @@ window.diary = (() => {
     if(!btn)return;
     const [a,v,num]=btn.dataset.do.split(':'), i=Number(v);
     const e=draft?.emotions.find(x=>x.id===selected);
+    if(a==='pause')return;
+    if(a==='observe')return observe(e);
+    if(a==='reflect')return reflect(e);
+    if(a==='change'){
+      e.observation ||= {subject:emotion(e)[0]};
+      const o=e.observation;
+      o.change=o.change===changes[i]?undefined:changes[i];
+      box.querySelectorAll('[data-do^="change:"]').forEach((b,j)=>{
+        b.classList.toggle('on',o.change===changes[j]);
+        b.setAttribute('aria-pressed',String(o.change===changes[j]));
+      });
+      checkpoint();return;
+    }
     if(guide.handle(a,i))return;
     if(school?.handle(a,v,page,box))return;
     if(a==='pet')return pet();
-    if(a==='close')return box.close();
+    if(a==='close'){stopObservation?.();return box.close();}
     if(a==='back')return back();
     if(a==='home')return home();
     if(a==='sky')return sky();

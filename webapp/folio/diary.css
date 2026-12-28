@@ -250,3 +250,28 @@
 #journal .dj-savebar button{scroll-margin-bottom:0}
 #journal article{overflow-wrap:anywhere}
 @media(max-height:520px){.dj-savebar{position:static}}
+
+/* Observer — quiet orbit */
+.ob-tools,.ob-clock{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 8px;margin:5px auto 12px}
+.ob-tools .ow-switch{margin:0}
+#journal .ow-foot .ob-tools{margin:10px auto 0}
+#journal .ow-foot .ob-tools .dj-quiet{color:#ffeabb}
+#journal .ow-foot .ob-link{background:#0a102cbf}
+#journal .ob-link{color:#ffeabb;background:linear-gradient(130deg,#171831,#373454);border:3px double #bd9351;border-radius:24px;font-size:14px;padding:5px 13px}
+#journal .ob-night{padding:8px 14px 16px;background:radial-gradient(ellipse at 50% 33%,color-mix(in srgb,var(--orb) 17%,transparent),transparent 48%),linear-gradient(#090e29e8,#141632c9),url(dawn.webp) center/cover}
+.ob-scene{width:min(100%,38vh,365px);position:relative;aspect-ratio:1;margin:auto;display:grid;place-items:center}
+.ob-scene>svg:first-child{width:100%;position:absolute}
+.ob-scene .dj-friend{width:34%;position:absolute;bottom:4%}
+.ob-scene .ow-globe{position:relative;width:30%;height:30%}
+.ob-orbits{transform-origin:center}
+#journal .ob-night p{min-height:3.6em;margin:0 auto 10px;font:clamp(21px,5.7vw,27px)/1.2 Forum,serif;text-wrap:balance}
+.ob-clock{margin:0;gap:20px;color:#ffdc9e;font-variant-numeric:tabular-nums}
+#journal .ob-clock button{border:1px solid #ffe9a966;border-radius:22px;min-width:115px;padding-inline:12px}
+.ob-record{margin-block:10px;padding:12px;background:#c3a3611f;border-left:2px solid #af773b}
+@media(prefers-reduced-motion:no-preference){
+ .ob-scene .ow-globe{animation:ob-pulse 4s ease-in-out alternate infinite}
+ .ob-orbits{animation:ob-turn 48s linear infinite}
+ .ob-paused *{animation-play-state:paused!important}
+}
+@keyframes ob-pulse{to{transform:scale(1.14);filter:brightness(1.18)}}
+@keyframes ob-turn{to{transform:rotate(360deg)}}
