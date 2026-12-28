@@ -129,6 +129,7 @@ window.diary = (() => {
   }
   function look(event){
     if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+    cosmos.parallax(event);
     const face=box?.querySelector('.sp-face');
     if(!face)return;
     const rect=face.ownerSVGElement.getBoundingClientRect();
@@ -190,7 +191,7 @@ window.diary = (() => {
     try{useList=localStorage.getItem(viewKey())==='list';}catch{}
     try{entries=read();}catch{frame('error','Записи недоступны','Проверь доступ к памяти устройства.');return;}
     restore();
-    seals.reset();
+    seals.reset();cosmos.reset();
     if(arrival)openArrival();
     else if(start==='gratitude'||dailyArrival){dailyArrival=false;gratitude.open('home');}
     else if(start==='journey21')journey.open('home');
@@ -215,6 +216,7 @@ window.diary = (() => {
     });
     box.querySelector('.dj-close').ariaLabel='Закрыть';
     box.querySelector('.dj-back').ariaLabel='Назад';
+    cosmos.decorate(id);
     box.scrollTop=0;
     box.querySelector('h2').focus({preventScroll:true});
   }
@@ -222,6 +224,7 @@ window.diary = (() => {
     const target=box.querySelector('.dj-savebar [role=status],main > [role=status]');
     if(target)target.textContent=s;
   };
+  const cosmos=window.diaryCosmos({palette,button,dateText,star,home,sky,entries:()=>entries,month:()=>month,dialog:()=>box});
   const school=window.emotionSchool?.({palette,key,dateKey,frame,button,home,sky,status});
   const seals=window.passportSeals({frame,button,home,sky,
     scroll:y=>y===undefined?box.scrollTop:(box.scrollTop=y),
@@ -431,7 +434,7 @@ window.diary = (() => {
     const total=week.filter(d=>recorded.has(d)).length;
     const help=button('body',guide.pending()?'✧ Продолжить · Через тело ›':'✧ Не знаю, что чувствую · Через тело ›','bs-help');
     const petLink=button('pet',(useList?image:'')+'<span>'+(name?esc(name)+' · '+hello:'✧ Дать имя спутнику')+'</span>','sp-pet');
-    frame('home','Что ты сейчас ощущаешь?',`
+    frame('home','Что ты чувствуешь?',`
       <div class="dj-week">${dateText(today,{day:'numeric',month:'long'})}
         ${button('sky',`<span aria-hidden="true">${stars}</span> ${total} из 7 дней ›`)}
       </div>
@@ -444,19 +447,22 @@ window.diary = (() => {
         ${button('daily','День целиком <small>Несколько эмоций</small>','dj-choice')}
       </div>
       ${count?button('today','Записи за сегодня · '+count,'dj-outline'):''}
-      ${seals.link()}
+      <section class="cx-library">
+      <h3>Мой путь</h3>
       ${journey.link()}
       ${gratitude.link()}
-      ${insightLink()}
+      ${seals.link()}
+      <h3>Исследовать себя</h3>
       ${practiceMenu()}
       ${school?.link()||''}
+      ${insightLink()}
       ${recap?button('month:'+prior,'Итоги · '+dateText(prior+'-01',{month:'long',year:'numeric'}),'dj-outline'):''}
       ${button('sky','✧　Моя Вселенная　→','dj-outline')}
       ${own()?button('reminder','Вечернее напоминание…','dj-outline'):''}
       <details class="dj-name"><summary>${esc(companionName())||'Дать имя спутнику'}</summary>
         <input maxlength="24" aria-label="Имя спутника" placeholder="Имя спутника" value="${esc(companionName())}">
         ${button('name','Сохранить','dj-quiet')}</details>
-      <p class="dj-hint">Записи хранятся только на этом устройстве. При очистке данных приложения они могут исчезнуть.</p>`);
+      <p class="dj-hint">Записи хранятся только на этом устройстве. При очистке данных приложения они могут исчезнуть.</p></section>`);
     box.querySelector("main").classList.add("dj-home");
     if(storageWarning)status('Автосохранение на устройстве недоступно.');
     updateSwitch();
@@ -1143,14 +1149,10 @@ window.diary = (() => {
     const title=dateText(month+'-01',{month:'long',year:'numeric'});
     const months=[...new Set([month,...gratitude.months(),...(school?.months()||[]),...all.map(d=>d.slice(0,7)),dateKey().slice(0,7)])].sort();
     const index=months.indexOf(month);
-    const stars=days.map((d,i)=>({d,x:days.length<4?50+(i-(days.length-1)/2)*26:12+(Math.floor(i/4)%2?3-i%4:i%4)*25,y:34+Math.floor(i/4)*77+Math.sin(i*2)*12}));
-    const h=Math.ceil(days.length/4)*77+12;
     frame('sky','Моя Вселенная',`
       <div class="dj-month">${index>0?button('month:'+months[index-1],'‹'):''}${title}${index<months.length-1?button('month:'+months[index+1],'›'):''}</div>
-      <div class="dj-heaven">
-      ${days.length?`<div class="dj-map" style="height:${h}px"><svg viewBox="0 0 100 ${h}" preserveAspectRatio="none"><polyline points="${stars.map(({x,y})=>x+','+y).join(' ')}" fill="none" stroke="#ffdf9866" stroke-width="1" vector-effect="non-scaling-stroke"/></svg>
-      ${stars.map(({d,x,y})=>`<button data-do="date:${d}" style="left:${x}%;top:${y}px">${star(d)}${d.slice(-2)}</button>`).join('')}</div><small>Нажми на звезду, чтобы открыть день</small>`:'Здесь появятся звёзды твоих дней.'}
-      </div><p>Звёзд дневника за всё время · ${all.length}${last?' · '+last[1]:''}</p>
+      ${cosmos.chart(days)}
+      <section class="cx-library"><h3>Мои созвездия</h3><p>Звёзд дневника за всё время · ${all.length}${last?' · '+last[1]:''}</p>
       ${next?'<small>'+next[1]+' · '+all.length+' из '+next[0]+'</small>':''}
       ${next?'<progress class="es-meter" aria-label="Звёзды дневника" max="'+next[0]+'" value="'+all.length+'"></progress>':''}
       ${seals.link()}
@@ -1158,7 +1160,7 @@ window.diary = (() => {
       ${gratitude.archiveLink(month)}
       ${insightLink()}
       ${school?.achievements(month)||''}
-      ${days.length?stats(days):''}${button('home','В дневник','dj-gold')}`);
+      ${days.length?stats(days):''}${button('home','В дневник','dj-gold')}</section>`);
   }
   function entryTime(r){
     const t=new Date(r.startedAt||r.id);
@@ -1247,6 +1249,7 @@ window.diary = (() => {
     if(!btn)return;
     const [a,v,num]=btn.dataset.do.split(':'), i=Number(v);
     const e=draft?.emotions.find(x=>x.id===selected);
+    if(cosmos.handle(a,v,page))return;
     if(seals.handle(a,v,page))return;
     if(journey.handle(a,v,page))return;
     if(gratitude.handle(a,v,page))return;

@@ -47,6 +47,11 @@ def check(browser, width, draft_test=False):
         p.fill(f'#journal [data-field="{k}"]',v)
     p.goto('https://mini.test/webapp?tab=today')
     p.click('#tab-panel .dj-invite')
+    if draft_test=='cosmos':
+        check_cosmos(p,click,errors)
+        print('PASS cosmos',width)
+        p.close()
+        return
     if draft_test=='seals':
         check_seals(p,click,errors)
         print('PASS seals',width)
@@ -553,6 +558,39 @@ def check_draft(p,click,fill,errors,returns):
     assert not errors,errors
 
 
+def check_cosmos(p,click,errors):
+    assert p.locator('.ow-node canvas').count() == 6
+    for i in (2,3,0):
+        click('cxNav:'+str(i))
+        p.wait_for_timeout(620)
+        assert p.locator('.cx-active').get_attribute('data-do')=='cxNav:'+str(i)
+    click('cxNav:1')
+    assert p.locator('.cx-empty').is_visible()
+    click('close')
+    p.evaluate("""()=>localStorage.setItem('soul-journal:v1:123',JSON.stringify(
+        Array.from({length:31},(_,i)=>({id:i+1,day:'2026-05-'+String(i+1).padStart(2,'0'),
+        mode:'moment',emotions:[{id:i%7,power:i%10+1,tones:[0]}]}))))""")
+    p.reload()
+    p.click('#tab-panel .dj-invite')
+    click('cxNav:1')
+    click('month:2026-05')
+    assert p.locator('.dj-map button').count()==31
+    click('cxZoom:1')
+    assert p.locator('.cx-window').evaluate('el=>el.scrollWidth>el.clientWidth')
+    click('cxZoom:0')
+    p.select_option('.cx-filters select','0')
+    assert p.locator('.dj-map button').count()==5
+    click('date:2026-05-01')
+    assert p.locator('article[data-row="1"]').is_visible()
+    click('back')
+    assert p.locator('.cx-filters select').input_value()=='0'
+    click('cxView')
+    assert p.locator('.cx-list button').count()==5
+    p.select_option('.cx-filters select','-1')
+    assert p.locator('.cx-list button').count()==31
+    assert not errors,errors
+
+
 def check_seals(p,click,errors):
     click('seals')
     assert p.locator('.ps-grid .ps-wait').count()==6
@@ -840,6 +878,7 @@ def check_stories(p,click,errors):
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH','/usr/bin/chromium'),args=['--no-sandbox'])
     for width in (390,320,640):
+        check(browser,width,'cosmos')
         check(browser,width,'seals')
         check(browser,width,'journey')
         check(browser,width,'gratitude')
