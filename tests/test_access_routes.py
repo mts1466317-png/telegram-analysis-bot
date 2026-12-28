@@ -925,3 +925,38 @@ def test_diary_reminder_rechecks_subscriptions(monkeypatch):
     asyncio.run(server.diary_reminders.evening(ctx))
     send.assert_awaited_once()
     assert send.await_args.kwargs['chat_id'] == OWNER
+
+
+def test_diary_return_private_opt_in(monkeypatch):
+    calls = []
+    monkeypatch.setattr(server, 'is_en', lambda: False)
+    monkeypatch.setattr(server.diary_reminders, 'schedule_return', lambda *args: calls.append(args) or 123)
+    with server.app.test_client() as client:
+        url = f'/webapp/data/{OWNER}/diary-return'
+        headers = {"X-Telegram-Init-Data": _sign(OWNER)}
+        data = {'ticket': 'af'*16, 'delay': 'hour'}
+        assert client.post(url, headers={"X-Telegram-Init-Data": _sign(OTHER)}, json=data).status_code == 401
+        for extra in [{'delay': 'soon'}, {'ticket': 'invalid'}, {'note': 'private'}]:
+            assert client.post(url, headers=headers, json={**data, **extra}).status_code == 400
+        assert not calls
+        assert client.post(url, headers=headers, json=data).get_json() == {'due': 123}
+        assert calls == [(OWNER, 'af'*16, 'hour')]
+
+
+def test_diary_return_delivery(monkeypatch):
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+    def query(sql, args=()):
+        if 'SELECT' in sql:
+            return [(OWNER, 'a'*32), (OTHER, 'b'*32), (1, 'c'*32)]
+        return [(True,)] if args[0] == OWNER else [(False,)] if args[0] == OTHER else []
+    monkeypatch.setattr(server.diary_reminders, '_query', query)
+    send = AsyncMock()
+    ctx = SimpleNamespace(job=SimpleNamespace(data='https://example.org/webapp?diary=1'),
+                          bot=SimpleNamespace(send_message=send))
+    asyncio.run(server.diary_reminders.send_returns(ctx))
+    send.assert_awaited_once()
+    kwargs = send.await_args.kwargs
+    assert kwargs['chat_id'] == OWNER
+    assert kwargs['reply_markup'].inline_keyboard[0][0].web_app.url.endswith('&revisit='+'a'*32)
+    assert 'a'*32 not in kwargs['text']

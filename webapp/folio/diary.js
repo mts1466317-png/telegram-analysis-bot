@@ -1,4 +1,4 @@
-// Only reminder preferences leave the device. Keep journal data separate from the chronicle.
+// Only reminder settings and opaque delivery tickets leave the device. Keep journal data separate from the chronicle.
 window.diary = (() => {
   const palette = [
     ['Гнев','#fc786c','Недовольство','Раздражение','Злость','Возмущение','Ярость'],
@@ -176,6 +176,7 @@ window.diary = (() => {
     box.onpointermove=look;
     box.onpointerdown=look;
     box.oninput=e=>{
+      if(e.target.dataset.answer)return keepAnswers(e.target);
       if(e.target.dataset.field){draft[e.target.dataset.field]=e.target.value;checkpoint();}
       if(e.target.id==='bs-other')guide.input(e.target.value);
     };
@@ -184,7 +185,7 @@ window.diary = (() => {
     try{useList=localStorage.getItem(viewKey())==='list';}catch{}
     try{entries=read();}catch{frame('error','Записи недоступны','Проверь доступ к памяти устройства.');return;}
     restore();
-    if(start==='sky')sky();else home();
+    if(arrival)openArrival();else if(start==='sky')sky();else home();
     if(own())preference();
   }
   function frame(id,title,body,step=''){
@@ -252,6 +253,141 @@ window.diary = (() => {
     d.setUTCMonth(d.getUTCMonth()-1);
     return d.toISOString().slice(0,7);
   }
+  // Revisit a saved observation. Only an opaque ticket and preset go to the bot.
+  const returnKey=()=>key()+':return';
+  const answerKey=id=>key()+':answers:'+id;
+  const localJSON=k=>{try{return JSON.parse(localStorage.getItem(k)||'null');}catch{return null;}};
+  const dueText=ms=>new Date(ms).toLocaleString('ru',{timeZone:'Europe/Moscow',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})+' МСК';
+  let arrival=new URLSearchParams(location.search).get('revisit'),reviewRow,answers,returnBusy=false;
+  function pendingReturn(){
+    const task=localJSON(returnKey());
+    return entries.some(r=>r.id===task?.id)?task:null;
+  }
+  function returnCard(){
+    const task=pendingReturn();
+    const row=task?entries.find(r=>r.id===task.id):entries.find(r=>localJSON(answerKey(r.id)));
+    if(!row)return '';
+    const label=task&&task.due>Date.now()?'Напоминание · '+dueText(task.due):'Когда будешь готов, вернись к записи';
+    return button('review:'+row.id,'✧　Вернуться к моменту<small>'+label+'</small>','dj-choice rv-card');
+  }
+  function openArrival(){
+    const ticket=arrival;arrival=null;
+    const task=pendingReturn();
+    if(task?.ticket===ticket)return review(task.id);
+    frame('missing','Запись недоступна',`<p>Открой дневник на устройстве, где была сделана запись. Возможно, напоминание уже отменено или заменено.</p>${button('home','В дневник','dj-gold')}`);
+  }
+  function reminderLink(row){
+    const task=pendingReturn();
+    return own()?button('later:'+row.id,task?.id===row.id?'✧　Напоминание · '+dueText(task.due):'✧　Напомнить мне позже','dj-outline'):'';
+  }
+  function returnTime(id){
+    const row=entries.find(r=>r.id===id);
+    const task=pendingReturn();
+    const current=task?.id===id;
+    frame('schedule',current?'Напоминание назначено':'Когда напомнить?',`
+      <div class="dj-heaven rv-hero">${companion('night','#e6ba73',4,dates(entries).length)}
+        ${current?dueText(task.due):'Вернуться к моменту'}<small>Запись · ${dateText(row.day)}${entryTime(row)}</small></div>
+      <p>В Telegram придёт одно сообщение без текста записи и названий эмоций.</p>
+      ${task?'<small>Новое время заменит текущее напоминание.</small>':''}
+      ${button('when:'+id+':hour','Через час','dj-outline')}
+      ${button('when:'+id+':three','Через три часа','dj-outline')}
+      ${button('when:'+id+':tomorrow','Завтра в 10:00 МСК','dj-outline')}
+      ${current?button('when:'+id+':cancel','Отменить напоминание','dj-quiet'):''}
+      ${button('review:'+id,'Вернуться к записи сейчас','dj-gold')}
+      ${button('home','В дневник','dj-quiet')}`,'Возвращение');
+  }
+  async function requestReturn(ticket,delay){
+    const res=await fetch('data/'+effectiveUid+'/diary-return',{method:'POST',
+      headers:telegramHeaders({'Content-Type':'application/json'}),body:JSON.stringify({ticket,delay})});
+    if(!res.ok)throw Error();
+    return (await res.json()).due;
+  }
+  async function scheduleReturn(id,delay){
+    if(returnBusy||!own())return;
+    const origin=box.querySelector('main'),k=returnKey();
+    const cancel=delay==='cancel',old=pendingReturn();
+    if(cancel&&old?.id!==id)return;
+    returnBusy=true;
+    origin.querySelectorAll('button').forEach(b=>b.disabled=true);
+    try{
+      const ticket=cancel?old.ticket:Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
+      const due=await requestReturn(ticket,delay);
+      if(cancel)localStorage.removeItem(k);
+      else{
+        try{localStorage.setItem(k,JSON.stringify({id,ticket,due}));}
+        catch(err){await requestReturn(ticket,'cancel');throw err;}
+      }
+      if(!origin.isConnected)return;
+      if(cancel){home();status('Напоминание отменено.');}
+      else returnTime(id);
+    }catch{
+      if(origin.isConnected){
+        origin.querySelectorAll('button').forEach(b=>b.disabled=false);
+        status('Не удалось подтвердить напоминание. Проверь подключение и попробуй ещё раз.');
+      }
+    }finally{returnBusy=false;}
+  }
+  function clearReturn(id){
+    const task=localJSON(returnKey());
+    localStorage.removeItem(answerKey(id));
+    if(task?.id!==id)return;
+    localStorage.removeItem(returnKey());
+    if(own())requestReturn(task.ticket,'cancel').catch(()=>{
+      if(box?.open)status('Не удалось отменить напоминание. Сообщение может ещё прийти.');
+    });
+  }
+  const prompts=[['now','Что ты ощущаешь сейчас?'],['cause','Как ты сейчас понимаешь причину своей реакции?'],['intent','Чего тебе хотелось добиться этой реакцией?']];
+  function review(id){
+    reviewRow=entries.find(r=>r.id===id);
+    if(!reviewRow)return home();
+    const r=reviewRow;
+    answers=localJSON(answerKey(id))||{...r.review};
+    if(answers.subject&&(r.emotions.length!==1||emotion(r.emotions[0])[0]!==answers.subject))delete answers.nowPower;
+    const then=r.emotions.map(e=>{
+      const tones=e.tones.map(t=>emotion(e)[t+2]).join(', ');
+      return emotion(e)[0]+' · '+e.power+'/10'+(tones?'<small>'+tones+'</small>':'');
+    }).join('<br>')||'Эмоция без названия';
+    frame('review','Как ты видишь это сейчас?',`
+      <section class="dj-heaven rv-hero">${companion('listen','#ffda91',4,dates(entries).length)}
+        <small>Тогда · ${dateText(r.day)}${entryTime(r)}</small>${then}
+        ${r.note||r.body?'<p>'+esc(r.note||r.body)+'</p>':''}</section>
+      <p class="dj-hint">Если сейчас подходящий момент, ответь на любой вопрос. Остальные можно пропустить.</p>
+      ${r.emotions.length===1?scale('nowPower','Какова сила этой эмоции сейчас?',answers)+button('faded','Уже не ощущаю','dj-quiet'):''}
+      ${prompts.map(([k,label])=>`<label>${label}<textarea data-answer="${k}" maxlength="600" rows="2">${esc(answers[k])}</textarea></label>`).join('')}
+      <div class="dj-savebar"><small class="dj-sync"></small><div role="status"></div><div>${button('reviewSave','Сохранить наблюдение','dj-gold')}</div></div>
+      ${reminderLink(r)}${button('home','В дневник','dj-quiet')}`,'Возвращение');
+    markReturnPower();
+  }
+  function markReturnPower(){
+    box.querySelectorAll('[data-do^="rate:nowPower:"],[data-do="faded"]').forEach(b=>{
+      const on=(b.dataset.do==='faded'?0:Number(b.dataset.do.split(':')[2]))===answers.nowPower;
+      b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on));
+    });
+  }
+  function keepAnswers(el){
+    if(el)answers[el.dataset.answer]=el.value;
+    try{
+      localStorage.setItem(answerKey(reviewRow.id),JSON.stringify(answers));
+      box.querySelector('.dj-sync').textContent='✓ Черновик на устройстве';
+    }catch{status('Не удалось сохранить черновик.');}
+  }
+  function saveReview(){
+    if(answers.nowPower==null&&!prompts.some(([k])=>answers[k]?.trim()))return status('Ответь хотя бы на один вопрос или вернись позже.');
+    try{
+      const all=read(),row=all.find(r=>r.id===reviewRow.id);
+      if(!row||row.review?.at!==reviewRow.review?.at)return status('Запись изменилась. Открой дневник заново.');
+      row.review={...answers,at:Date.now()};
+      write(all);entries=all;day=row.day;month=day.slice(0,7);previous='home';
+      clearReturn(row.id);
+      showDay(row.id);
+    }catch{status('Не удалось сохранить наблюдение. Проверь свободное место.');}
+  }
+  function reviewSummary(r){
+    if(!r.review)return '';
+    const {nowPower,subject}=r.review;
+    const power=nowPower==null?'':'<p>'+esc(subject)+' · '+(nowPower?Number(nowPower)+'/10':'Уже не ощущаю')+'</p>';
+    return `<div class="ob-record"><b>✧ Возвращение · ${dueText(r.review.at)}</b>${power}${prompts.map(([k,label])=>r.review[k]?'<p><small>'+label+'</small><br>'+esc(r.review[k])+'</p>':'').join('')}</div>`;
+  }
   function home(){
     const today=dateKey(), count=entries.filter(r=>r.day===today).length;
     const prior=priorMonth(today.slice(0,7));
@@ -270,6 +406,7 @@ window.diary = (() => {
         ${button('sky',`<span aria-hidden="true">${stars}</span> ${total} из 7 дней ›`)}
       </div>
       ${draft?`<div class="dj-resume">${button('resume',(draft.id?'Продолжить правки':'Продолжить запись')+'<small>'+dateText(draft.day,{day:'numeric',month:'long'})+' · '+questions[draft.step]+'</small>')}${button('discard','Удалить черновик')}</div>`:''}
+      ${returnCard()}
       ${picker(true,{petLink,image,help})}
       <div class="dj-modes">
         ${button('moment','Один момент <small>Одна эмоция</small>','dj-choice')}
@@ -592,6 +729,7 @@ window.diary = (() => {
         if(index<0)return status('Запись уже удалена. Обнови дневник.');
         if((all[index].editedAt||0)!==(row.editedAt||0))return status('Запись уже изменена. Отмени правки и открой её заново.');
         row.editedAt=Date.now();
+        row.review=all[index].review;
         all[index]=row;
       }else all.push(row);
       write(all);entries=all;
@@ -603,6 +741,7 @@ window.diary = (() => {
     const award=awards.find(([n])=>total===n && entries.filter(r=>r.day===day).length===1);
     frame('done','Звезда дня зажглась',`<div class="dj-heaven dj-birth">${star(day)}${companion('reward','#ffcc70',9,total)}${dateText(day)}</div>
       ${award?'<h3>Новое созвездие · '+award[1]+'</h3>':''}
+      ${reminderLink(row)}
       <div class="dj-card"><h3>Практика дня</h3>${practices[Math.floor(Date.parse(day)/86400000)%practices.length]}</div>
       ${button('again',day===dateKey()?'Разобрать ещё один момент':'Новый момент за сегодня','dj-outline')}${button('sky','Моя Вселенная','dj-gold')}${button('today','Мои записи','dj-quiet')}`);
     try{if(!matchMedia('(prefers-reduced-motion:reduce)').matches)tg?.HapticFeedback?.impactOccurred?.('light');}catch{}
@@ -688,6 +827,9 @@ window.diary = (() => {
       ${r.emotions.map(({observation:o})=>o&&(o.completed||o.note||o.change)?`<div class="ob-record"><b>✧ Наблюдатель · ${esc(o.subject)}</b>${o.change?'<p>'+esc(o.change)+'</p>':''}${o.note?'<p>'+esc(o.note)+'</p>':''}</div>`:'').join('')}
       ${spheres[r.sphere]?'<p>'+spheres[r.sphere]+'</p>':''}
       ${keys.map(([k,label])=>r[k]?'<p><b>'+label+'</b> · '+esc(r[k])+(typeof r[k]==='number'?'/10':'')+'</p>':'').join('')}
+      ${reviewSummary(r)}
+      ${button('review:'+r.id,r.review?'Дополнить наблюдение':'Вернуться к моменту','dj-gold')}
+      ${reminderLink(r)}
       ${button('edit:'+r.id,draft?.id===r.id?'Продолжить правки':'Редактировать','dj-outline')}
       ${r.mode==='daily'?button('explore:'+r.id,'Разобрать момент этого дня','dj-outline'):''}
       ${button('delete:'+r.id,'Удалить запись','dj-quiet')}</article>`).join('')}${button('sky','Моя Вселенная','dj-gold')}`);
@@ -773,6 +915,18 @@ window.diary = (() => {
       catch{status('Не удалось сохранить имя.');}
       return;
     }
+    if(a==='later')return returnTime(i);
+    if(a==='when')return scheduleReturn(i,num);
+    if(a==='review')return review(i);
+    if(a==='reviewSave')return saveReview();
+    if(page==='review'&&(a==='faded'||(a==='rate'&&v==='nowPower'))){
+      const value=a==='faded'?0:Number(num);
+      answers.nowPower=answers.nowPower===value?undefined:value;
+      answers.subject=reviewRow.emotions.length===1?emotion(reviewRow.emotions[0])[0]:'';
+      markReturnPower();
+      keepAnswers();
+      return;
+    }
     if(a==='resume'){
       if(draft.id){day=draft.day;month=day.slice(0,7);previous='home';}
       return step(draft.step);
@@ -808,6 +962,7 @@ window.diary = (() => {
       if(!confirm('Удалить эту запись с устройства?'))return;
       try{const kept=read().filter(r=>r.id!==i);write(kept);entries=kept;}
       catch{return status('Не удалось удалить запись.');}
+      clearReturn(i);
       if(draft?.id===i)discard();
       return entries.some(r=>r.day===day)?showDay():sky();
     }

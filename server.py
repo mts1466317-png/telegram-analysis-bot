@@ -741,6 +741,25 @@ def diary_reminder(user_id):
         return jsonify({"error": "unavailable"}), 503
 
 
+@app.post("/webapp/data/<int:user_id>/diary-return")
+@app.post("/app/data/<int:user_id>/diary-return")
+def diary_return(user_id):
+    denied = _owner_or_deny(user_id)
+    if denied:
+        return denied
+    if is_en():
+        return jsonify({"error": "unavailable"}), 404
+    data = request.get_json(silent=True)
+    if (not isinstance(data, dict) or set(data) != {"ticket", "delay"}
+            or not isinstance(data["ticket"], str) or not re.fullmatch(r"[a-f0-9]{32}", data["ticket"])
+            or data["delay"] not in ("hour", "three", "tomorrow", "cancel")):
+        return jsonify({"error": "invalid_reminder"}), 400
+    try:
+        return jsonify({"due": diary_reminders.schedule_return(user_id, data["ticket"], data["delay"])})
+    except Exception:
+        return jsonify({"error": "unavailable"}), 503
+
+
 @app.post("/webapp/data/<int:user_id>/issue")
 @app.post("/app/data/<int:user_id>/issue")
 def webapp_issue(user_id: int):

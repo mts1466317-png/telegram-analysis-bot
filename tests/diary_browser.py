@@ -11,6 +11,7 @@ def check(browser, width, draft_test=False):
     p = browser.new_page(has_touch=True,viewport={'width':width,'height':844 if width>320 else 648}, reduced_motion='no-preference' if width==390 else 'reduce')
     p.set_default_timeout(3500)
     errors, updates = [], []
+    returns=[]
     p.on('pageerror',lambda e:errors.append(str(e)))
 
     def route(r):
@@ -24,6 +25,11 @@ def check(browser, width, draft_test=False):
                 assert req.post_data_json == {'enabled':True}
                 updates.append(True)
             r.fulfill(json={'enabled':bool(updates)})
+        elif path == '/webapp/data/123/diary-return':
+            data=req.post_data_json
+            assert set(data)=={'ticket','delay'} and len(data['ticket'])==32
+            returns.append(data)
+            r.fulfill(json={'due':None if data['delay']=='cancel' else 1798484400000})
         elif path == '/api/miniapp/passport':
             r.fulfill(json=reading)
         elif 'telegram-web-app.js' in path:
@@ -42,7 +48,7 @@ def check(browser, width, draft_test=False):
     p.goto('https://mini.test/webapp?tab=today')
     p.click('#tab-panel .dj-invite')
     if draft_test:
-        check_draft(p,click,fill,errors)
+        check_draft(p,click,fill,errors,returns)
         p.close()
         print('PASS drafts',width)
         return
@@ -269,7 +275,7 @@ def check(browser, width, draft_test=False):
     print('PASS diary',width)
 
 
-def check_draft(p,click,fill,errors):
+def check_draft(p,click,fill,errors,returns):
     def reopen():
         p.reload()
         p.click('#tab-panel .dj-invite')
@@ -300,6 +306,34 @@ def check_draft(p,click,fill,errors):
     first=rows()[0]
     assert first['emotions'][0]['observation']['change']=='Без изменений'
     assert first['emotions'][0]['tones']==[2]
+    uid=str(first['id'])
+    assert not returns
+    click('later:'+uid)
+    click('when:'+uid+':hour')
+    p.wait_for_selector('[data-do$=":cancel"]')
+    assert returns[-1]['delay']=='hour'
+    click('when:'+uid+':cancel')
+    p.wait_for_selector('.dj-week')
+    assert returns[-1]['delay']=='cancel'
+    click('today')
+    click('later:'+uid)
+    click('when:'+uid+':tomorrow')
+    p.wait_for_selector('[data-do$=":cancel"]')
+    p.goto('https://mini.test/webapp?view=folio&tab=today&diary=1&revisit='+returns[-1]['ticket'])
+    click('rate:nowPower:3')
+    p.fill('[data-answer=now]','секрет <b>сейчас</b>')
+    p.reload()
+    assert p.get_attribute('[data-do="rate:nowPower:3"]','aria-pressed')=='true'
+    assert p.input_value('[data-answer=now]')=='секрет <b>сейчас</b>'
+    p.fill('[data-answer=cause]','секрет 4')
+    click('reviewSave')
+    p.wait_for_selector('#journal article')
+    assert 'секрет <b>сейчас</b>' in p.inner_text('#journal article')
+    assert len(rows())==1 and rows()[0]['review']['cause']=='секрет 4'
+    assert rows()[0]['review']['nowPower']==3 and rows()[0]['emotions'][0]['power']==1
+    first=rows()[0]
+    p.goto('https://mini.test/webapp?tab=today')
+    p.click('#tab-panel .dj-invite')
     click('today')
     assert 'секрет <b>пауза</b>' in p.inner_text('#journal article')
     edit='edit:'+str(first['id'])
@@ -314,6 +348,7 @@ def check_draft(p,click,fill,errors):
     click('quick')
     assert len(rows())==1
     changed=rows()[0]
+    assert changed['review']==first['review']
     assert changed['id']==first['id'] and changed['day']==first['day']
     assert changed['note']=='секрет 2' and changed['wish']=='секрет 3'
     click(edit)

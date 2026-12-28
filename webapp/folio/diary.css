@@ -275,3 +275,11 @@
 }
 @keyframes ob-pulse{to{transform:scale(1.14);filter:brightness(1.18)}}
 @keyframes ob-turn{to{transform:rotate(360deg)}}
+
+/* A second look at a saved moment */
+#journal .rv-hero .dj-friend{width:min(116px,32vw)}
+#journal .rv-hero p{font:15px/1.5 Onest,sans-serif;white-space:pre-wrap;color:#fff3d7;max-height:9em;overflow:auto}
+#journal .rv-card{margin:8px auto 12px;background:linear-gradient(120deg,#181834,#313154);color:#ffe6a9;border:3px double #cba364;font-size:22px}
+#journal .rv-card small{color:#f8edd6}
+#journal .rv-card:after{margin-top:-42px}
+#journal [data-do=faded].on{color:#fff8da;background:var(--wine);padding:5px 14px;border-radius:22px;text-decoration:none}
