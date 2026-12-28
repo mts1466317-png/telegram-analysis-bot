@@ -388,6 +388,16 @@ window.diary = (() => {
     const power=nowPower==null?'':'<p>'+esc(subject)+' · '+(nowPower?Number(nowPower)+'/10':'Уже не ощущаю')+'</p>';
     return `<div class="ob-record"><b>✧ Возвращение · ${dueText(r.review.at)}</b>${power}${prompts.map(([k,label])=>r.review[k]?'<p><small>'+label+'</small><br>'+esc(r.review[k])+'</p>':'').join('')}</div>`;
   }
+  const inquiry=window.diaryInquiry({key,read,write,frame,button,companion,esc,dateText,entryTime,emotion,localJSON,status,home,
+    commit(all,id,changed){
+      entries=all;
+      const item=all.find(r=>r.id===id);
+      if(!item)return home();
+      day=item.day;month=day.slice(0,7);previous='home';
+      showDay(changed?id:undefined);
+      box.querySelector('[data-row="'+id+'"] .iq-history')?.setAttribute('open','');
+    }
+  });
   function home(){
     const today=dateKey(), count=entries.filter(r=>r.day===today).length;
     const prior=priorMonth(today.slice(0,7));
@@ -407,6 +417,7 @@ window.diary = (() => {
       </div>
       ${draft?`<div class="dj-resume">${button('resume',(draft.id?'Продолжить правки':'Продолжить запись')+'<small>'+dateText(draft.day,{day:'numeric',month:'long'})+' · '+questions[draft.step]+'</small>')}${button('discard','Удалить черновик')}</div>`:''}
       ${returnCard()}
+      ${inquiry.resume(entries)}
       ${picker(true,{petLink,image,help})}
       <div class="dj-modes">
         ${button('moment','Один момент <small>Одна эмоция</small>','dj-choice')}
@@ -456,7 +467,7 @@ window.diary = (() => {
     return `<fieldset><legend>${label}</legend><div class="dj-scale">${Array.from({length:10},(_,i)=>button('rate:'+field+':'+(i+1),i+1,source[field]===i+1?'on':'')).join('')}</div></fieldset>`;
   }
   const field=(name,label,placeholder='')=>`<label>${label}<textarea data-field="${name}" maxlength="600" rows="2" placeholder="${placeholder}">${esc(draft[name])}</textarea></label>`;
-  const emotion=e=>palette[e.id];
+  function emotion(e){return palette[e.id];}
   let useList=false, focusTone=null;
   const viewKey=()=>key()+':emotion-view';
   function rating(e){
@@ -729,6 +740,7 @@ window.diary = (() => {
         if(index<0)return status('Запись уже удалена. Обнови дневник.');
         if((all[index].editedAt||0)!==(row.editedAt||0))return status('Запись уже изменена. Отмени правки и открой её заново.');
         row.editedAt=Date.now();
+        row.inquiry=all[index].inquiry;
         row.review=all[index].review;
         all[index]=row;
       }else all.push(row);
@@ -741,6 +753,7 @@ window.diary = (() => {
     const award=awards.find(([n])=>total===n && entries.filter(r=>r.day===day).length===1);
     frame('done','Звезда дня зажглась',`<div class="dj-heaven dj-birth">${star(day)}${companion('reward','#ffcc70',9,total)}${dateText(day)}</div>
       ${award?'<h3>Новое созвездие · '+award[1]+'</h3>':''}
+      ${inquiry.link(row)}
       ${reminderLink(row)}
       <div class="dj-card"><h3>Практика дня</h3>${practices[Math.floor(Date.parse(day)/86400000)%practices.length]}</div>
       ${button('again',day===dateKey()?'Разобрать ещё один момент':'Новый момент за сегодня','dj-outline')}${button('sky','Моя Вселенная','dj-gold')}${button('today','Мои записи','dj-quiet')}`);
@@ -828,6 +841,8 @@ window.diary = (() => {
       ${spheres[r.sphere]?'<p>'+spheres[r.sphere]+'</p>':''}
       ${keys.map(([k,label])=>r[k]?'<p><b>'+label+'</b> · '+esc(r[k])+(typeof r[k]==='number'?'/10':'')+'</p>':'').join('')}
       ${reviewSummary(r)}
+      ${inquiry.summary(r)}
+      ${inquiry.link(r)}
       ${button('review:'+r.id,r.review?'Дополнить наблюдение':'Вернуться к моменту','dj-gold')}
       ${reminderLink(r)}
       ${button('edit:'+r.id,draft?.id===r.id?'Продолжить правки':'Редактировать','dj-outline')}
@@ -860,6 +875,7 @@ window.diary = (() => {
   }
   function back(){
     if(!box?.open)return false;
+    if(page==='inquiry'){inquiry.back();return true;}
     if(page==='observe'||page==='reflect'){returnToEntry();return true;}
     if(page==='body'){guide.back();return true;}
     if(school?.back(page))return true;
@@ -888,6 +904,7 @@ window.diary = (() => {
     if(!btn)return;
     const [a,v,num]=btn.dataset.do.split(':'), i=Number(v);
     const e=draft?.emotions.find(x=>x.id===selected);
+    if(inquiry.handle(a,i,page))return;
     if(a==='pause')return;
     if(a==='observe')return observe(e);
     if(a==='reflect')return reflect(e);
@@ -962,6 +979,7 @@ window.diary = (() => {
       if(!confirm('Удалить эту запись с устройства?'))return;
       try{const kept=read().filter(r=>r.id!==i);write(kept);entries=kept;}
       catch{return status('Не удалось удалить запись.');}
+      inquiry.clear(i);
       clearReturn(i);
       if(draft?.id===i)discard();
       return entries.some(r=>r.day===day)?showDay():sky();

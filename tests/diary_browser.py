@@ -331,6 +331,26 @@ def check_draft(p,click,fill,errors,returns):
     assert 'секрет <b>сейчас</b>' in p.inner_text('#journal article')
     assert len(rows())==1 and rows()[0]['review']['cause']=='секрет 4'
     assert rows()[0]['review']['nowPower']==3 and rows()[0]['emotions'][0]['power']==1
+    click('inquire:'+uid)
+    assert p.input_value('[data-iq=cause]')=='секрет 4'
+    p.fill('[data-iq=cause]','секрет другая причина')
+    click('iqNext')
+    p.fill('[data-iq=expectation]','секрет <i>пример</i>')
+    click('iqNext')
+    p.fill('[data-iq=belief]','секрет <b>мысль</b>')
+    click('iqLater')
+    p.goto('https://mini.test/webapp?tab=today')
+    p.click('#tab-panel .dj-invite')
+    click('inquire:'+uid)
+    assert p.input_value('[data-iq=belief]')=='секрет <b>мысль</b>'
+    click('back')
+    assert p.input_value('[data-iq=expectation]')=='секрет <i>пример</i>'
+    click('iqStep:3')
+    click('iqEffect:2')
+    click('iqSave')
+    assert 'секрет <b>мысль</b>' in p.inner_text('#journal article')
+    assert len(rows())==1 and rows()[0]['inquiry']['effect']=='Зависит от ситуации'
+    assert rows()[0]['review']['cause']=='секрет 4'
     first=rows()[0]
     p.goto('https://mini.test/webapp?tab=today')
     p.click('#tab-panel .dj-invite')
@@ -349,6 +369,7 @@ def check_draft(p,click,fill,errors,returns):
     assert len(rows())==1
     changed=rows()[0]
     assert changed['review']==first['review']
+    assert changed['inquiry']==first['inquiry']
     assert changed['id']==first['id'] and changed['day']==first['day']
     assert changed['note']=='секрет 2' and changed['wish']=='секрет 3'
     click(edit)
@@ -384,6 +405,19 @@ def check_draft(p,click,fill,errors,returns):
     click('resume')
     click('quick')
     assert len(rows()[-1]['emotions'])==2
+    last=str(rows()[-1]['id'])
+    click('inquire:'+last)
+    click('iqNext')
+    click('iqStep:3')
+    assert 'Что тебе удалось заметить?' in p.inner_text('#journal h2')
+    assert not p.locator('[data-do^=iqEffect]').count()
+    p.click('.iq-history summary')
+    assert 'секрет <b>мысль</b>' in p.inner_text('.iq-history')
+    p.fill('[data-iq=reflection]','секрет 5')
+    click('iqSave')
+    p.once('dialog',lambda d:d.accept())
+    click('iqDelete:'+last)
+    assert len(rows())==3 and 'inquiry' not in rows()[-1]
     assert not errors,errors
 
 

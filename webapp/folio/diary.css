@@ -283,3 +283,20 @@
 #journal .rv-card small{color:#f8edd6}
 #journal .rv-card:after{margin-top:-42px}
 #journal [data-do=faded].on{color:#fff8da;background:var(--wine);padding:5px 14px;border-radius:22px;text-decoration:none}
+
+/* Inquiry constellation */
+#journal .iq-link{font-size:clamp(18px,5.2vw,23px);white-space:normal}
+#journal .iq-sky{padding:14px 8px 10px;background:radial-gradient(ellipse at 50% 25%,#58496c77,transparent 65%),linear-gradient(#090e29e8,#141632d9),url(dawn.webp) center/cover}
+#journal .iq-sky .dj-friend{width:min(95px,26vw)}
+#journal .iq-sky p{font:21px/1.15 Forum,serif;color:#fff6d9;white-space:pre-wrap;max-height:4.6em;overflow:auto;padding-inline:6px}
+.iq-track{position:relative;isolation:isolate;display:grid;grid-template-columns:repeat(4,1fr)}
+.iq-track:before{content:'';position:absolute;z-index:-1;left:12.5%;right:12.5%;top:16px;height:1px;background:#fbd88d70}
+#journal .iq-track button{color:#fce9bf;font:clamp(10px,2.95vw,14px) Forum,serif}
+.iq-track span{display:block;font:21px/32px Georgia,serif;text-shadow:0 0 5px #221c3d}
+.iq-track [aria-current=step] span{color:#fff6d9;text-shadow:0 0 9px #ffbd39,0 0 16px #ffbd39;transform:scale(1.35)}
+#journal .iq-hint{text-align:left;font-size:15px}
+.iq-history{background:#fff5e475;border-block:1px solid var(--rule);text-align:left;margin:14px 0;white-space:normal}
+.iq-history summary{cursor:pointer;padding:12px 5px;color:var(--wine);font:21px Forum,serif}
+.iq-history p{white-space:pre-wrap}
+#journal .iq-history small{color:#6a4650}
+#journal [data-do=iqLater],#journal [data-do=iqDiscard]{display:block;margin:auto}
