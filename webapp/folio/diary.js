@@ -336,7 +336,7 @@ window.diary = (() => {
       if(box?.open)status('Не удалось отменить напоминание. Сообщение может ещё прийти.');
     });
   }
-  const prompts=[['now','Что ты ощущаешь сейчас?'],['cause','Как ты сейчас понимаешь причину своей реакции?'],['intent','Чего тебе хотелось добиться этой реакцией?']];
+  const prompts=[['now','Что ты ощущаешь сейчас?'],['cause','Как ты сейчас понимаешь причину своей реакции?'],['intent','Чего тебе хотелось добиться этой реакцией?'],['laterResult','Какие последствия ты замечаешь теперь?']];
   function review(id){
     reviewRow=entries.find(r=>r.id===id);
     if(!reviewRow)return home();
@@ -353,7 +353,9 @@ window.diary = (() => {
         ${r.note||r.body?'<p>'+esc(r.note||r.body)+'</p>':''}</section>
       <p class="dj-hint">Если сейчас подходящий момент, ответь на любой вопрос. Остальные можно пропустить.</p>
       ${r.emotions.length===1?scale('nowPower','Какова сила этой эмоции сейчас?',answers)+button('faded','Уже не ощущаю','dj-quiet'):''}
+      ${pathSummary(r)}
       ${prompts.map(([k,label])=>`<label>${label}<textarea data-answer="${k}" maxlength="600" rows="2">${esc(answers[k])}</textarea></label>`).join('')}
+      ${outcomePicker(answers.outcome)}
       <div class="dj-savebar"><small class="dj-sync"></small><div role="status"></div><div>${button('reviewSave','Сохранить наблюдение','dj-gold')}</div></div>
       ${reminderLink(r)}${button('home','В дневник','dj-quiet')}`,'Возвращение');
     markReturnPower();
@@ -372,7 +374,7 @@ window.diary = (() => {
     }catch{status('Не удалось сохранить черновик.');}
   }
   function saveReview(){
-    if(answers.nowPower==null&&!prompts.some(([k])=>answers[k]?.trim()))return status('Ответь хотя бы на один вопрос или вернись позже.');
+    if(answers.nowPower==null&&!answers.outcome&&!prompts.some(([k])=>answers[k]?.trim()))return status('Ответь хотя бы на один вопрос или вернись позже.');
     try{
       const all=read(),row=all.find(r=>r.id===reviewRow.id);
       if(!row||row.review?.at!==reviewRow.review?.at)return status('Запись изменилась. Открой дневник заново.');
@@ -386,7 +388,7 @@ window.diary = (() => {
     if(!r.review)return '';
     const {nowPower,subject}=r.review;
     const power=nowPower==null?'':'<p>'+esc(subject)+' · '+(nowPower?Number(nowPower)+'/10':'Уже не ощущаю')+'</p>';
-    return `<div class="ob-record"><b>✧ Возвращение · ${dueText(r.review.at)}</b>${power}${prompts.map(([k,label])=>r.review[k]?'<p><small>'+label+'</small><br>'+esc(r.review[k])+'</p>':'').join('')}</div>`;
+    return `<div class="ob-record"><b>✧ Возвращение · ${dueText(r.review.at)}</b>${power}${prompts.map(([k,label])=>r.review[k]?'<p><small>'+label+'</small><br>'+esc(r.review[k])+'</p>':'').join('')}${r.review.outcome?'<p>Получилось ли · '+esc(r.review.outcome)+'</p>':''}</div>`;
   }
   const inquiry=window.diaryInquiry({key,read,write,frame,button,companion,esc,dateText,entryTime,emotion,localJSON,status,home,
     commit(all,id,changed){
@@ -700,6 +702,37 @@ window.diary = (() => {
     };
     checkpoint();
   }
+  // Atlas §4.5 and §10.15. Examples are prompts, chosen only by the writer.
+  const needs=[
+    ['Физические','Безопасность','Отдых','Близость','Удовольствие'],
+    ['Социальные','Поддержка','Самовыражение','Обмен опытом','Признание'],
+    ['Духовные','Безусловная любовь','Служение','Жизнь по совести','Связь с Высшим Я']
+  ];
+  const outcomes=['Да','Отчасти','Нет','Пока не знаю'];
+  const needText=r=>[...(r.needs||[]),r.personalNeed?.trim()].filter(Boolean).join(' · ');
+  function needPicker(){
+    const chosen=draft.needs||[];
+    return `<details class="nd-picker"${needText(draft)?' open':''}>
+      <summary><span>Что стоит за желанием?</span><small>Мои потребности · по желанию</small></summary>
+      <p class="dj-hint">Можно отметить несколько потребностей из разных групп или написать свой ответ.</p>
+      ${needs.map(([name,...items],g)=>`<fieldset><legend>${name}</legend><div class="dj-chips">
+        ${items.map((text,i)=>button('need:'+g+':'+i,text,chosen.includes(text)?'on':'')).join('')}
+      </div></fieldset>`).join('')}
+      ${field('personalNeed','Своими словами','Мне важно…')}
+    </details>`;
+  }
+  function outcomePicker(value){
+    return `<fieldset class="nd-outcome"><legend>Удалось получить то, что было важно?</legend>
+      <div class="dj-chips">${outcomes.map((s,i)=>button('outcome:'+i,s,value===s?'on':'')).join('')}</div></fieldset>`;
+  }
+  function pathSummary(r){
+    const lines=[['Желание',r.wish],['Потребности',needText(r)],['Мотив',r.motive],
+      ['Действие',r.action],['Результат',r.result],['Получилось ли',r.outcome]];
+    const visible=lines.filter(([,value])=>value?.trim());
+    if(!visible.length)return '';
+    return `<div class="nd-path">${visible.map(([name,value])=>`<div><small>${name}</small>${esc(value)}</div>`).join('')}</div>`;
+  }
+  const hasPath=r=>!!(needText(r)||r.motive||r.result||r.outcome);
   function step(n){
     draft.step=n;
     const deep=draft.mode==='moment';
@@ -709,12 +742,18 @@ window.diary = (() => {
        ${field('note',deep?'Что произошло?':'Что особенно запомнилось?','По желанию')}`]:
       n===1?[deep?'Чего хотелось в тот момент?':'Чего тебе хотелось сегодня?',
         `${field('wish','Моё желание','Например, побыть в тишине')}
-        <div class="dj-chips">${spheres.map((s,i)=>button('sphere:'+i,s,draft.sphere===i?'on':'')).join('')}</div>
+        ${needPicker()}
+        <fieldset><legend>К какой сфере относится желание?</legend><div class="dj-chips">${spheres.map((s,i)=>button('sphere:'+i,s,draft.sphere===i?'on':'')).join('')}</div></fieldset>
         ${scale('desire','Насколько сильно хотелось?')}${scale('fulfilled','Насколько желание осуществилось?')}
         ${field('influence','Что на это повлияло?','По желанию')}`]:
       [deep?'Что ты сделал в ответ?':'Что ты сегодня сделал?',
-       `${field('plan','Что хотелось сделать?')}${field('action','Что получилось в итоге?','В том числе осознанный отказ')}
+       `${needText(draft)?'<div class="nd-note"><small>Мне важно</small>'+esc(needText(draft))+'</div>':''}
+       ${field('plan','Что хотелось сделать?')}
+       ${field('action','Как ты поступил?','Можно описать и решение не действовать')}
+       <div class="nd-motive">${field('motive','Что побудило тебя так поступить?','В тот момент я хотел…')}</div>
        ${scale('extent','Насколько удалось сделать задуманное?')}
+       ${field('result','Что изменилось после этого?','Можно вернуться к этому позже')}
+       ${outcomePicker(draft.outcome)}
        ${field('insight','Что ты заметил в себе?','По желанию')}`];
     frame('step',title,`<div class="dj-progress">${questions.map((q,i)=>'<span class="'+(i<=n?'on':'')+'">'+q+'</span>').join('')}</div>
       ${n?'<div class="dj-path">'+draft.emotions.map(e=>emotion(e)[0]).join(' · ')+(n===2&&draft.wish?' → '+esc(draft.wish):'')+'</div>':''}
@@ -753,6 +792,7 @@ window.diary = (() => {
     const award=awards.find(([n])=>total===n && entries.filter(r=>r.day===day).length===1);
     frame('done','Звезда дня зажглась',`<div class="dj-heaven dj-birth">${star(day)}${companion('reward','#ffcc70',9,total)}${dateText(day)}</div>
       ${award?'<h3>Новое созвездие · '+award[1]+'</h3>':''}
+      ${hasPath(row)?'<details open class="iq-history"><summary>От желания к результату</summary>'+pathSummary(row)+'</details>':''}
       ${inquiry.link(row)}
       ${reminderLink(row)}
       <div class="dj-card"><h3>Практика дня</h3>${practices[Math.floor(Date.parse(day)/86400000)%practices.length]}</div>
@@ -839,7 +879,8 @@ window.diary = (() => {
       ${r.emotions.map(e=>`<p><b>${emotion(e)[0]} · ${e.power}/10</b> ${e.tones.map(i=>emotion(e)[i+2]+(e.ratings?.[i]?' ('+Number(e.ratings[i])+'/10)':'')).join(', ')}</p>`).join('')}
       ${r.emotions.map(({observation:o})=>o&&(o.completed||o.note||o.change)?`<div class="ob-record"><b>✧ Наблюдатель · ${esc(o.subject)}</b>${o.change?'<p>'+esc(o.change)+'</p>':''}${o.note?'<p>'+esc(o.note)+'</p>':''}</div>`:'').join('')}
       ${spheres[r.sphere]?'<p>'+spheres[r.sphere]+'</p>':''}
-      ${keys.map(([k,label])=>r[k]?'<p><b>'+label+'</b> · '+esc(r[k])+(typeof r[k]==='number'?'/10':'')+'</p>':'').join('')}
+      ${hasPath(r)?pathSummary(r):''}
+      ${keys.map(([k,label])=>r[k]&&!(hasPath(r)&&['wish','action'].includes(k))?'<p><b>'+label+'</b> · '+esc(r[k])+(typeof r[k]==='number'?'/10':'')+'</p>':'').join('')}
       ${reviewSummary(r)}
       ${inquiry.summary(r)}
       ${inquiry.link(r)}
@@ -936,6 +977,26 @@ window.diary = (() => {
     if(a==='when')return scheduleReturn(i,num);
     if(a==='review')return review(i);
     if(a==='reviewSave')return saveReview();
+    if(a==='need'){
+      const name=needs[i][Number(num)+1];
+      const chosen=draft.needs||[];
+      const on=!chosen.includes(name);
+      draft.needs=on?[...chosen,name]:chosen.filter(s=>s!==name);
+      if(!draft.needs.length)delete draft.needs;
+      btn.classList.toggle('on',on);
+      btn.setAttribute('aria-pressed',String(on));
+      return checkpoint();
+    }
+    if(a==='outcome'){
+      const record=page==='review'?answers:draft;
+      record.outcome=record.outcome===outcomes[i]?undefined:outcomes[i];
+      box.querySelectorAll('[data-do^="outcome:"]').forEach((b,j)=>{
+        const on=record.outcome===outcomes[j];
+        b.classList.toggle('on',on);
+        b.setAttribute('aria-pressed',String(on));
+      });
+      return page==='review'?keepAnswers():checkpoint();
+    }
     if(page==='review'&&(a==='faded'||(a==='rate'&&v==='nowPower'))){
       const value=a==='faded'?0:Number(num);
       answers.nowPower=answers.nowPower===value?undefined:value;
@@ -995,7 +1056,7 @@ window.diary = (() => {
       }
       if(a==='quick')return save();
       if(a==='skip'){
-        for(const k of draft.step===1?['wish','sphere','desire','fulfilled','influence']:['plan','action','extent','insight'])delete draft[k];
+        for(const k of draft.step===1?['wish','sphere','desire','fulfilled','influence','needs','personalNeed']:['plan','action','extent','insight','motive','result','outcome'])delete draft[k];
       }
       return draft.step===2?save():step(draft.step+1);
     }
@@ -1045,9 +1106,11 @@ window.diary = (() => {
       times[anim.animationName]=anim.currentTime;
       return times;
     },{});
+    const needsOpen=box.querySelector('.nd-picker')?.open;
     const scroll=page==='home'?0:box.scrollTop;
     step(draft.step);
 
+    if(needsOpen!==undefined&&box.querySelector('.nd-picker'))box.querySelector('.nd-picker').open=needsOpen;
     box.scrollTop=scroll;
     const newSpirit=box.querySelector('.sp-focus svg');
     if(oldSpirit&&newSpirit&&motion){

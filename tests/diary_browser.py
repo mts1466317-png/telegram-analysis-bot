@@ -361,15 +361,36 @@ def check_draft(p,click,fill,errors,returns):
     fill('note','секрет 2')
     click('next')
     fill('wish','секрет 3')
+    p.click('.nd-picker summary')
+    click('need:0:1')
+    click('need:1:0')
+    click('need:2:1')
+    click('need:2:1')
+    fill('personalNeed','секрет <b>потребность</b>')
     reopen()
     assert rows()==[first]
     click('resume')
     assert p.input_value('[data-field=wish]')=='секрет 3'
-    click('quick')
+    assert p.locator('.nd-picker .on').count()==2
+    assert p.input_value('[data-field=personalNeed]')=='секрет <b>потребность</b>'
+    click('next')
+    fill('action','Взял паузу')
+    fill('motive','секрет мотив')
+    click('rate:extent:7')
+    fill('result','секрет результат')
+    click('outcome:1')
+    reopen()
+    click('resume')
+    assert p.input_value('[data-field=motive]')=='секрет мотив'
+    assert p.get_attribute('[data-do="outcome:1"]','aria-pressed')=='true'
+    click('next')
     assert len(rows())==1
     changed=rows()[0]
     assert changed['review']==first['review']
     assert changed['inquiry']==first['inquiry']
+    assert changed['needs']==['Отдых','Поддержка']
+    assert changed['outcome']=='Отчасти' and changed['result']=='секрет результат'
+    assert 'секрет <b>потребность</b>' in p.inner_text('article .nd-path')
     assert changed['id']==first['id'] and changed['day']==first['day']
     assert changed['note']=='секрет 2' and changed['wish']=='секрет 3'
     click(edit)
@@ -377,6 +398,14 @@ def check_draft(p,click,fill,errors,returns):
     p.once('dialog',lambda d:d.accept())
     click('cancelEdit')
     assert rows()==[changed]
+    click('review:'+uid)
+    p.fill('[data-answer=laterResult]','секрет позже')
+    click('outcome:0')
+    click('reviewSave')
+    assert 'секрет позже' in p.inner_text('#journal article')
+    assert rows()[0]['review']['outcome']=='Да'
+    assert rows()[0]['outcome']=='Отчасти'
+    assert rows()[0]['review']['cause']=='секрет 4'
     reopen()
     assert p.locator('[data-do=resume]').count()==0
     click('body')
