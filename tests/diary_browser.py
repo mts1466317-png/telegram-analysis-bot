@@ -575,8 +575,10 @@ def check_cosmos(p,click,errors):
     stage=p.locator('.cx-stage').element_handle()
     empty_light=stage.evaluate("e=>e.style.getPropertyValue('--aura')")
     assert stage.get_attribute('aria-hidden')=='true'
-    if p.evaluate("matchMedia('(prefers-reduced-motion: reduce)').matches"):
-        assert p.locator('.cx-dust').count()==0
+    # The touch profile should never start a real-time shader, even after warm-up.
+    p.wait_for_function("""()=>document.querySelector('.ow-node canvas')
+        .getContext('2d').getImageData(56,56,1,1).data[3]>0""")
+    assert p.locator('.cx-stage.cx-light').count()==1
     click('ground')
     assert p.locator('#journal').get_attribute('data-sky')=='ground'
     click('prExit')
@@ -585,6 +587,7 @@ def check_cosmos(p,click,errors):
         click('cxNav:'+str(i))
         p.wait_for_timeout(620)
         assert p.locator('.cx-active').get_attribute('data-do')=='cxNav:'+str(i)
+    assert p.locator('.cx-dust').count()==0
     click('cxNav:1')
     assert p.locator('.cx-empty').is_visible()
     click('close')

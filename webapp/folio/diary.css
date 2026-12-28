@@ -159,7 +159,7 @@
 .ow-dial:active{cursor:grabbing}
 .ow-dial:focus-visible{outline:2px solid white}
 .ow-dial>*{pointer-events:none}
-.ow-dial .ow-globe{position:absolute;width:var(--size);height:var(--size);filter:drop-shadow(0 0 var(--glow) var(--orb))}
+.ow-dial .ow-globe{position:absolute;width:64%;height:64%;scale:var(--scale,1);box-shadow:0 0 22px var(--orb)}
 .ow-num{position:relative;color:white;text-shadow:0 2px 5px #0c0826,0 0 10px #281421;font:500 8.2cqw/1 Onest,sans-serif}
 #journal .ow-dial small{position:absolute;bottom:4%;font-size:12px}
 .ow-hand{position:absolute;inset:0;transform:rotate(var(--turn));border-radius:50%}
@@ -177,7 +177,7 @@
  .ow-node .ow-globe{animation:ow-float 3.7s calc(-10 * var(--delay)) ease-in-out infinite}
  .ow-dust{animation:ow-spin var(--speed) linear infinite}
  .ow-dust i:before{animation:sp-shine 1.8s var(--wait) ease-in-out infinite}
- .ow-dial .ow-globe{transition:width .18s,height .18s,filter .18s}
+ .ow-dial .ow-globe{transition:scale .12s ease-out}
  .ow-hand{transition:transform .1s ease-out}
  .ow-enter .ow-node{animation:ow-in .44s cubic-bezier(.2,.75,.25,1) var(--delay) backwards}
 

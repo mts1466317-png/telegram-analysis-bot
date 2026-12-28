@@ -274,3 +274,11 @@
   #journal .cx-stage .cx-space{transition:filter .85s,transform 1.1s ease-out,opacity .85s}
 }
 @media(prefers-reduced-motion:reduce){.cx-dust{display:none}}
+
+/* Let mobile compositors move the cached layers without live blur passes. */
+#journal:has(.cx-light) :is(header,.dj-savebar,.bs-help){backdrop-filter:none;background-color:#0a1126}
+#journal .cx-light .cx-aura,#journal .cx-light:before{mix-blend-mode:normal}
+#journal .cx-light:before{animation:none;opacity:.55}
+#journal .cx-light .cx-space,#journal .cx-light:before{transition:none}
+#journal:has(.cx-light) .dj-map .dj-star{animation:none}
+#journal:has(.cx-light) .ow-dial:active .ow-dust{animation-play-state:paused}

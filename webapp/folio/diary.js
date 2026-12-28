@@ -127,8 +127,10 @@ window.diary = (() => {
       spirit.animate([{transform:'none'},{transform:'translateY(-6px) rotate(-7deg) scale(1.08)'},{transform:'rotate(5deg)'},{transform:'none'}],{duration:650});
     }
   }
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   function look(event){
-    if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+    if(reduced.matches||event.target.closest('.ow-dial')||
+      (event.pointerType==='touch'&&event.type==='pointermove'))return;
     cosmos.parallax(event);
     const face=box?.querySelector('.sp-face');
     if(!face)return;
@@ -246,7 +248,10 @@ window.diary = (() => {
       else localStorage.removeItem(draftKey());
       storageWarning=false;
     }catch{storageWarning=true;}
-    if(hint)hint.textContent=storageWarning?'Не удалось сохранить черновик на устройстве':'✓ Черновик на устройстве';
+    if(hint){
+      const text=storageWarning?'Не удалось сохранить черновик на устройстве':'✓ Черновик на устройстве';
+      if(hint.textContent!==text)hint.textContent=text;
+    }
     else if(storageWarning)status('Не удалось обновить черновик на устройстве.');
   }
   function restore(){
@@ -581,9 +586,8 @@ window.diary = (() => {
     const n=rating(e),arc=((n||1)-1)*280/9;
     cosmos.illuminate(e.id,n);
     ring.style.setProperty('--turn',(arc-140)+'deg');
-    ring.style.setProperty('--size',(42+(n||0)*2.15)+'%');
+    ring.style.setProperty('--scale',(42+(n||0)*2.15)/64);
     ring.style.setProperty('--speed',(9-(n||0)*.6)+'s');
-    ring.style.setProperty('--glow',(5+(n||0)*1.8)+'px');
     ring.querySelector('.ow-arc').setAttribute('stroke-dasharray',arc+' 360');
     ring.querySelector('.ow-num').textContent=n||'–';
     ring.setAttribute('aria-valuenow',n||1);
@@ -609,9 +613,8 @@ window.diary = (() => {
     for(const [key,label] of [['adjust:-1','Уменьшить'],['adjust:1','Увеличить']]){
       box.querySelector('[data-do="'+key+'"]').ariaLabel=label+' · '+title;
     }
-    let drag=null;
+    let drag=null,r;
     function seek(ev){
-      const r=ring.getBoundingClientRect();
       const dx=ev.clientX-r.left-r.width/2,dy=ev.clientY-r.top-r.height/2;
       if(Math.hypot(dx,dy)<r.width*.23)return;
       const angle=Math.atan2(dx,-dy)*180/Math.PI;
@@ -622,7 +625,7 @@ window.diary = (() => {
     }
     ring.onpointerdown=ev=>{
       if(drag!==null||ev.button!==0)return;
-      drag=ev.pointerId;ring.setPointerCapture(drag);seek(ev);
+      drag=ev.pointerId;r=ring.getBoundingClientRect();ring.setPointerCapture(drag);seek(ev);
     };
     ring.onpointermove=ev=>{if(ev.pointerId===drag)seek(ev);};
     ring.onlostpointercapture=()=>{drag=null;};

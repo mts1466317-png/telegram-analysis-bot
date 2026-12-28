@@ -2,82 +2,33 @@
 window.diaryCosmos=({palette,button,dateText,star,home,sky,entries,month,dialog})=>{
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
   const rnd=seed=>()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
-  const random=rnd(148);
-  const field=Float32Array.from({length:65536},random);
-  const smooth=x=>x*x*(3-2*x);
-  function noise(x,y){
-    const u=Math.floor(x),v=Math.floor(y),a=smooth(x-u),b=smooth(y-v),k=u+v*256;
-    return (field[k&65535]*(1-a)+field[k+1&65535]*a)*(1-b)+(field[k+256&65535]*(1-a)+field[k+257&65535]*a)*b;
-  }
-  function mist(x,y){
-    let z=0;
-    for(let s=1;s<=32;s*=2)z+=(noise(x*s,y*s)-.5)/s**.73;
-    return z;
-  }
-  function paint(w,h,fn){
-    const el=document.createElement('canvas');
-    el.width=w;el.height=h;
-    const ctx=el.getContext('2d');
-    if(!ctx)return;
-    const data=ctx.createImageData(w,h);
-    for(let y=0;y<h;y++)for(let x=0;x<w;x++)fn(x,y,data.data,(y*w+x)*4);
-    ctx.putImageData(data,0,0);
-    return el;
-  }
-  let space,skyLayer;
-  function backdrop(){
-    if(space)return space;
-    const w=360,h=720;
-    space=paint(w,h,(i,j,p,k)=>{
-      const x=i/w,y=j/w;
-      const n=mist(x*4,y*7);
-      const r=mist(x*7+n*1.6,y*12+n);
-      const band=y-.72+.63*x+.09*Math.sin(7*x)+n*.12;
-      const haze=Math.exp(-band*band*17);
-      const cloud=haze*(.5+r*.65+n*.4);
-      const edge=Math.exp(-Math.abs(band+.085*r)*22)*Math.max(0,.35+n+r*.62);
-      const gold=Math.exp(-((x-.26)**2*8+(y-.74)**2*46));
-      const light=Math.max(0,cloud)*(.42+Math.abs(x-.5))*.88;
-      p[k]=7+(47+42*gold)*light+92*edge+28*gold;
-      p[k+1]=12+48*light+74*edge+17*gold;
-      p[k+2]=32+(104-30*gold)*light+97*edge+20*gold;
-      p[k+3]=255;
+  // Baked from the original renderer: 360x720 sky, then seven 112px planets.
+  // Decode once. CSS gradients remain visible even if the sheet is offline.
+  const touch=navigator.maxTouchPoints>0||matchMedia('(pointer:coarse)').matches;
+  let space,skyLayer,atlas;
+  function paintPlanets(){
+    if(!stage||!atlas?.naturalWidth)return;
+    dialog().querySelectorAll('canvas[data-planet]').forEach(el=>{
+      const i=Number(el.dataset.planet);
+      el.getContext('2d')?.drawImage(atlas,i%3*112,720+Math.floor(i/3)*112,112,112,0,0,112,112);
     });
+  }
+  function backdrop(){
+    if(!space){
+      space=document.createElement('canvas');space.width=360;space.height=720;
+      atlas=new Image();atlas.decoding='async';
+      atlas.onload=()=>{
+        space.getContext('2d')?.drawImage(atlas,0,0,360,720,0,0,360,720);
+        paintPlanets();
+      };
+      atlas.src='folio/sky-atlas.webp';
+    }
     return space;
   }
-  const worlds=[];
-  function planet(i){
-    if(worlds[i])return worlds[i];
-    const colors=[[255,64,33],[255,177,41],[55,119,255],[166,68,255],[56,225,244],[199,111,61],[248,240,216]];
-    const base=colors[i],t=i*1.89+.3;
-    worlds[i]=paint(112,112,(a,b,p,k)=>{
-      const x=(a-55.5)/55,y=(b-55.5)/55,z=Math.sqrt(1-x*x-y*y);
-      if(!Number.isFinite(z))return;
-      const u=x*Math.cos(t)+y*Math.sin(t),v=x*Math.sin(t)-y*Math.cos(t);
-      const n=mist(3*u+z+i*8,3*v+z);
-      const marbling=mist(5*u+n+z,9*v+2*n);
-      const bands=Math.sin(22*v+7*n+marbling*3);
-      const light=Math.max(0,-.59*x-.61*y+.56*z);
-      const albedo=.59+marbling*.47+.27*n+.18*bands;
-      const rim=Math.pow(1-z,3)*(.45+light);
-      const lit=Math.pow(light,.64);
-      const sparkle=Math.pow(light,7)*.35+Math.max(0,albedo-.74)*lit*.86;
-      for(let c=0;c<3;c++){
-        const lava=i===0?Math.max(0,.14-Math.abs(marbling))*(c===0?640:c===1?190:55):0;
-        p[k+c]=[9,8,28][c]+base[c]*(.12+lit*albedo+rim)+230*sparkle+lava;
-      }
-      p[k+3]=255;
-    });
-    return worlds[i];
-  }
-  function prepare(){
-    try{backdrop();palette.forEach((_,i)=>planet(i));}catch{/* CSS gradients remain usable */}
-  }
-  if(window.requestIdleCallback)requestIdleCallback(prepare,{timeout:1500});
-  else setTimeout(prepare,500);
   function stars(el){
     const ctx=el.getContext('2d');
     if(!ctx)return;
+    ctx.scale(el.width/900,el.height/1800);
     const rand=rnd(3003);
     for(let i=0;i<1550;i++){
       const x=rand()*900,y=rand()*1800,r=rand()**6*1.9+.36;
@@ -166,6 +117,7 @@ window.diaryCosmos=({palette,button,dateText,star,home,sky,entries,month,dialog}
     const quad=gl.createBuffer(),texture=gl.createTexture();
     gl.bindBuffer(gl.ARRAY_BUFFER,quad);
     gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+    const field=Float32Array.from({length:65536},rnd(148));
     const texels=new Uint8Array(256*256*2);
     for(let i=0;i<65536;i++){
       texels[2*i]=255*field[i];
@@ -286,23 +238,27 @@ window.diaryCosmos=({palette,button,dateText,star,home,sky,entries,month,dialog}
     const distance=uniform('travel'),aspect=uniform('aspect'),density=uniform('density'),clock=uniform('clock'),pulse=uniform('pulse'),origin=uniform('origin'),gaze=uniform('gaze');
     const clouds=nebula(gl);
     if(clouds)canvas.dataset.volume='ready';
-    let quality=clouds ? .82:Math.min(devicePixelRatio,1.5),frame,last=0,elapsed=0,slow=0,x=0,y=0,tx=0,ty=0,start=-10000;
+    let quality=clouds ? .53:1,frame,last=0,elapsed=0,slow=0,x=0,y=0,tx=0,ty=0,start=-10000;
     let travel=0,remaining=0,depth=0;
     flight=back=>{remaining=back?-.61:.73;};
     function resize(){
       const w=canvas.clientWidth,h=canvas.clientHeight;
       if(!w||!h)return;
-      const scale=clouds?Math.min(quality,Math.sqrt(138000/(w*h))):quality;
+      const scale=clouds?Math.min(quality,Math.sqrt(60000/(w*h))):quality;
       canvas.width=Math.round(w*scale);canvas.height=Math.round(h*scale);
       gl.viewport(0,0,canvas.width,canvas.height);
       gl.uniform1f(aspect,w/h);gl.uniform1f(density,Math.max(.75,scale));
     }
+    let quietUntil=0;
+    function pauseSky(){quietUntil=performance.now()+240;}
     function tick(t){
       if(!canvas.isConnected||document.hidden||motion.matches||gl.isContextLost())return;
       frame=requestAnimationFrame(tick);
+      if(t<quietUntil){last=0;return;}
       const dt=t-last;
-      if(dt<(quality<.6?68:36))return;
-      if(last&&dt>85&&++slow===6){quality=clouds ? .41:.85;resize();}
+      if(dt<(quality<.5?100:55))return;
+      if(last&&dt>110&&++slow===4){quality=.32;resize();}
+      if(slow>=8){cancelAnimationFrame(frame);canvas.hidden=true;return;}
       last=t;elapsed+=Math.min(dt,75)/1000;
       x+=(tx-x)*.16;y+=(ty-y)*.16;
       const advance=remaining*(1-Math.exp(-Math.min(dt,75)/210));
@@ -322,21 +278,24 @@ window.diaryCosmos=({palette,button,dateText,star,home,sky,entries,month,dialog}
     }
     function resume(){
       cancelAnimationFrame(frame);
-      if(!document.hidden&&!motion.matches){last=0;frame=requestAnimationFrame(tick);}
+      if(!canvas.hidden&&!document.hidden&&!motion.matches){last=0;frame=requestAnimationFrame(tick);}
     }
     function point(e){
+      if(e.target.closest('.ow-dial')){pauseSky();return;}
       const rect=canvas.getBoundingClientRect();
       tx=2*(e.clientX-rect.left)/rect.width-1;ty=1-2*(e.clientY-rect.top)/rect.height;
       if(e.type==='pointerdown'){gl.uniform2f(origin,tx,ty);start=performance.now();}
     }
     const observer=new ResizeObserver(resize),box=dialog();
     observer.observe(canvas);resize();
+    box.addEventListener('scroll',pauseSky,{passive:true});
     box.addEventListener('pointermove',point,{passive:true});
     box.addEventListener('pointerdown',point,{passive:true});
     document.addEventListener('visibilitychange',resume);
     motion.addEventListener('change',resume);resume();
     return ()=>{
       cancelAnimationFrame(frame);observer.disconnect();
+      box.removeEventListener('scroll',pauseSky);
       box.removeEventListener('pointermove',point);box.removeEventListener('pointerdown',point);
       document.removeEventListener('visibilitychange',resume);
       motion.removeEventListener('change',resume);
@@ -353,15 +312,16 @@ window.diaryCosmos=({palette,button,dateText,star,home,sky,entries,month,dialog}
     stage=document.createElement('div');stage.className='cx-stage';
     stage.setAttribute('aria-hidden','true');
     dialog().prepend(stage);
-    try{if(backdrop())stage.append(space);}catch{}
+    stage.append(backdrop());
+    stage.classList.toggle('cx-light',touch);
     if(space)space.className='cx-space';
     if(!skyLayer){
       skyLayer=document.createElement('canvas');skyLayer.className='cx-stars';
-      skyLayer.width=900;skyLayer.height=1800;stars(skyLayer);
+      skyLayer.width=touch?540:900;skyLayer.height=skyLayer.width*2;stars(skyLayer);
     }
     stage.append(skyLayer);
     const veil=document.createElement('div');veil.className='cx-aura';stage.append(veil);
-    if(motion.matches||navigator.connection?.saveData)return;
+    if(touch||motion.matches||navigator.connection?.saveData||navigator.hardwareConcurrency<=4)return;
     warmup=setTimeout(()=>{
       if(!stage?.isConnected||motion.matches)return;
       const layer=document.createElement('canvas');layer.className='cx-dust';stage.append(layer);
@@ -381,7 +341,7 @@ window.diaryCosmos=({palette,button,dateText,star,home,sky,entries,month,dialog}
     if(entering&&previous.scene&&!motion.matches){
       const back=page==='home'||page==='sky';
       flight?.(back);
-      if(stage.animate){
+      if(stage.animate&&!touch){
         stage.getAnimations().forEach(a=>a.cancel());
         stage.animate([{transform:back?'scale(1.13)':'scale(1)'},
           {transform:back?'scale(1.02)':'scale(1.14)',offset:.44},
@@ -428,13 +388,13 @@ window.diaryCosmos=({palette,button,dateText,star,home,sky,entries,month,dialog}
       const b=el.parentNode;
       const i=palette.findIndex(p=>p[1]===b.style.getPropertyValue('--orb'));
       if(i<0)return;
-      const texture=planet(i);
-      if(!texture)return;
-      const canvas=texture.cloneNode();
+      const canvas=document.createElement('canvas');
+      canvas.width=canvas.height=112;canvas.dataset.planet=i;
       canvas.setAttribute('aria-hidden','true');
-      canvas.getContext('2d').drawImage(texture,0,0);el.prepend(canvas);
+      el.prepend(canvas);
       if(i===1||i===4)el.classList.add('cx-ring');
     });
+    paintPlanets();
     if(entering&&!motion.matches&&sheet.animate){
       const first=sheet.querySelector('.ow-space,.pr-scene,.gt-card,.dj-birth,.jr-sky,.cx-window,.es-orbit,.ob-scene,.ps-large');
       const second=sheet.querySelector('.dj-modes,.cx-tools,.ps-grid,.dj-progress,main > .dj-gold');
@@ -445,7 +405,7 @@ window.diaryCosmos=({palette,button,dateText,star,home,sky,entries,month,dialog}
     if(page==='sky')bindChart();
   }
   function parallax(e){
-    if(motion.matches||!space)return;
+    if(motion.matches||!space||touch)return;
     const b=dialog().getBoundingClientRect();
     // Decorative particles stay behind the sheet, away from inputs and labels.
     if(stage?.animate&&e.timeStamp-lastSpark>46&&
