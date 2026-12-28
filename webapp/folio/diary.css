@@ -193,3 +193,22 @@
 #journal .ow-total{display:block;color:#714c42;margin:3px auto 8px}
 .ow-dust i:before{width:2px;height:2px}
 #journal .ow-panel .ow-level [data-do=base]{overflow-wrap:anywhere}
+
+/* The first spread doubles as the one-moment picker. */
+#journal main.dj-home{padding-top:12px}
+#journal .dj-home h2{font-size:clamp(23px,6.5vw,32px);margin-bottom:4px}
+.dj-week,.dj-week span,.dj-modes{display:flex;align-items:center}
+.dj-week{justify-content:space-between;color:var(--wine);font:20px Forum,serif;border-bottom:1px solid var(--rule);margin-bottom:9px}
+#journal .dj-week button{display:flex;align-items:center;gap:8px;color:var(--wine);font:12px Onest,sans-serif;min-height:40px}
+.dj-week i{font:17px Georgia,serif;color:#916844}
+.dj-week .lit{color:#9b5209;text-shadow:0 0 4px #f0ae22}
+.dj-home .ow-foot{margin-bottom:6px}
+#journal .ow-foot .sp-pet{min-height:38px;font-size:17px;color:#ffda89}
+.dj-modes{gap:8px}
+#journal .dj-modes .dj-choice{text-align:center;padding:12px 3px;flex:1;font-size:clamp(20px,5.7vw,25px)}
+#journal .dj-modes small{margin:4px 0 0;font-size:clamp(11px,3.2vw,14px)}
+#journal .dj-modes button:after{content:none}
+.dj-home .dj-gold{margin-bottom:10px!important}
+@media(max-height:740px){
+  .dj-home .ow-space{width:min(100%,max(270px,46vh))}
+}

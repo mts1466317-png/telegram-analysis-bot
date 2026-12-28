@@ -41,6 +41,30 @@ def check(browser, width):
         p.fill(f'#journal [data-field="{k}"]',v)
     p.goto('https://mini.test/webapp?tab=today')
     p.click('#tab-panel .dj-invite')
+    assert p.locator('#journal .ow-node').count()==6
+    assert p.locator('.dj-week').is_visible()
+    assert p.locator('[data-do=daily]').bounding_box()['y'] < p.viewport_size['height']
+    click('pick:6')
+    assert 'Один момент' in p.inner_text('#journal header')
+    click('back')
+    assert p.locator('[data-do=resume]').count()==0
+    click('view:list')
+    assert p.locator('.dj-week').is_visible()
+    click('pick:1')
+    click('rate:power:6')
+    fill('note','секрет')
+    click('back')
+    click('view:orbit')
+    p.once('dialog',lambda d:d.dismiss())
+    click('pick:0')
+    click('resume')
+    assert p.input_value('[data-field=note]')=='секрет'
+    assert p.inner_text('.ow-num')=='6'
+    click('back')
+    p.once('dialog',lambda d:d.accept())
+    click('pick:0')
+    assert p.locator('.ow-node').count()==5
+    click('back')
     click('reminder')
     p.wait_for_function('document.querySelector("[data-do=reminder]").textContent.endsWith("вкл")')
     wing=p.locator('#journal .sp-wing').first
@@ -195,6 +219,17 @@ def check(browser, width):
     p.goto('https://mini.test/webapp?view=folio&tab=today&diary=1')
     p.wait_for_selector('#journal[open]')
     assert 'Спутник' in p.inner_text('.dj-name summary')
+    assert '1 из 7 дней' in p.inner_text('.dj-week')
+    assert p.locator('.dj-home .dj-palette').is_visible()
+    click('view:orbit')
+    click('pick:6')
+    click('adjust:1')
+    click('next')
+    click('skip')
+    click('skip')
+    click('today')
+    assert 'Один момент' in p.inner_text('#journal article:last-of-type') or 'Один момент' in p.inner_text('#journal article:first-of-type')
+    assert 'Покой' in p.inner_text('#journal')
     assert updates==[True] and not errors, errors
     p.close()
     print('PASS diary',width)

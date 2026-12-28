@@ -112,7 +112,7 @@ window.diary = (() => {
     return {state,image:companion(state,state==='night'?'#acbaff':'#ffbf55',4,days.length)};
   }
   function pet(){
-    let spirit=box.querySelector('.sp-pet svg');
+    let spirit=box.querySelector('.ow-peace svg, .sp-pet svg');
     if(!spirit)return;
     const panel=box.querySelector('.dj-name');
     if(!companionName()){
@@ -126,7 +126,7 @@ window.diary = (() => {
     label.dataset.greeting=before;
     label.textContent=companionName()+' · Я с тобой ✦';
     spirit.outerHTML=companion('bright','#ffcd71',9,dates(entries).length);
-    spirit=box.querySelector('.sp-pet svg');
+    spirit=box.querySelector('.ow-peace svg, .sp-pet svg');
     setTimeout(()=>{
       if(!spirit.isConnected)return;
       spirit.outerHTML=greeting(entries).image;
@@ -146,7 +146,7 @@ window.diary = (() => {
     const x=shift(event.clientX,rect.left+rect.width/2),y=shift(event.clientY,rect.top+rect.height/2);
     face.style.transform='translate('+x+'px,'+y+'px)';
   }
-  let box, entries, draft, page, month, day, selected, previous, reminder=null;
+  let box, entries, draft, quickPick=false, page, month, day, selected, previous, reminder=null;
   const own=()=>!dataParam && tg?.initData && tgUserId===effectiveUid;
   function mount(tab){
     const target=tabPanel.querySelector(tab==='today'?'.almanac':'#chronicle-form');
@@ -213,22 +213,31 @@ window.diary = (() => {
     const {state,image}=greeting(entries);
     const name=companionName();
     const hello=state==='return'?'Рад снова тебя видеть!':state==='bright'?'Твоя звезда уже сияет':state==='morning'?'Доброе утро!':state==='night'?'Как прошёл день?':'Я рядом';
-    frame('home','Мой день',`<div class="dj-heaven sp-home">
-      ${button('pet',image+'<span>'+(name?esc(name)+' · '+hello:'Привет! Дай мне имя')+'</span>','sp-pet')}
-      <div>${dateText(today)}</div>
-      <small>${count?'Записей за день · '+count:'Эмоция　·　Желание　·　Действие'}</small></div>
+    const recorded=new Set(dates(entries));
+    const week=Array.from({length:7},(_,i)=>new Date(Date.parse(today)-(6-i)*86400000).toISOString().slice(0,10));
+    const stars=week.map(d=>`<i class="${recorded.has(d)?'lit':''}">${recorded.has(d)?'✦':'✧'}</i>`).join('');
+    const total=week.filter(d=>recorded.has(d)).length;
+    const petLink=button('pet',(useList?image:'')+'<span>'+(name?esc(name)+' · '+hello:'✧ Дать имя спутнику')+'</span>','sp-pet');
+    frame('home','Что ты сейчас ощущаешь?',`
+      <div class="dj-week">${dateText(today,{day:'numeric',month:'long'})}
+        ${button('sky',`<span aria-hidden="true">${stars}</span> ${total} из 7 дней ›`)}
+      </div>
       ${draft?button('resume','Продолжить запись','dj-gold'):''}
-      ${button('daily','День целиком <small>Отметь все эмоции за сегодня</small>','dj-choice')}
-      ${button('moment','Один момент <small>Проследи путь от эмоции до действия</small>','dj-choice')}
+      ${picker(true,{petLink,image})}
+      <div class="dj-modes">
+        ${button('moment','Один момент <small>Одна эмоция</small>','dj-choice')}
+        ${button('daily','День целиком <small>Несколько эмоций</small>','dj-choice')}
+      </div>
+      ${count?button('today','Записи за сегодня · '+count,'dj-outline'):''}
       ${school?.link()||''}
       ${recap?button('month:'+prior,'Итоги · '+dateText(prior+'-01',{month:'long',year:'numeric'}),'dj-outline'):''}
-      ${count?button('today','Посмотреть записи за сегодня','dj-outline'):''}
       ${button('sky','✧　Моя Вселенная　→','dj-outline')}
       ${own()?button('reminder','Вечернее напоминание…','dj-outline'):''}
       <details class="dj-name"><summary>${esc(companionName())||'Дать имя спутнику'}</summary>
         <input maxlength="24" aria-label="Имя спутника" placeholder="Имя спутника" value="${esc(companionName())}">
         ${button('name','Сохранить','dj-quiet')}</details>
       <p class="dj-hint">Записи хранятся только на этом устройстве. При очистке данных приложения они могут исчезнуть.</p>`);
+    box.querySelector("main").classList.add("dj-home");
     updateSwitch();
   }
   function updateSwitch(){
@@ -249,9 +258,13 @@ window.diary = (() => {
     }catch{reminder='error';}
     updateSwitch();
   }
-  function start(mode){
+  function begin(mode,quick=false){
+    quickPick=quick;
     draft={mode,day:dateKey(),emotions:[],step:0};
-    selected=null;focusTone=null;step(0);
+    selected=null;focusTone=null;
+  }
+  function start(mode){
+    begin(mode);step(0);
   }
   const questions=['Эмоция','Желание','Действие'];
   function scale(field,label,source=draft){
@@ -300,19 +313,20 @@ window.diary = (() => {
       <div class="ow-dust">${sparks}</div><span class="ow-globe"></span>
       <span class="ow-num"></span><span class="ow-hand"></span><small>1　10</small></div>`;
   }
-  function picker(deep){
-    const e=draft.emotions.find(x=>x.id===selected);
+  function picker(deep,landing){
+    const rows=landing?[]:draft.emotions;
+    const e=rows.find(x=>x.id===selected);
     const controls=`<div class="ow-switch">${button('view:orbit','Колесо',useList?'':'active')}${button('view:list','Список',useList?'active':'')}</div>`;
-    if(useList)return controls+wheel()+detail();
+    if(useList)return controls+(landing?'<div class="dj-heaven sp-home">'+landing.petLink+'</div>':'')+wheel(rows)+(landing?'':detail());
     let content,footer='';
     if(!e){
       content=palette.slice(0,6).map(([name,color],i)=>{
-        const row=draft.emotions.find(x=>x.id===i);
+        const row=rows.find(x=>x.id===i);
         return orbitalNode(name,color,i,'pick:'+i,row?.power,!!row,i*60);
       }).join('');
-      const calm=draft.emotions.find(x=>x.id===6);
-      content+=button('pick:6',companion('still','#fff9ec',6,dates(entries).length)+'<span>Покой'+(calm?' · '+(calm.power||'✓'):'')+'</span>','ow-peace');
-      footer=deep?'Выбери одну эмоцию или покой':'Можно отметить несколько эмоций';
+      const calm=rows.find(x=>x.id===6);
+      content+=button('pick:6',(landing?.image||companion('still','#fff9ec',6,dates(entries).length))+'<span>Покой'+(calm?' · '+(calm.power||'✓'):'')+'</span>','ow-peace');
+      footer=landing?'Коснись сферы или выбери покой'+landing.petLink:deep?'Выбери одну эмоцию или покой':'Можно отметить несколько эмоций';
     }else{
       const [name,color,...tones]=emotion(e);
       const angles={1:[0],3:[0,77,-77],4:[-42,42,132,-132],5:[0,68,130,-130,-68]}[tones.length];
@@ -385,9 +399,9 @@ window.diary = (() => {
       ev.preventDefault();adjust(e,Math.min(10,Math.max(1,next)));
     };
   }
-  function wheel(){
+  function wheel(rows){
     return '<div class="dj-palette">'+palette.map(([name,color],i)=>{
-      const e=draft.emotions.find(x=>x.id===i);
+      const e=rows.find(x=>x.id===i);
       return button('pick:'+i,`<i style="--tone:${color}"></i>${name}${e?' · '+(e.power||'✓'):''}`,selected===i?'on':e?'chosen':'');
     }).join('')+'</div>';
   }
@@ -532,14 +546,25 @@ window.diary = (() => {
       const a=document.createElement('a');a.download=file.name;a.href=canvas.toDataURL();a.click();
     }catch(err){if(err.name!=='AbortError')status('Устройство не поддерживает сохранение изображения.');}
   }
+  function hasDetails(){
+    return Object.keys(draft).some(k=>!['mode','day','step','emotions'].includes(k)&&draft[k]!=null&&draft[k]!=='');
+  }
   function back(){
     if(!box?.open)return false;
     if(school?.back(page))return true;
+    if(page==='step'&&!draft.step&&quickPick){
+      draft.emotions=draft.emotions.filter(e=>e.power||e.tones.length);
+      if(!draft.emotions.length&&!hasDetails())draft=null;
+      home();return true;
+    }
     if(page==='step'&&!draft.step&&!useList&&selected!==null){leaveOrbit();return true;}
     if(page==='step'&&draft.step)step(draft.step-1);
     else if(page==='day'&&previous==='sky')sky();
     else if(page==='home'||page==='error')box.close();
-    else home();
+    else {
+      if(page==='step'&&!draft.emotions.length&&!hasDetails())draft=null;
+      home();
+    }
     return true;
   }
   function leaveOrbit(){
@@ -573,6 +598,7 @@ window.diary = (() => {
     if(a==='explore'){
       if(draft&&!confirm('Заменить незавершённую запись новой?'))return;
       const row=entries.find(r=>r.id===i);
+      quickPick=false;
       draft={day:row.day,mode:'moment',step:0,emotions:[],note:row.note||''};
       selected=null;
       return step(0);
@@ -601,9 +627,14 @@ window.diary = (() => {
     if(a==='view'){
       useList=v==='list';
       try{localStorage.setItem(viewKey(),v);}catch{}
-      step(0);return;
+      if(page==='home')home();else step(0);
+      return;
     }
-    if(a==='orbit')return leaveOrbit();
+    if(a==='pick'&&page==='home'){
+      if(draft&&!confirm('Заменить незавершённую запись новой?'))return;
+      begin('moment',true);
+    }
+    if(a==='orbit'){quickPick=false;return leaveOrbit();}
     if(a==='adjust')return adjust(e,Math.max(1,Math.min(10,(rating(e)||0)+i)));
     if(a==='pick'||a==='drop')focusTone=null;
     if(a==='base'){
@@ -639,7 +670,7 @@ window.diary = (() => {
       times[anim.animationName]=anim.currentTime;
       return times;
     },{});
-    const scroll=box.scrollTop;
+    const scroll=page==='home'?0:box.scrollTop;
     step(draft.step);
 
     box.scrollTop=scroll;
