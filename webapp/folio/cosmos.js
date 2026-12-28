@@ -102,6 +102,131 @@ window.diaryCosmos=({palette,button,dateText,star,home,sky,entries,month,dialog}
   function dock(page){
     return '<nav class="cx-dock" aria-label="Разделы дневника">'+labels.map((name,i)=>button('cxNav:'+i,`<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${paths[i]}"/></svg>${name}`,i===(page==='sky'?1:0)?'cx-active':'')).join('')+'</nav>';
   }
+  // The two channels store neighbouring slices of the same noise volume.
+  // Sampling between them gives continuous 3D density with one fetch per octave.
+  function nebula(gl){
+    const program=gl.createProgram();
+    function attach(type,source){
+      const shader=gl.createShader(type);
+      gl.shaderSource(shader,source);gl.compileShader(shader);
+      gl.attachShader(program,shader);gl.deleteShader(shader);
+    }
+    attach(gl.VERTEX_SHADER,`
+      attribute vec2 corner;
+      varying vec2 uv;
+      void main(){uv=corner;gl_Position=vec4(corner,0.,1.);}
+    `);
+    attach(gl.FRAGMENT_SHADER,`
+      precision highp float;
+      varying vec2 uv;
+      uniform sampler2D field;
+      uniform vec4 eye, light;
+      uniform vec3 scene;
+      float grain(vec3 p){
+        vec3 b=floor(p), f=fract(p);
+        f=f*f*(3.-2.*f);
+        vec2 at=b.xy+f.xy+vec2(37.,17.)*b.z;
+        vec4 slices=texture2D(field,(at+.5)/256.);
+        return mix(slices.r,slices.a,f.z);
+      }
+      void main(){
+        vec2 screen=vec2(uv.x*scene.x,uv.y);
+        vec3 ray=normalize(vec3(screen,1.24));
+        vec3 camera=vec3(eye.xy*.095,eye.z);
+        float time=eye.w;
+        float through=1.;
+        vec3 radiance=vec3(0.);
+        for(int i=0;i<12;i++){
+          float d=.92+float(i)*.183;
+          vec3 p=camera+ray*d;
+          vec3 q=p*3.5+vec3(scene.y+time*.025,-time*.031,0.);
+          float base=grain(q);
+          float wisps=grain(q*2.83+base*1.65);
+          float detail=grain(q*8.13+wisps*1.85);
+          float y=p.y-.48-.78*p.x-.26*sin(2.8*p.x+time*.065+scene.z);
+          float warp=y+.88*(base-.5)+.28*(wisps-.5);
+          float profile=exp(-3.8*abs(warp));
+          float filaments=exp(-22.*abs(warp+.1*(detail-.5)));
+          float depth=sin((float(i)+.5)*.261799);
+          float fog=profile*smoothstep(.22,.78,base*.42+wisps*.38+detail*.2)*depth;
+          float energy=(fog*.16+filaments*depth*(.035+.39*detail))*through;
+          float edge=filaments*filaments*smoothstep(.4,.83,detail)*depth*through;
+          radiance+=edge*mix(vec3(.32,.53,.94),light.rgb,light.a);
+          vec3 shade=mix(vec3(.11,.17,.52),light.rgb,clamp(.32+light.a*.68+warp*.8,0.,1.));
+          radiance+=energy*(shade+filaments*vec3(.29,.25,.24))*(.55+light.a*1.05);
+          through*=1.-fog*.42;
+        }
+        float mask=.4+.6*smoothstep(.12,.88,abs(uv.x));
+        vec3 rgb=(1.-exp(-radiance))*mask;
+        gl_FragColor=vec4(rgb,max(rgb.r,max(rgb.g,rgb.b)));
+      }
+    `);
+    gl.linkProgram(program);
+    if(!gl.getProgramParameter(program,gl.LINK_STATUS)){gl.deleteProgram(program);return;}
+    const quad=gl.createBuffer(),texture=gl.createTexture();
+    gl.bindBuffer(gl.ARRAY_BUFFER,quad);
+    gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+    const texels=new Uint8Array(256*256*2);
+    for(let i=0;i<65536;i++){
+      texels[2*i]=255*field[i];
+      texels[2*i+1]=255*field[(((i>>8)+17)&255)*256+((i+37)&255)];
+    }
+    gl.bindTexture(gl.TEXTURE_2D,texture);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.LUMINANCE_ALPHA,256,256,0,gl.LUMINANCE_ALPHA,gl.UNSIGNED_BYTE,texels);
+    const corner=gl.getAttribLocation(program,'corner');
+    const eye=gl.getUniformLocation(program,'eye'),light=gl.getUniformLocation(program,'light'),scene=gl.getUniformLocation(program,'scene');
+    const current=tint.slice();
+    return {
+      draw(x,y,z,time){
+        gl.useProgram(program);
+        gl.disable(gl.BLEND);
+        gl.bindBuffer(gl.ARRAY_BUFFER,quad);
+        gl.enableVertexAttribArray(corner);gl.vertexAttribPointer(corner,2,gl.FLOAT,false,0,0);
+        for(let i=0;i<4;i++)current[i]+=(tint[i]-current[i])*.16;
+        gl.uniform4fv(light,current);
+        gl.uniform4f(eye,x,y,z+time*.012,time);
+        gl.uniform3f(scene,gl.drawingBufferWidth/gl.drawingBufferHeight,signature*9,signature*1.6);
+        gl.drawArrays(gl.TRIANGLES,0,3);
+        gl.disableVertexAttribArray(corner);
+        gl.enable(gl.BLEND);
+      },
+      dispose(){gl.deleteTexture(texture);gl.deleteBuffer(quad);gl.deleteProgram(program);}
+    };
+  }
+  const tones={orbit:'#9f9dff',desire:'#ffbd57',action:'#ff895d',ground:'#57eccf',heart:'#ff81ac',
+    still:'#87acff',dawn:'#ffab87',path:'#64dfff',archive:'#b796ff'};
+  let tint=[.5,.6,1,.3],signature=0,personal;
+  const rgb=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255);
+  function historyLight(){
+    const rows=entries(),days=[...new Set(rows.map(row=>row.day))].sort().slice(-7);
+    const sum=[0,0,0];
+    let weight=0,seed=0;
+    for(const row of rows){
+      const day=days.indexOf(row.day);
+      if(day<0)continue;
+      for(const e of row.emotions||[]){
+        if(!palette[e.id])continue;
+        const w=day+1;
+        rgb(palette[e.id][1]).forEach((v,i)=>sum[i]+=v*w);
+        seed=(seed+w*(1+Number(e.id))*37)%997;weight+=w;
+      }
+    }
+    signature=seed/997;
+    personal=weight?sum.map(v=>v/weight):null;
+  }
+  function illuminate(id,power){
+    if(!stage)return;
+    const sky=dialog().dataset.sky;
+    const active=palette[id]?.[1],tone=active||tones[sky]||tones.orbit;
+    const strength=active ? .24+.076*Math.min(10,Math.max(0,Number(power)||0)):.34;
+    const blend=active||!personal ? 0 : sky==='orbit' ? .64 : .18;
+    tint=rgb(tone).map((v,i)=>v*(1-blend)+(personal?.[i]||0)*blend);
+    stage.style.setProperty('--aura','rgb('+tint.map(v=>Math.round(v*255)).join(',')+')');
+    stage.style.setProperty('--strength',strength.toFixed(2));
+    stage.style.setProperty('--axis',(25+signature*45)+'%');
+    tint.push(strength);
+  }
   // A single perspective dust field lives for the lifetime of the open journal.
   let stage,stopDust,warmup,flight,lastSpark=0;
   function dust(canvas){
@@ -159,30 +284,41 @@ window.diaryCosmos=({palette,button,dateText,star,home,sky,entries,month,dialog}
     gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
     const uniform=name=>gl.getUniformLocation(program,name);
     const distance=uniform('travel'),aspect=uniform('aspect'),density=uniform('density'),clock=uniform('clock'),pulse=uniform('pulse'),origin=uniform('origin'),gaze=uniform('gaze');
-    let quality=Math.min(devicePixelRatio,1.5),frame,last=0,elapsed=0,slow=0,x=0,y=0,tx=0,ty=0,start=-10000;
-    let travel=0,remaining=0;
-    flight=()=>{remaining=Math.min(.54,remaining+.32);};
+    const clouds=nebula(gl);
+    if(clouds)canvas.dataset.volume='ready';
+    let quality=clouds ? .82:Math.min(devicePixelRatio,1.5),frame,last=0,elapsed=0,slow=0,x=0,y=0,tx=0,ty=0,start=-10000;
+    let travel=0,remaining=0,depth=0;
+    flight=back=>{remaining=back?-.61:.73;};
     function resize(){
       const w=canvas.clientWidth,h=canvas.clientHeight;
       if(!w||!h)return;
-      canvas.width=Math.round(w*quality);canvas.height=Math.round(h*quality);
+      const scale=clouds?Math.min(quality,Math.sqrt(138000/(w*h))):quality;
+      canvas.width=Math.round(w*scale);canvas.height=Math.round(h*scale);
       gl.viewport(0,0,canvas.width,canvas.height);
-      gl.uniform1f(aspect,w/h);gl.uniform1f(density,quality);
+      gl.uniform1f(aspect,w/h);gl.uniform1f(density,Math.max(.75,scale));
     }
     function tick(t){
       if(!canvas.isConnected||document.hidden||motion.matches||gl.isContextLost())return;
       frame=requestAnimationFrame(tick);
       const dt=t-last;
-      if(dt<40)return;
-      if(dt>85&&last&&++slow===8){quality=.85;resize();}
+      if(dt<(quality<.6?68:36))return;
+      if(last&&dt>85&&++slow===6){quality=clouds ? .41:.85;resize();}
       last=t;elapsed+=Math.min(dt,75)/1000;
       x+=(tx-x)*.16;y+=(ty-y)*.16;
       const advance=remaining*(1-Math.exp(-Math.min(dt,75)/210));
       remaining-=advance;travel=(travel+advance)%3;
+      depth+=advance*.55;
+      if(clouds){
+        clouds.draw(x,y,depth,elapsed);
+        gl.useProgram(program);
+        gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+        gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,4,gl.FLOAT,false,0,0);
+      }
       gl.uniform1f(distance,travel);
       gl.uniform1f(clock,elapsed);gl.uniform2f(gaze,x,y);
-      gl.uniform1f(pulse,Math.min(1,(t-start)/850));
-      gl.clear(gl.COLOR_BUFFER_BIT);gl.drawArrays(gl.POINTS,0,quality<1?900:count);
+      gl.uniform1f(pulse,Math.max(0,Math.min(1,(t-start)/850)));
+      if(!clouds)gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.drawArrays(gl.POINTS,0,quality<.6?900:count);
     }
     function resume(){
       cancelAnimationFrame(frame);
@@ -204,7 +340,7 @@ window.diaryCosmos=({palette,button,dateText,star,home,sky,entries,month,dialog}
       box.removeEventListener('pointermove',point);box.removeEventListener('pointerdown',point);
       document.removeEventListener('visibilitychange',resume);
       motion.removeEventListener('change',resume);
-      gl.deleteBuffer(buffer);gl.deleteProgram(program);
+      clouds?.dispose();gl.deleteBuffer(buffer);gl.deleteProgram(program);
       gl.getExtension('WEBGL_lose_context')?.loseContext();
     };
   }
@@ -224,6 +360,7 @@ window.diaryCosmos=({palette,button,dateText,star,home,sky,entries,month,dialog}
       skyLayer.width=900;skyLayer.height=1800;stars(skyLayer);
     }
     stage.append(skyLayer);
+    const veil=document.createElement('div');veil.className='cx-aura';stage.append(veil);
     if(motion.matches||navigator.connection?.saveData)return;
     warmup=setTimeout(()=>{
       if(!stage?.isConnected||motion.matches)return;
@@ -240,16 +377,20 @@ window.diaryCosmos=({palette,button,dateText,star,home,sky,entries,month,dialog}
       ['day','review','psView','psAlbum','insights'].includes(page)?'archive':
       ['done','reward'].includes(page)?'action':'orbit';
     const previous=dialog().dataset;
-    if(previous.scene&&(previous.scene!==page||previous.sky!==sky)&&!motion.matches){
-      flight?.();
+    const entering=previous.scene!==page||previous.sky!==sky;
+    if(entering&&previous.scene&&!motion.matches){
+      const back=page==='home'||page==='sky';
+      flight?.(back);
       if(stage.animate){
-        const back=page==='home'||page==='sky';
-        stage.animate([{transform:back?'scale(1.105)':'scale(1)'},
-          {transform:back?'scale(1)':'scale(1.105)',offset:.47},
-          {transform:'scale(1)'}],{duration:840,easing:'cubic-bezier(.23,.8,.4,1)'});
+        stage.getAnimations().forEach(a=>a.cancel());
+        stage.animate([{transform:back?'scale(1.13)':'scale(1)'},
+          {transform:back?'scale(1.02)':'scale(1.14)',offset:.44},
+          {transform:'scale(1)'}],{duration:980,easing:'cubic-bezier(.32,0,.18,1)'});
       }
     }
     dialog().dataset.sky=sky;
+    if(!previous.scene||entering&&['home','sky','done','day'].includes(page))historyLight();
+    illuminate();
     const box=dialog(),full=page==='home'||page==='sky';
     box.dataset.scene=page;
     const sheet=box.querySelector('.dj-sheet');
@@ -294,6 +435,13 @@ window.diaryCosmos=({palette,button,dateText,star,home,sky,entries,month,dialog}
       canvas.getContext('2d').drawImage(texture,0,0);el.prepend(canvas);
       if(i===1||i===4)el.classList.add('cx-ring');
     });
+    if(entering&&!motion.matches&&sheet.animate){
+      const first=sheet.querySelector('.ow-space,.pr-scene,.gt-card,.dj-birth,.jr-sky,.cx-window,.es-orbit,.ob-scene,.ps-large');
+      const second=sheet.querySelector('.dj-modes,.cx-tools,.ps-grid,.dj-progress,main > .dj-gold');
+      [first,second].forEach((el,i)=>{
+        if(el)el.animate([{opacity:.3},{opacity:1}],{duration:300,delay:70+i*90,fill:'backwards',easing:'ease-out'});
+      });
+    }
     if(page==='sky')bindChart();
   }
   function parallax(e){
@@ -409,5 +557,5 @@ window.diaryCosmos=({palette,button,dateText,star,home,sky,entries,month,dialog}
     }else return false;
     return true;
   }
-  return {dispose,decorate,handle,chart,parallax,reset};
+  return {dispose,decorate,illuminate,handle,chart,parallax,reset};
 };

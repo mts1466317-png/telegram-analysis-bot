@@ -219,6 +219,10 @@ window.diary = (() => {
     box.querySelector('.dj-close').ariaLabel='Закрыть';
     box.querySelector('.dj-back').ariaLabel='Назад';
     cosmos.decorate(id,id==='step'?draft.step:practice?.kind);
+    if((id==='step'&&draft.step===0)||id==='observe'){
+      const current=draft?.emotions.find(e=>e.id===selected);
+      if(current)cosmos.illuminate(current.id,rating(current));
+    }
     box.scrollTop=0;
     box.querySelector('h2').focus({preventScroll:true});
   }
@@ -575,6 +579,7 @@ window.diary = (() => {
     const ring=box.querySelector('.ow-dial');
     if(!ring)return;
     const n=rating(e),arc=((n||1)-1)*280/9;
+    cosmos.illuminate(e.id,n);
     ring.style.setProperty('--turn',(arc-140)+'deg');
     ring.style.setProperty('--size',(42+(n||0)*2.15)+'%');
     ring.style.setProperty('--speed',(9-(n||0)*.6)+'s');

@@ -98,6 +98,7 @@ def check(browser, width, draft_test=False):
     assert p.locator('.dj-week').is_visible()
     click('pick:1')
     click('rate:power:6')
+    assert p.locator('.cx-stage').evaluate("e=>e.style.getPropertyValue('--aura')")=='rgb(255,211,106)'
     fill('note','секрет')
     click('back')
     click('view:orbit')
@@ -199,7 +200,11 @@ def check(browser, width, draft_test=False):
         assert ring.get_attribute('aria-valuenow')=='10'
     ring.press('Home')
     assert p.inner_text('.ow-num')=='1'
+    def strength():
+        return float(p.locator('.cx-stage').evaluate("e=>e.style.getPropertyValue('--strength')"))
+    dim=strength()
     click('adjust:1')
+    assert strength()>dim
     click('tone:3')
     ring.press('End')
     click('view:list')
@@ -568,6 +573,7 @@ def check_draft(p,click,fill,errors,returns):
 def check_cosmos(p,click,errors):
     assert p.locator('.ow-node canvas').count() == 6
     stage=p.locator('.cx-stage').element_handle()
+    empty_light=stage.evaluate("e=>e.style.getPropertyValue('--aura')")
     assert stage.get_attribute('aria-hidden')=='true'
     if p.evaluate("matchMedia('(prefers-reduced-motion: reduce)').matches"):
         assert p.locator('.cx-dust').count()==0
@@ -587,6 +593,7 @@ def check_cosmos(p,click,errors):
         mode:'moment',emotions:[{id:i%7,power:i%10+1,tones:[0]}]}))))""")
     p.reload()
     p.click('#tab-panel .dj-invite')
+    assert p.locator('.cx-stage').evaluate("e=>e.style.getPropertyValue('--aura')")!=empty_light
     click('cxNav:1')
     click('month:2026-05')
     assert p.locator('.dj-map button').count()==31
