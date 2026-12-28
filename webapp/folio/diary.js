@@ -171,7 +171,7 @@ window.diary = (() => {
     box.setAttribute('aria-label','Дневник осознанности');
     document.body.append(box);
     box.oncancel=e=>{e.preventDefault();back();};
-    box.onclose=()=>{insightOpen=[];light=null;stopObservation?.();box.remove();box=null;entries=[];mount(activeTab);};
+    box.onclose=()=>{practice=null;insightOpen=[];light=null;stopObservation?.();box.remove();box=null;entries=[];mount(activeTab);};
     box.onclick=click;
     box.onpointermove=look;
     box.onpointerdown=look;
@@ -427,7 +427,7 @@ window.diary = (() => {
       </div>
       ${count?button('today','Записи за сегодня · '+count,'dj-outline'):''}
       ${insightLink()}
-      ${button('light','Практика Наблюдателя <small>Эмоция → Свет · пять шагов</small>','dj-choice')}
+      ${practiceMenu()}
       ${school?.link()||''}
       ${recap?button('month:'+prior,'Итоги · '+dateText(prior+'-01',{month:'long',year:'numeric'}),'dj-outline'):''}
       ${button('sky','✧　Моя Вселенная　→','dj-outline')}
@@ -615,6 +615,83 @@ window.diary = (() => {
   }
   // Atlas §4.3.2, §5.1.1–2. The pause length is a UI choice.
   // Atlas §5.1. The session stays transient until an explicit save from an entry.
+  // Atlas §§4.4.3 and 5.7. The standalone session is never written to storage.
+  let practice;
+  const heartFields=[
+    ['thought','Мысль','Как ты объясняешь себе эту ситуацию?','Например, «Мне легко согласиться»'],
+    ['body','Ощущение','Что ты замечаешь в теле, когда произносишь эти слова?','Например, «Сжимаются плечи»'],
+    ['heart','Отклик','Если бы это ощущение могло говорить, о каком чувстве или потребности оно бы рассказало?','Можно пока не знать']
+  ];
+  const grounding=[
+    ['Почувствуй опору','Устройся удобно. Заметь, где стопы касаются пола или тело опирается на сиденье.'],
+    ['Представь тепло Земли','Представь, как от основания позвоночника вверх по костям поднимается тёплый свет Земли. Побудь с этим образом столько, сколько хочется.'],
+    ['Вернись в комнату','Оглянись. Заметь один цвет, один звук и снова почувствуй опору под собой. Что изменилось?']
+  ];
+  function practiceMenu(){
+    return `<section class="dj-heaven pr-menu"><h3>Практики осознанности</h3>
+      ${[['light','Эмоция → Свет','Практика Наблюдателя · 5 шагов','#ffd587'],
+         ['heart','К Духовному сердцу','Сопоставить мысль и ощущение','#ff9da3'],
+         ['ground','Заземление','Почувствовать опору','#83dfc4']].map(([id,title,hint,color])=>
+         button(id,`<i class="es-gem" style="--tone:${color}"></i><span>${title}<small>${hint}</small></span>›`)).join('')}
+    </section>`;
+  }
+  function heartSummary(data){
+    if(!data)return '';
+    return '<div class="pr-summary"><b>К Духовному сердцу</b>'+heartFields.map(([k,label])=>
+      data[k]?.trim()?'<p><small>'+label+'</small><br>'+esc(data[k])+'</p>':'').join('')+'</div>';
+  }
+  function earth(step){
+    return `<svg class="pr-earth" viewBox="0 0 300 192" aria-hidden="true">
+      <defs>
+        <radialGradient id="pr-land" cx=".5" cy="0" r=".55"><stop stop-color="#a6f5d9"/><stop offset=".24" stop-color="#297c76"/><stop offset="1" stop-color="#091a33"/></radialGradient>
+        <radialGradient id="pr-halo"><stop stop-color="#ffefa2"/><stop offset="1" stop-color="#e7a65c" stop-opacity="0"/></radialGradient>
+      </defs>
+      <g fill="none" stroke="#ffdfa4" stroke-opacity=".4"><circle cx="150" cy="122" r="104"/><circle cx="150" cy="122" r="97" stroke-dasharray="1 5"/>
+      <ellipse cx="150" cy="122" rx="135" ry="26" transform="rotate(-19 150 122)"/></g>
+      <circle cx="150" cy="481" r="350" fill="url(#pr-land)" stroke="#acffe4"/>
+      <ellipse cx="150" cy="132" rx="94" ry="9" fill="url(#pr-halo)"/>
+      <g class="pr-rise" style="--lift:${[0,-70,-25][step]}px">
+        <circle cx="150" cy="120" r="46" fill="url(#pr-halo)"/>
+        <circle cx="150" cy="120" r="9" fill="#fff9cc"/>
+        ${Array.from({length:18},(_,i)=>`<circle cx="${150+Math.sin(i*2.4)*i*2}" cy="${126+i*3}" r="${2-i/12}" fill="#fff0ac"/>`).join('')}
+      </g></svg>`;
+  }
+  function practiceStep(n){
+    const s=practice;
+    s.n=n;
+    const exit=button('prExit',s.entry?'Вернуться без сохранения':'В дневник','dj-quiet');
+    if(s.kind==='ground'){
+      const [title,hint]=grounding[n];
+      return frame('practice',title,`<div class="dj-heaven pr-scene">${earth(n)}<p>${hint}</p></div>
+        ${button(n===2?'prExit':'prNext',['К визуализации','Вернуться к ощущениям','Завершить'][n],'dj-gold')}
+        ${n===2?'':exit}`,'Заземление · '+(n+1)+' / 3');
+    }
+    const [k,label,question,example]=heartFields[n];
+    const hasText=()=>heartFields.some(([key])=>s.data[key]?.trim());
+    const inputs=n===2?heartSummary({...s.data,heart:null}):'';
+    frame('practice',['Мои мысли','Отклик тела','Вопрос к сердцу'][n],`
+      <div class="dj-heaven pr-scene">${companion('still','#ffac92',4,dates(entries).length)}<p>${question}</p></div>
+      ${n===2&&(s.data.thought?.trim()||s.data.body?.trim())?inputs:''}
+      ${n===1&&s.data.thought?.trim()?'<blockquote>'+esc(s.data.thought)+'</blockquote>':''}
+      <label>${label} · по желанию<textarea id="pr-answer" maxlength="500" placeholder="${example}">${esc(s.data[k])}</textarea></label>
+      <p class="dj-hint">${s.entry?'В конце можно добавить ответы к записи.':'Ответы исчезнут при выходе. Чтобы сохранить ответы, сначала выбери эмоцию в дневнике и открой практику под ней.'}</p>
+      ${n<2?button('prNext',n?'К вопросу сердца':'Прислушаться к телу','dj-gold'):
+        s.entry?button('prSave',s.entry.observation?.heart?'Обновить ответы':'Добавить к записи','dj-gold'):button('prExit','Завершить','dj-gold')}
+      ${n===2&&!s.entry?'':exit}`,'К сердцу · '+(n+1)+' / 3');
+    const save=box.querySelector('[data-do=prSave]');
+    if(save)save.disabled=!hasText();
+    box.querySelector('#pr-answer').oninput=ev=>{
+      s.data[k]=ev.target.value;
+      if(save)save.disabled=!hasText();
+    };
+  }
+  function leavePractice(){
+    const {entry,scroll,kind,origin}=practice;
+    practice=null;
+    if(origin==='step')step(0);else if(entry)reflect(entry);else home();
+    box.scrollTop=scroll;
+    box.querySelector('[data-do="'+kind+'"]')?.focus({preventScroll:true});
+  }
   let light;
   const signs=['Тепло','Расслабление','Дыхание ровнее','Ясность','Лёгкость','Тихая радость','Без изменений','Ощущается иначе'];
   function lightSummary(r){
@@ -712,6 +789,7 @@ window.diary = (() => {
     if(!e)return '';
     return '<div class="ob-tools">'+button('observe','✧　Понаблюдать · 20 с','ob-link')+
       button('light','Эмоция → Свет · 5 шагов','ob-link')+
+      button('heart',(e.observation?.heart?'✓ ':'')+'К Духовному сердцу','ob-link')+
       (e.observation?button('reflect','Моё наблюдение ›','dj-quiet'):'')+'</div>';
   }
   function returnToEntry(){
@@ -789,6 +867,8 @@ window.diary = (() => {
       <div class="dj-chips">${changes.map((c,i)=>button('change:'+i,c,o?.change===c?'on':'')).join('')}</div>
       <label>Моё наблюдение<textarea id="ob-note" maxlength="600" placeholder="Можно оставить пустым">${esc(o?.note)}</textarea></label>
       <small class="dj-sync"></small>
+      ${heartSummary(o?.heart)}
+      ${button('heart','К Духовному сердцу · 3 шага','dj-outline')}
       ${o?.light?lightSummary(o.light):''}
       ${button('light','Практика Наблюдателя · 5 шагов','dj-outline')}
       ${button('back','Вернуться к записи','dj-gold')}`,'Наблюдатель');
@@ -1068,7 +1148,7 @@ window.diary = (() => {
       ${rows.map(r=>`<article class="dj-card" data-row="${Number(r.id)}"><h3>${r.mode==='moment'?'Один момент':'День целиком'}${entryTime(r)}</h3>${updated===r.id?'<small role="status">✓ Изменения сохранены</small>':''}
       ${r.emotions.length?'':'<p>Эмоция пока без названия</p>'}
       ${r.emotions.map(e=>`<p><b>${emotion(e)[0]} · ${e.power}/10</b> ${e.tones.map(i=>emotion(e)[i+2]+(e.ratings?.[i]?' ('+Number(e.ratings[i])+'/10)':'')).join(', ')}</p>`).join('')}
-      ${r.emotions.map(({observation:o})=>o&&(o.completed||o.note||o.change||o.light)?`<div class="ob-record"><b>✧ Наблюдатель · ${esc(o.subject)}</b>${o.change?'<p>'+esc(o.change)+'</p>':''}${o.light?lightSummary(o.light):''}${o.note?'<p>'+esc(o.note)+'</p>':''}</div>`:'').join('')}
+      ${r.emotions.map(({observation:o})=>o&&(o.completed||o.note||o.change||o.light||o.heart)?`<div class="ob-record"><b>✧ Наблюдатель · ${esc(o.subject)}</b>${o.change?'<p>'+esc(o.change)+'</p>':''}${heartSummary(o.heart)}${o.light?lightSummary(o.light):''}${o.note?'<p>'+esc(o.note)+'</p>':''}</div>`:'').join('')}
       ${spheres[r.sphere]?'<p>'+spheres[r.sphere]+'</p>':''}
       ${hasPath(r)?pathSummary(r):''}
       ${keys.map(([k,label])=>r[k]&&!(hasPath(r)&&['wish','action'].includes(k))?'<p><b>'+label+'</b> · '+esc(r[k])+(typeof r[k]==='number'?'/10':'')+'</p>':'').join('')}
@@ -1109,6 +1189,7 @@ window.diary = (() => {
     if(!box?.open)return false;
     if(page==='insights'){if(insightOrigin==='sky')sky();else home();return true;}
     if(page==='day'&&previous==='insights'){insights(true);return true;}
+    if(page==='practice'){if(practice.n)practiceStep(practice.n-1);else leavePractice();return true;}
     if(page==='light'){lightBack();return true;}
     if(page==='inquiry'){inquiry.back();return true;}
     if(page==='observe'||page==='reflect'){returnToEntry();return true;}
@@ -1140,6 +1221,22 @@ window.diary = (() => {
     const [a,v,num]=btn.dataset.do.split(':'), i=Number(v);
     const e=draft?.emotions.find(x=>x.id===selected);
     if(inquiry.handle(a,i,page))return;
+    if(a==='heart'||a==='ground'){
+      const entry=page==='home'?null:e;
+      practice={origin:page,entry,kind:a,scroll:box.scrollTop,data:{...entry?.observation?.heart}};
+      return practiceStep(0);
+    }
+    if(page==='practice'){
+      if(a==='prNext')return practiceStep(practice.n+1);
+      if(a==='prExit')return leavePractice();
+      if(a==='prSave'){
+        const entry=practice.entry;
+        entry.observation||={subject:emotion(entry)[0]};
+        entry.observation.heart=practice.data;
+        checkpoint();
+        return leavePractice();
+      }
+    }
     if(a==='light'){
       light={origin:page,scroll:box.scrollTop,entry:page==='home'?null:e,zone:null,rounds:0,marks:[]};
       return showLight(0);

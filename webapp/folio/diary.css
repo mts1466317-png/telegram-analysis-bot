@@ -357,3 +357,21 @@
 .mi-source b,.mi-source span{display:block}
 .mi-source b{color:var(--wine);font-size:13px}
 #journal article[data-row]{scroll-margin-top:calc(64px + var(--edge,0px))}
+
+/* Practices */
+#journal .pr-menu{margin-top:14px;padding:18px 14px 6px}
+#journal .pr-menu h3{color:#ffe8b7}
+#journal .pr-menu button{display:flex;gap:12px;align-items:center;text-align:left;width:100%;font:21px/1.1 Forum,serif;padding:12px 3px;border-top:1px solid #f7d79245}
+#journal .pr-menu span{flex:1}
+#journal .pr-menu small{margin:4px 0 0;color:#fff4df;font:13px/1.4 Onest,sans-serif}
+.pr-menu i.es-gem{margin:0;flex:none;width:23px;height:23px}
+.pr-scene{margin-bottom:16px}
+#journal .pr-scene p{font:22px/1.22 Forum,serif;text-wrap:balance;margin:8px 0}
+.pr-scene .dj-friend{max-width:116px}
+.pr-earth{display:block;margin:auto;width:min(100%,330px)}
+.pr-rise{transform:translateY(var(--lift));animation:pr-lift 3.5s ease-out}
+@keyframes pr-lift{from{transform:translateY(8px);opacity:.3}}
+@media(prefers-reduced-motion:reduce){.pr-rise{animation:none}}
+.pr-summary,#journal blockquote{text-align:left;border-left:2px solid #a87436;padding:9px 12px;margin:12px 0;background:#fff5df88}
+#journal .pr-summary p{white-space:pre-wrap;margin:5px 0}
+#journal [data-do=prSave]:disabled{opacity:.55}
