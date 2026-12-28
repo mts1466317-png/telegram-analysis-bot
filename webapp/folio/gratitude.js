@@ -129,5 +129,5 @@ window.gratitudeGuide=({key,dateKey,dateText,frame,button,esc,companion,home,sky
     return true;
   }
   function clear(){base=null;note='';fromArchive=false;}
-  return {link,archiveLink,months,handle,back,open,clear};
+  return {link,archiveLink,months,handle,back,open,clear,noteFor:d=>load()?.[d]?.note};
 };

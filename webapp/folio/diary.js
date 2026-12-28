@@ -140,6 +140,17 @@ window.diary = (() => {
   let box, entries, draft, quickPick=false, page, month, day, selected, previous, reminder=null;
   const own=()=>!dataParam && tg?.initData && tgUserId===effectiveUid;
   const gratitude=window.gratitudeGuide({key,dateKey,dateText,frame,button,esc,companion,home,sky,status:s=>status(s)});
+  const journey=window.journeyGuide({key,dateKey,dateText,frame,button,esc,companion,home,sky,status:s=>status(s),
+    context(d){
+      const thanks=gratitude.noteFor(d);
+      const lines=entries.filter(r=>r.day===d).map(r=>[
+        r.emotions.map(e=>emotion(e)[0]).join(', '),r.note,r.wish,needText(r),r.action,r.result
+      ].filter(Boolean).map(esc).join(' · ')).filter(Boolean);
+      if(thanks)lines.push('Благодарность · '+esc(thanks));
+      return lines.length?'<details class="es-word"><summary>Из дневника за этот день</summary>'+
+        lines.map(line=>'<p>'+line+'</p>').join('')+'</details>':'';
+    }
+  });
   let dailyArrival=new URLSearchParams(location.search).get('gratitude')==='1';
   function mount(tab){
     const target=tabPanel.querySelector(tab==='today'?'.almanac':'#chronicle-form');
@@ -153,7 +164,7 @@ window.diary = (() => {
     const done=state==='bright';
     const evening=msUntilAppDay()<21600000;
     div.innerHTML=button('home',image+`<span><small>Дневник осознанности</small>${done?'Звезда дня зажглась':state==='return'?'Рад снова тебя видеть':evening?'Как прошёл твой день?':'Что ты сейчас ощущаешь?'}</span><b>›</b>`,'dj-invite')+
-      (tab==='today'?gratitude.link():'')+
+      (tab==='today'?gratitude.link()+journey.link():'')+
       (tab==='chronicle'?button('sky','✧　Моя Вселенная　→','dj-sky-link')+'<h3>События</h3>':'');
     div.onclick=e=>{const a=e.target.closest('button');if(a)open(a.dataset.do);};
     target.insertAdjacentElement(tab==='today'?'afterend':'beforebegin',div);
@@ -181,6 +192,7 @@ window.diary = (() => {
     restore();
     if(arrival)openArrival();
     else if(start==='gratitude'||dailyArrival){dailyArrival=false;gratitude.open('home');}
+    else if(start==='journey21')journey.open('home');
     else if(start==='sky')sky();else home();
     if(own())preference();
   }
@@ -422,6 +434,7 @@ window.diary = (() => {
         ${button('daily','День целиком <small>Несколько эмоций</small>','dj-choice')}
       </div>
       ${count?button('today','Записи за сегодня · '+count,'dj-outline'):''}
+      ${journey.link()}
       ${gratitude.link()}
       ${insightLink()}
       ${practiceMenu()}
@@ -1129,6 +1142,7 @@ window.diary = (() => {
       </div><p>Звёзд дневника за всё время · ${all.length}${last?' · '+last[1]:''}</p>
       ${next?'<small>'+next[1]+' · '+all.length+' из '+next[0]+'</small>':''}
       ${next?'<progress class="es-meter" aria-label="Звёзды дневника" max="'+next[0]+'" value="'+all.length+'"></progress>':''}
+      ${journey.link()}
       ${gratitude.archiveLink(month)}
       ${insightLink()}
       ${school?.achievements(month)||''}
@@ -1185,6 +1199,7 @@ window.diary = (() => {
   }
   function back(){
     if(!box?.open)return false;
+    if(journey.back(page))return true;
     if(gratitude.back(page))return true;
     if(page==='insights'){if(insightOrigin==='sky')sky();else home();return true;}
     if(page==='day'&&previous==='insights'){insights(true);return true;}
@@ -1219,6 +1234,7 @@ window.diary = (() => {
     if(!btn)return;
     const [a,v,num]=btn.dataset.do.split(':'), i=Number(v);
     const e=draft?.emotions.find(x=>x.id===selected);
+    if(journey.handle(a,v,page))return;
     if(gratitude.handle(a,v,page))return;
     if(inquiry.handle(a,i,page))return;
     if(a==='heart'||a==='ground'){

@@ -386,3 +386,34 @@
 #journal .gt-note{white-space:pre-wrap;text-align:left;font:22px/1.25 Forum,serif}
 #journal .gt-entry small{text-transform:none}
 #journal .gt-entry:after{margin-top:-25px}
+
+/* 21 days · three constellations */
+.dj-launch .jr-link,#journal .jr-link{display:flex;align-items:center;gap:12px;width:100%;margin:12px 0 4px;padding:14px 12px;color:#ffeac0;text-align:left;border-radius:12px;background:linear-gradient(110deg,#07142aee,#34203d9c),url(dawn.webp) center/cover;box-shadow:inset 0 0 0 2px #13182b,inset 0 0 0 3px #c99e6288;font:clamp(19px,5.5vw,24px)/1.1 Forum,serif}
+.jr-link span:first-child{font:36px/1 Forum,serif;text-shadow:0 0 12px #ffc362}
+.jr-link span:nth-child(2){flex:1}
+.jr-link small,#journal .jr-link small{display:block;margin-top:5px;color:white;font:13px/1.3 Onest,sans-serif}
+#journal .jr-sky{background:linear-gradient(#090e27d9,#19143288),url(dawn.webp) center/cover;padding:12px}
+.jr-group{margin:9px auto 0;font:22px/1.1 Forum,serif;text-align:left;color:var(--ray)}
+.jr-group>div:first-child{display:flex;align-items:center;justify-content:space-between;padding:0 6px}
+#journal .jr-group small{margin:0;font:13px Onest,sans-serif;color:#fff1d9}
+.jr-track{height:86px;position:relative;margin:11px 0 0}
+.jr-track svg{width:100%;height:100%;display:block}
+#journal .jr-track button{position:absolute;width:14.2%;height:50px;transform:translate(-50%,-26%);color:#eeeafa;font:13px/1 Onest,sans-serif}
+.jr-track b{display:block;margin:0 auto 4px;width:26px;height:26px;border:1px solid #fff5;border-radius:50%;font:24px/24px Forum,serif;background:#171932}
+#journal .jr-track .lit b,#journal .jr-track .current b{color:var(--ray);border-color:var(--ray);box-shadow:0 0 10px -3px var(--ray);text-shadow:0 0 8px var(--ray)}
+.jr-track .current b{outline:1px dashed var(--ray);outline-offset:4px;animation:jr-pulse 2s ease-in-out infinite alternate}
+@keyframes jr-pulse{to{outline-offset:7px;filter:brightness(1.25)}}
+@media(prefers-reduced-motion:reduce){.jr-track .current b{animation:none}}
+#journal .jr-hero{margin-bottom:15px}
+#journal .jr-hero p{font:22px/1.25 Forum,serif;margin:10px 0;text-wrap:balance}
+.jr-hero .dj-friend,.jr-sky .dj-friend{max-width:112px}
+.jr-entry{border-left:2px solid var(--rule);padding-left:10px;margin-bottom:14px}
+.jr-entry small{display:block;color:var(--wine)}
+.jr-entry p,.jr-answer{white-space:pre-wrap}
+#journal .jr-answer:empty{display:none}
+#journal .jr-sync{display:block;text-align:left;color:#6a4942}
+@media(max-height:710px){
+  #journal main:has(.jr-track) h2{font-size:27px;margin-bottom:12px}
+  .jr-track{height:74px;margin-top:8px}
+  .jr-group{font-size:20px}
+}

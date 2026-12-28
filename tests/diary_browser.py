@@ -47,6 +47,11 @@ def check(browser, width, draft_test=False):
         p.fill(f'#journal [data-field="{k}"]',v)
     p.goto('https://mini.test/webapp?tab=today')
     p.click('#tab-panel .dj-invite')
+    if draft_test=='journey':
+        check_journey(p,click,errors)
+        print('PASS journey',width)
+        p.close()
+        return
     if draft_test=='gratitude':
         check_gratitude(p,click,errors)
         print('PASS gratitude',width)
@@ -543,6 +548,80 @@ def check_draft(p,click,fill,errors,returns):
     assert not errors,errors
 
 
+def check_journey(p,click,errors):
+    from datetime import date,timedelta
+    key='soul-journal:v1:123:journey-v1'
+    def rows():
+        return p.evaluate("k=>JSON.parse(localStorage.getItem(k)||'[]')",key)
+    def star(i):
+        p.locator('.jr-track [data-do="jrStar:'+str(i)+'"]').click()
+    click('close')
+    p.clock.set_fixed_time('2026-12-28T20:59:00Z')
+    p.evaluate("""() => {
+      localStorage.setItem('soul-journal:v1:123:gratitude-v1',JSON.stringify({'2026-12-28':{id:0,note:'секрет <b>тепло</b>'}}));
+      localStorage.setItem('soul-journal:v1:123',JSON.stringify([{id:1,day:'2026-12-28',emotions:[{id:0,tones:[],power:5}],note:'секрет момент'}]));
+    }""")
+    p.click('#tab-panel .jr-link')
+    assert p.locator('.jr-track button').count()==21
+    star(4)
+    assert not p.locator('#jr-note').count()
+    click('back')
+    star(0)
+    p.click('#journal .es-word summary')
+    assert 'секрет <b>тепло</b>' in p.inner_text('#journal') and 'секрет момент' in p.inner_text('#journal')
+    p.fill('#jr-note','секрет <b>шаг</b>')
+    click('close')
+    p.reload()
+    p.click('#tab-panel .jr-link')
+    star(0)
+    assert p.input_value('#jr-note')=='секрет <b>шаг</b>' and not rows()
+    click('jrSave')
+    assert not p.evaluate("k=>localStorage.getItem(k+':pending')",key)
+    click('jrMap')
+    assert len(rows())==1 and not p.locator('.jr-track .current').count()
+    star(1)
+    assert not p.locator('#jr-note').count()
+    click('close')
+    p.clock.set_fixed_time('2026-12-28T21:01:00Z')
+    p.reload()
+    p.click('#tab-panel .dj-invite')
+    click('journey21')
+    star(0)
+    assert p.input_value('#jr-note')=='секрет <b>шаг</b>'
+    p.fill('#jr-note','секрет изменён')
+    click('jrSave')
+    assert len(rows())==1 and rows()[0]['day']=='2026-12-28'
+    star(1)
+    click('jrSave')
+    assert rows()[1]['day']=='2026-12-29'
+    click('jrMap')
+    # Skip three dates and finish across the year boundary.
+    for i in range(2,21):
+        d=(date(2026,12,28)+timedelta(days=i+3)).isoformat()
+        p.clock.set_fixed_time(d+'T09:00:00Z')
+        if i==2:
+            click('back')
+            click('sky')
+            click('journey21')
+        star(i)
+        assert p.locator('#jr-note').is_visible()
+        if i in (6,13,20):
+            p.fill('#jr-note','Глава '+str(i))
+        click('jrSave')
+        if i<20:
+            click('jrMap')
+        assert p.evaluate('document.querySelector("#journal").scrollWidth<=innerWidth')
+    assert len(rows())==21 and p.locator('.jr-entry').count()==21
+    assert 'Глава 20' in p.inner_text('#journal')
+    click('jrMap')
+    assert p.locator('.jr-track .lit').count()==21
+    click('jrTotal')
+    click('back')
+    click('back')
+    assert p.locator('.es-awards').is_visible()
+    assert not errors,errors
+
+
 def check_gratitude(p,click,errors):
     key='soul-journal:v1:123:gratitude-v1'
     def read():
@@ -691,6 +770,7 @@ def check_stories(p,click,errors):
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH','/usr/bin/chromium'),args=['--no-sandbox'])
     for width in (390,320,640):
+        check(browser,width,'journey')
         check(browser,width,'gratitude')
         check(browser,width,'insights')
         check(browser,width)
