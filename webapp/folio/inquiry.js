@@ -128,6 +128,6 @@ window.diaryInquiry=({key,read,write,frame,button,companion,esc,dateText,entryTi
     return true;
   }
   return {handle,summary,link,clear:id=>localStorage.removeItem(storage(id)),
-    resume:rows=>{const r=rows.find(r=>pending(r.id));return r?link(r):'';},
+    resume:(rows,keys)=>{const r=rows.find(r=>(!keys||keys.has(storage(r.id)))&&pending(r.id));return r?link(r):'';},
     back(){if(part){show(part-1);checkpoint();}else leave();}};
 };

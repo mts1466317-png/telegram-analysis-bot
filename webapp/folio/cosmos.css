@@ -288,7 +288,7 @@
 .or-speck{width:4px;height:4px;background:#fff4c3;box-shadow:0 0 7px #ffbe70;position:absolute;border-radius:50%;z-index:3;pointer-events:none}
 @media(prefers-reduced-motion:no-preference){
   .or-system .ow-lines{animation:or-turn 96s linear infinite}
-  .or-system:not(.or-moving) .ow-node{transition:left .23s ease-out,top .23s ease-out}
+  .or-system:not(.or-moving) .ow-node{transition:transform .23s ease-out}
   @keyframes or-turn{to{transform:rotate(360deg)}}
 }
 #journal .or-turn{position:absolute;right:7%;top:1%;width:44px;height:44px;display:grid;place-items:center;color:#b8d5fc}
@@ -339,3 +339,6 @@
 #journal[data-scene=day] .dj-heaven .dj-star:before,#journal[data-scene=day] .dj-heaven .dj-star:after{content:'';position:absolute;inset:25% 11%;border:1px solid #fff2c84d;border-radius:50%;transform:rotate(-14deg);z-index:-1;pointer-events:none}
 #journal[data-scene=day] .dj-heaven .dj-star:after{inset:16% 18%;transform:rotate(19deg);border-color:#c2cdff59;border-style:dotted}
 .cx-window:not(.cx-zoomed){overflow:clip}
+
+/* The passport is behind the full-screen diary. */
+body:has(#journal[open]) #screen-app .dj-launch *{animation-play-state:paused}

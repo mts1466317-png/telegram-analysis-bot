@@ -1,5 +1,5 @@
 // Local sky renderer. No remote textures, location, device motion or journal text.
-window.diaryCosmos=({palette,button,dateText,star,home,sky,entries,month,dialog})=>{
+window.diaryCosmos=({byDay,dates,palette,button,dateText,star,home,sky,entries,month,dialog})=>{
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
   const rnd=seed=>()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
   // Baked from the original renderer: 360x720 sky, then seven 112px planets.
@@ -8,7 +8,8 @@ window.diaryCosmos=({palette,button,dateText,star,home,sky,entries,month,dialog}
   let space,skyLayer,atlas,stopOrbit;
   function paintPlanets(){
     if(!stage||!atlas?.naturalWidth)return;
-    dialog().querySelectorAll('.ow-zoom canvas[data-planet]').forEach(el=>{
+    dialog().querySelectorAll('canvas[data-planet]').forEach(el=>{
+      if(el.width!==112||(motion.matches&&!el.closest('.ow-zoom')))return;
       const i=Number(el.dataset.planet);
       el.getContext('2d')?.drawImage(atlas,i%3*112,720+Math.floor(i/3)*112,112,112,0,0,112,112);
     });
@@ -34,7 +35,8 @@ window.diaryCosmos=({palette,button,dateText,star,home,sky,entries,month,dialog}
       const x=rand()*900,y=rand()*1800,r=rand()**6*1.9+.36;
       ctx.globalAlpha=.22+rand()*.76;
       ctx.fillStyle=i%5===0?'#ffe5ac':'#e2efff';
-      ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
+      if(r<1.1)ctx.fillRect(x-r,y-r,r*1.8,r*1.8);
+      else{ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();}
       if(i%43===0){
         ctx.fillRect(x-6,y-.45,12,.9);ctx.fillRect(x-.45,y-8,.9,16);
         const halo=ctx.createRadialGradient(x,y,0,x,y,16);
@@ -151,12 +153,10 @@ window.diaryCosmos=({palette,button,dateText,star,home,sky,entries,month,dialog}
   let tint=[.5,.6,1,.3],signature=0,personal;
   const rgb=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255);
   function historyLight(){
-    const rows=entries(),days=[...new Set(rows.map(row=>row.day))].sort().slice(-7);
+    const days=dates(entries()).slice(-7);
     const sum=[0,0,0];
     let weight=0,seed=0;
-    for(const row of rows){
-      const day=days.indexOf(row.day);
-      if(day<0)continue;
+    for(const [day,d] of days.entries())for(const row of byDay(d)){
       for(const e of row.emotions||[]){
         if(!palette[e.id])continue;
         const w=day+1;
@@ -371,20 +371,23 @@ window.diaryCosmos=({palette,button,dateText,star,home,sky,entries,month,dialog}
         main.classList.add('cx-open');
       }
     }
+    let mark;
     box.onscroll=null;
     if(full){
       const links=sheet.querySelectorAll('.cx-dock button');
       const path=sheet.querySelector('.jr-link'),practice=sheet.querySelector('.pr-menu');
-      const mark=()=>{
-        const edge=box.getBoundingClientRect().top+box.clientHeight*.34;
+      let marked=-1;
+      mark=()=>{
+        const edge=page==='sky'?0:box.getBoundingClientRect().top+box.clientHeight*.34;
         const active=page==='sky'?1:practice?.getBoundingClientRect().top<=edge?2:path?.getBoundingClientRect().top<=edge?3:0;
+        if(active===marked)return;
+        marked=active;
         links.forEach((link,i)=>{
           link.classList.toggle('cx-active',i===active);
           if(i===active)link.setAttribute('aria-current','location');
           else link.removeAttribute('aria-current');
         });
       };
-      mark();
       if(page==='home')box.onscroll=mark;
     }
     box.querySelectorAll('.ow-node .ow-globe').forEach(el=>{
@@ -397,8 +400,9 @@ window.diaryCosmos=({palette,button,dateText,star,home,sky,entries,month,dialog}
       el.prepend(canvas);
       if(i===1||i===4)el.classList.add('cx-ring');
     });
-    paintPlanets();
     stopOrbit=window.emotionOrbits.mount(sheet,motion);
+    paintPlanets();
+    mark?.();
     if(entering&&!motion.matches&&sheet.animate){
       const first=sheet.querySelector('.ow-space,.pr-scene,.gt-card,.dj-birth,.jr-sky,.cx-window,.es-orbit,.ob-scene,.ps-large');
       const second=sheet.querySelector('.dj-modes,.cx-tools,.ps-grid,.dj-progress,main > .dj-gold');
@@ -523,10 +527,8 @@ window.diaryCosmos=({palette,button,dateText,star,home,sky,entries,month,dialog}
   }
   function chart(days){
     if(month()!==viewMonth){reset();viewMonth=month();}
-    const grouped=new Map(days.map(d=>[d,[]]));
-    for(const row of entries())grouped.get(row.day)?.push(row);
     const data=days.map(d=>{
-      const rows=grouped.get(d),moods=[...new Set(rows.flatMap(r=>r.emotions.map(e=>e.id)))];
+      const rows=byDay(d),moods=[...new Set(rows.flatMap(r=>r.emotions.map(e=>e.id)))];
       return {d,moods,count:rows.length,color:palette[moods[0]]?.[1]||'#f9d08d'};
     });
     const visible=data.filter(r=>lens===-1||r.moods.includes(lens));

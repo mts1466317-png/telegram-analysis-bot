@@ -781,7 +781,16 @@ def check_cosmos(p,click,errors):
         Array.from({length:31},(_,i)=>({id:i+1,day:'2026-05-'+String(i+1).padStart(2,'0'),
         mode:'moment',emotions:[{id:i%7,power:i%10+1,tones:[0]}]}))))""")
     p.reload()
+    p.evaluate("""()=>{
+        window.draftReads=0;
+        const get=Storage.prototype.getItem;
+        Storage.prototype.getItem=function(k){
+            if(/:(answers|inquiry):/.test(k))window.draftReads++;
+            return get.call(this,k);
+        };
+    }""")
     p.click('#tab-panel .dj-invite')
+    assert p.evaluate('window.draftReads')==0
     assert p.locator('.cx-stage').evaluate("e=>e.style.getPropertyValue('--aura')")!=empty_light
     assert p.locator('.ow-peace .dj-friend').get_attribute('data-stage')=='2'
     click('cxNav:1')

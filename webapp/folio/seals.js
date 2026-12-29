@@ -30,9 +30,10 @@ window.passportSeals=({sources,frame,button,home,sky,scroll})=>{
   const valid=d=>typeof d==='string'&&/^\d{4}-\d\d-\d\d$/.test(d);
   function collection(){
     const {diary,school,gratitude,journey}=sources();
-    const items=[];
+    const items=[],ordered=new Map();
     function add(group,label,rule,meaning,days,goal){
-      const dates=days.filter(valid).sort();
+      if(!ordered.has(days))ordered.set(days,days.filter(valid).sort());
+      const dates=ordered.get(days);
       items.push({id:items.length,group,label,rule,meaning,day:dates[goal-1],count:Math.min(dates.length,goal),goal});
     }
     const diarySteps=[

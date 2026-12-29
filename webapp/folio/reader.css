@@ -19,10 +19,12 @@ body.folio{--serif:Forum,Georgia,serif;--sans:Onest,Arial,sans-serif;--text:#fff
 .face{transform:translateZ(7px);background:#570c22 url(burgundy.webp) center/100% 100%;transform-origin:left;transition:transform .74s cubic-bezier(.55,0,.22,1);box-shadow:inset 4px 0 4px #2703136b}
 .face:before{content:'';position:absolute;inset:0 auto 0 0;width:9px;background:linear-gradient(90deg,#3e0515,#931b34,#50091a);transform:rotateY(90deg);transform-origin:left}
 .face:after{content:'';position:absolute;inset:0;transform:rotateY(180deg) translateZ(1px);backface-visibility:hidden;background:repeating-radial-gradient(ellipse,#f2dcca 0 3px,#edd4bf 4px 5px);border:4px solid #74182e;border-radius:inherit}
-.foil{display:block;position:absolute;inset:0;border-radius:inherit;background:linear-gradient(113deg,transparent 42%,#ffeec9 49%,transparent 56%) 110% 0/330% 100%;mix-blend-mode:overlay;animation:foil 6s ease-in-out infinite;opacity:.6}
+.foil{display:block;position:absolute;inset:0;border-radius:inherit;overflow:hidden;mix-blend-mode:overlay;opacity:.6}
+.foil:before{content:"";position:absolute;inset:0 auto 0 0;width:330%;background:linear-gradient(113deg,transparent 42%,#ffeec9 49%,transparent 56%);animation:foil 6s ease-in-out infinite}
+@media(prefers-reduced-motion:reduce){.foil:before{animation:none;transform:translateX(-77%)}}
 .unfold .binding{transform:translateX(24%) rotateY(-4deg) scale(1.1)}
 .unfold .face{transform:translateZ(7px) rotateY(-163deg)}
-@keyframes foil{0%,33%{background-position:110% 0}74%,100%{background-position:-15% 0}}
+@keyframes foil{0%,33%{transform:translateX(-76.67%)}74%,100%{transform:translateX(10.45%)}}
 @keyframes float{50%{translate:0 -5px}}
 @keyframes circle{to{transform:rotate(360deg)}}
 #cover-document .id-card{border:0;background:transparent;box-shadow:none;text-align:center;padding:4px;overflow:visible;display:flex;flex-direction:column-reverse;text-shadow:0 2px 12px #080518}

@@ -12,8 +12,15 @@ window.diary = (() => {
   const spheres=['Тело и здоровье','Удовольствие','Работа и финансы','Отношения','Творчество','Познание','Духовность'];
   const awards=[[7,'Первое созвездие'],[30,'Наблюдатель'],[90,'Исследователь'],[180,'Хранитель опыта'],[365,'Год знакомства с собой']];
   const esc=s=>escapeHtml(String(s??''));
-  const dateKey=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Moscow'});
-  const dateText=(d,opts={day:'numeric',month:'long',year:'numeric'})=>new Date(d+'T12:00:00').toLocaleDateString('ru',opts);
+  const moscowDate=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Moscow'});
+  const moscowHour=new Intl.DateTimeFormat('en-GB',{hour:'2-digit',hourCycle:'h23',timeZone:'Europe/Moscow'});
+  const dateKey=()=>moscowDate.format(new Date());
+  const formats=new Map();
+  function dateText(d,opts={day:'numeric',month:'long',year:'numeric'}){
+    const k=JSON.stringify(opts);
+    if(!formats.has(k))formats.set(k,new Intl.DateTimeFormat('ru',opts));
+    return formats.get(k).format(new Date(d+'T12:00:00'));
+  }
   const key=()=> 'soul-journal:v1:'+(dataParam?'demo':effectiveUid);
   const read=()=>{
     const rows=JSON.parse(localStorage.getItem(key())||'[]');
@@ -21,7 +28,23 @@ window.diary = (() => {
     return rows;
   };
   const write=rows=>localStorage.setItem(key(),JSON.stringify(rows));
-  const dates=rows=>[...new Set(rows.map(r=>r.day))].sort();
+  // Each read/save replaces the array. Index a snapshot once and let it
+  // expire with the array, including when the dialog is closed.
+  const snapshots=new WeakMap();
+  function indexOfDays(rows){
+    if(snapshots.has(rows))return snapshots.get(rows);
+    const groups=new Map();
+    for(const row of rows){
+      if(!groups.has(row.day))groups.set(row.day,[]);
+      groups.get(row.day).push(row);
+    }
+    const days=[...groups.keys()].sort();
+    const snapshot={groups,days,months:[...new Set(days.map(d=>d.slice(0,7)))],stats:new Map(),stars:new Map()};
+    snapshots.set(rows,snapshot);
+    return snapshot;
+  }
+  const dates=rows=>indexOfDays(rows).days;
+  const byDay=d=>indexOfDays(entries).groups.get(d)||[];
   const button=(action,text,cls='')=>`<button type="button" data-do="${action}" class="${cls}">${text}</button>`;
   // Namespaced paint servers keep the cover, open diary and turning page independent.
   let spiritId=0;
@@ -139,7 +162,7 @@ window.diary = (() => {
   }
   function greeting(rows){
     const days=dates(rows);
-    const hour=Number(new Intl.DateTimeFormat('en-GB',{hour:'2-digit',hourCycle:'h23',timeZone:'Europe/Moscow'}).format(new Date()));
+    const hour=Number(moscowHour.format(new Date()));
     const today=dateKey();
     const state=days.includes(today)?'bright':days.length&&Date.parse(today)-Date.parse(days.at(-1))>=3*86400000?'return':
       hour>=18||hour<5?'night':hour<12?'morning':'day';
@@ -198,7 +221,7 @@ window.diary = (() => {
   const journey=window.journeyGuide({key,dateKey,dateText,frame,button,esc,companion,home,sky,status:s=>status(s),
     context(d){
       const thanks=gratitude.noteFor(d);
-      const lines=entries.filter(r=>r.day===d).map(r=>[
+      const lines=byDay(d).map(r=>[
         r.emotions.map(e=>emotion(e)[0]).join(', '),r.note,r.wish,needText(r),r.action,r.result
       ].filter(Boolean).map(esc).join(' · ')).filter(Boolean);
       if(thanks)lines.push('Благодарность · '+esc(thanks));
@@ -211,6 +234,9 @@ window.diary = (() => {
     const target=tabPanel.querySelector(tab==='today'?'.almanac':'#chronicle-form');
     if(!target || !['today','chronicle'].includes(tab))return;
     tabPanel.querySelector('.dj-launch')?.remove();
+    if(window.requestIdleCallback&&!navigator.connection?.saveData){
+      requestIdleCallback(()=>{if(target.isConnected)window.emotionOrbits.prepare();});
+    }
     const div=document.createElement('div');
     div.className='dj-launch';
     let rows=[];
@@ -290,7 +316,7 @@ window.diary = (() => {
     const target=box.querySelector('.dj-savebar [role=status],main > [role=status]');
     if(target)target.textContent=s;
   };
-  const cosmos=window.diaryCosmos({palette,button,dateText,star,home,sky,entries:()=>entries,month:()=>month,dialog:()=>box});
+  const cosmos=window.diaryCosmos({byDay,dates,palette,button,dateText,star,home,sky,entries:()=>entries,month:()=>month,dialog:()=>box});
   const school=window.emotionSchool?.({palette,key,dateKey,frame,button,home,sky,status});
   const seals=window.passportSeals({frame,button,home,sky,
     scroll:y=>y===undefined?box.scrollTop:(box.scrollTop=y),
@@ -353,9 +379,9 @@ window.diary = (() => {
     const task=localJSON(returnKey());
     return entries.some(r=>r.id===task?.id)?task:null;
   }
-  function returnCard(){
+  function returnCard(keys){
     const task=pendingReturn();
-    const row=task?entries.find(r=>r.id===task.id):entries.find(r=>localJSON(answerKey(r.id)));
+    const row=task?entries.find(r=>r.id===task.id):entries.find(r=>(!keys||keys.has(answerKey(r.id)))&&localJSON(answerKey(r.id)));
     if(!row)return '';
     const label=task&&task.due>Date.now()?'Напоминание · '+dueText(task.due):'Когда будешь готов, вернись к записи';
     return button('review:'+row.id,'✧　Вернуться к моменту<small>'+label+'</small>','dj-choice rv-card');
@@ -491,7 +517,10 @@ window.diary = (() => {
     }
   });
   function home(){
-    const today=dateKey(), count=entries.filter(r=>r.day===today).length;
+    // Enumerate existing keys once instead of probing two drafts per entry.
+    let keys;
+    try{keys=new Set(Object.keys(localStorage));}catch{}
+    const today=dateKey(), count=byDay(today).length;
     const prior=priorMonth(today.slice(0,7));
     const recap=entries.some(r=>r.day.startsWith(prior))||school?.months().includes(prior);
     const {state,image}=greeting(entries);
@@ -508,8 +537,8 @@ window.diary = (() => {
         ${button('sky',`<span aria-hidden="true">${stars}</span> ${total} из 7 дней ›`)}
       </div>
       ${draft?`<div class="dj-resume">${button('resume',(draft.id?'Продолжить правки':'Продолжить запись')+'<small>'+dateText(draft.day,{day:'numeric',month:'long'})+' · '+questions[draft.step]+'</small>')}${button('discard','Удалить черновик')}</div>`:''}
-      ${returnCard()}
-      ${inquiry.resume(entries)}
+      ${returnCard(keys)}
+      ${inquiry.resume(entries,keys)}
       ${picker(true,{petLink,image,help})}
       <div class="dj-modes">
         ${button('moment','Один момент <small>Одна эмоция</small>','dj-choice')}
@@ -1199,7 +1228,7 @@ window.diary = (() => {
   }
   function saved(row,celebrated=false){
     const total=dates(entries).length;
-    const award=awards.find(([n])=>total===n && entries.filter(r=>r.day===day).length===1);
+    const award=awards.find(([n])=>total===n && byDay(day).length===1);
     frame('done','Звезда дня зажглась',`<div class="dj-heaven dj-birth${celebrated?' nv-landed':''}">${star(day)}${companion('reward','#ffcc70',9,total)}${dateText(day)}<small>Сегодня ты стал немного ближе к себе</small></div>
       ${award?'<h3>Новое созвездие · '+award[1]+'</h3>':''}
       ${hasPath(row)?'<details open class="iq-history"><summary>От желания к результату</summary>'+pathSummary(row)+'</details>':''}
@@ -1211,7 +1240,15 @@ window.diary = (() => {
 
   // The day's palette, desires and actions give the star its rays and inner light.
   function drawing(d){
-    const rows=entries.filter(r=>r.day===d);
+    const cache=indexOfDays(entries).stars;
+    if(cache.has(d))return cache.get(d);
+    const svg=drawStar(d);
+    if(cache.size>=62)cache.clear();
+    cache.set(d,svg);
+    return svg;
+  }
+  function drawStar(d){
+    const rows=byDay(d);
     const colors=[...new Set(rows.flatMap(r=>r.emotions.map(e=>emotion(e)[1])))];
     if(!colors.length)colors.push('#e5cc95');
     const desire=Math.max(0,...rows.map(r=>r.desire||0));
@@ -1219,13 +1256,19 @@ window.diary = (() => {
     const powers=rows.flatMap(r=>r.emotions.map(e=>e.power||0));
     const power=powers.reduce((a,b)=>a+b,0)/(powers.length||1);
     const rays=7+Math.floor(action/2);
-    const paths=Array.from({length:rays},(_,i)=>{
-      const y=4+((Date.parse(d)/86400000+i*7)%15);
-      return `<g transform="rotate(${i*360/rays} 60 60)">
-        <path fill="${colors[i%colors.length]}" d="M60 ${y} Q62 48 72 60 L48 60 Q58 48 60 ${y}"/>
-        <path fill="white" opacity=".53" d="M60 ${y}L60 60H54Z"/>
-      </g>`;
-    }).join('');
+    // Merge the facets of each colour into one path instead of mounting
+    // three DOM elements per ray on a full month's chart.
+    const facets=colors.map(()=>[]);
+    let highlights='';
+    for(let i=0;i<rays;i++){
+      const angle=i*2*Math.PI/rays,cos=Math.cos(angle),sin=Math.sin(angle);
+      const point=(x,y)=>[(60+x*cos-y*sin).toFixed(2),(60+x*sin+y*cos).toFixed(2)].join(' ');
+      const tip=point(0,-56+((Date.parse(d)/86400000+i*7)%15));
+      facets[i%colors.length].push(`M${tip}Q${point(2,-12)} ${point(12,0)}L${point(-12,0)}Q${point(-2,-12)} ${tip}Z`);
+      highlights+=`M${tip}L60 60L${point(-6,0)}Z`;
+    }
+    const paths=facets.map((items,i)=>`<path fill="${colors[i]}" d="${items.join('')}"/>`).join('')+
+      `<path fill="white" opacity=".53" d="${highlights}"/>`;
     const halo=[54,44,34,25].map(r=>`<circle cx="60" cy="60" r="${r}" fill="${colors[0]}" opacity="${.035+power*.017}"/>`).join('');
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120">
       ${halo}<circle cx="60" cy="60" r="46" stroke="#f4ca80" stroke-opacity=".6" fill="none" stroke-dasharray="1 5"/>
@@ -1299,7 +1342,7 @@ window.diary = (() => {
         }).join('')}</section></details>`;
   }
   function insights(restoreView=false){
-    const months=[...new Set([month,dateKey().slice(0,7),...entries.map(r=>r.day.slice(0,7))])].sort();
+    const months=[...new Set([month,dateKey().slice(0,7),...indexOfDays(entries).months])].sort();
     const ix=months.indexOf(month);
     const rows=entries.filter(r=>r.day.startsWith(month)).sort((a,b)=>b.day.localeCompare(a.day)||b.id-a.id);
     const groups=groupRows(rows,insightTab);
@@ -1327,7 +1370,9 @@ window.diary = (() => {
     }
   }
   function stats(days){
-    const rows=entries.filter(r=>days.includes(r.day));
+    const cache=indexOfDays(entries).stats;
+    if(cache.has(month))return cache.get(month);
+    const rows=entries.filter(r=>r.day.startsWith(month));
     const toneSet=items=>new Set(items.flatMap(r=>r.emotions.flatMap(e=>e.tones.map(t=>palette[e.id][t+2]))));
     const tones=toneSet(rows);
     const prior=priorMonth(month);
@@ -1349,13 +1394,15 @@ window.diary = (() => {
     }
     const pair=[...pairs].sort((a,b)=>b[1]-a[1])[0];
     const focus=spheres.map((s,i)=>[s,rows.filter(r=>r.sphere===i).length]).sort((a,b)=>b[1]-a[1])[0];
-    return `<div class="dj-card"><h3>За месяц · дней ${days.length}</h3>${top.map(([name,n])=>`<p>${name} · ${n} из ${days.length}</p>`).join('')}
+    const html=`<div class="dj-card"><h3>За месяц · дней ${days.length}</h3>${top.map(([name,n])=>`<p>${name} · ${n} из ${days.length}</p>`).join('')}
       <hr><p>Разных оттенков и состояний · <b>${tones.size}</b>${before.length?' (в прошлом месяце · '+previousTones.size+')':''}</p>
       ${first.length?'<p>Впервые в записях · '+first.map(esc).join(', ')+'</p>':''}
       ${means?'<hr><small>Среднее и число ответов</small>'+means:''}
       ${focus[1]?'<p>Частая сфера желаний · '+focus[0]+' ('+focus[1]+')</p>':''}
       ${pair&&pair[1]>=2?'<p>В «Одном моменте» повторяется сочетание эмоции и сферы желания <b>'+pair[0]+'</b> ('+pair[1]+').</p>':''}
       <em>${top.length?'В какие моменты ты замечаешь '+top[0][0].toLowerCase()+'? Что обычно происходит дальше?':'Какие ощущения запомнились тебе за этот месяц?'}</em></div>`;
+    cache.set(month,html);
+    return html;
   }
   function sky(){
     const all=dates(entries), days=all.filter(d=>d.startsWith(month));
@@ -1383,7 +1430,7 @@ window.diary = (() => {
       ' · '+t.toLocaleTimeString('ru',{timeZone:'Europe/Moscow',hour:'2-digit',minute:'2-digit'}):'';
   }
   function showDay(updated){
-    const rows=entries.filter(r=>r.day===day);
+    const rows=byDay(day);
     const keys=[['body','Ощущения'],['impulse','Первый порыв'],['note','Событие'],['wish','Желание'],['desire','Сила желания'],['fulfilled','Осуществилось'],['influence','Что повлияло'],['plan','Намерение'],['action','Действие'],['extent','Выполнено'],['insight','Наблюдение']];
     frame('day',dateText(day),`<div class="dj-heaven">${star(day)}${button('share','Сохранить звезду без записей','dj-outline')}</div>
       ${rows.map(r=>`<article class="dj-card" data-row="${Number(r.id)}"><h3>${r.mode==='moment'?'Один момент':'День целиком'}${entryTime(r)}</h3>${updated===r.id?'<small role="status">✓ Изменения сохранены</small>':''}
