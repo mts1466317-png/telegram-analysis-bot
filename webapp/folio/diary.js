@@ -274,7 +274,7 @@ window.diary = (() => {
     box.setAttribute('aria-label','Дневник осознанности');
     document.body.append(box);
     box.oncancel=e=>{e.preventDefault();back();};
-    box.onclose=()=>{finishBirth?.(false);clearTimeout(glanceTimer);cosmos.dispose();gratitude.clear();practice=null;insightOpen=[];light=null;stopObservation?.();box.remove();box=null;entries=[];mount(activeTab);};
+    box.onclose=()=>{trail=null;offered=[];finishBirth?.(false);clearTimeout(glanceTimer);cosmos.dispose();gratitude.clear();practice=null;insightOpen=[];light=null;stopObservation?.();box.remove();box=null;entries=[];mount(activeTab);};
     box.onclick=click;
     box.onpointermove=look;
     box.onpointerdown=look;
@@ -335,7 +335,7 @@ window.diary = (() => {
     const target=box.querySelector('.dj-savebar [role=status],main > [role=status]');
     if(target)target.textContent=s;
   };
-  const cosmos=window.diaryCosmos({travel,gratitude,byDay,dates,palette,button,dateText,star,home,sky,entries:()=>entries,month:()=>month,dialog:()=>box});
+  const cosmos=window.diaryCosmos({invitation,travel,gratitude,byDay,dates,palette,button,dateText,star,home,sky,entries:()=>entries,month:()=>month,dialog:()=>box});
   const school=window.emotionSchool?.({palette,key,dateKey,frame,button,home,sky,status});
   const seals=window.passportSeals({frame,button,home,sky,
     scroll:y=>y===undefined?box.scrollTop:(box.scrollTop=y),
@@ -537,6 +537,7 @@ window.diary = (() => {
     }
   });
   function home(){
+    trail=null;offered=[];
     // Enumerate existing keys once instead of probing two drafts per entry.
     let keys;
     try{keys=new Set(Object.keys(localStorage));}catch{}
@@ -1423,6 +1424,79 @@ window.diary = (() => {
     cache.set(month,html);
     return html;
   }
+  // Only day keys and the camera return point live in this session.
+  let trail=null,offered=[],promptIndex=0;
+  const guideName=()=>esc(companionName()||'Твой спутник');
+  function invitation(keys,friend){
+    offered=keys;
+    if(!keys.length)return '';
+    // Rotate the first suggestion each Moscow day. Never rank emotions.
+    const start=Math.floor(Date.parse(dateKey())/86400000)%keys.length;
+    offered=keys.slice(start).concat(keys.slice(0,start));
+    const label=dateText(offered[0],{day:'numeric',month:'long'})+
+      (offered[0].slice(0,4)===dateKey().slice(0,4)?'':' '+offered[0].slice(0,4)+' года');
+    return button('guideStart',(friend||companion('listen','#ffd38d'))+
+      `<span><b>${guideName()}</b><span>Вспомним ${label}?</span></span><i aria-hidden="true">›</i>`,'cx-invite');
+  }
+  function startTrail(){
+    if(!offered.length||page!=='sky')return;
+    trail={keys:offered,at:0,level:timeLevel,year:timeYear,month,scroll:box.scrollTop,rows:entries};
+    visit(0);
+  }
+  function visit(at){
+    if(!trail?.keys[at])return;
+    trail.at=at;
+    day=trail.keys[at];previous='sky';
+    showDay();
+  }
+  function leaveTrail(){
+    const saved=trail;
+    trail=null;
+    month=saved.month;
+    travel(saved.level,saved.year);
+    box.scrollTop=saved.scroll;
+    box.querySelector('.cx-invite')?.focus({preventScroll:true});
+  }
+  const moodPrompts=[
+    'Что для тебя было особенно важно в момент гнева?',
+    'Какая деталь того дня до сих пор вызывает улыбку?',
+    'Чего тебе хотелось в тот момент печали?',
+    'Что могло бы дать тебе опору в тот момент страха?',
+    'Что в тот день оказалось для тебя неожиданным?',
+    'От чего тебе тогда хотелось отдалиться?',
+    'Как ты ощущал покой в теле в тот день?'
+  ];
+  function guideMood(rows){
+    const moods=rows.flatMap(r=>r.emotions);
+    return moods.find(e=>e.id===cosmos.focusMood())||moods[0];
+  }
+  function guideQuestions(rows){
+    const list=[];
+    const topic=cosmos.topic();
+    if(topic)list.push(topic);
+    const mood=guideMood(rows);
+    if(mood&&moodPrompts[mood.id])list.push(moodPrompts[mood.id]);
+    if(gratitude.noteFor(day)||!rows.length)list.push('За что в том дне ты благодарен и сейчас?');
+    if(rows.some(r=>r.emotions.some(e=>e.tones?.length)))list.push('Какой оттенок этого чувства ты замечаешь сейчас?');
+    if(rows.some(r=>r.wish))list.push('Что в том желании до сих пор для тебя важно?');
+    if(rows.some(r=>needText(r)))list.push('Как ты сейчас заботишься об этой потребности?');
+    if(rows.some(r=>r.action))list.push('Что побудило тебя тогда так поступить?');
+    if(rows.some(r=>r.insight))list.push('Что ты добавил бы сегодня к тому наблюдению?');
+    return list.concat('Что ты замечаешь в себе, когда возвращаешься в этот день?','Что из этого дня хочется взять с собой?');
+  }
+  function witness(rows){
+    const e=guideMood(rows);
+    const tone=e?palette[e.id]?.[1]:'#8eeed4';
+    const face=companion(e?.id===6?'still':e?.id===1?'bright':'listen',tone,e?.power,0,e?.id??null);
+    const progress=trail&&trail.keys.length<=12?(' · '+(trail.at+1)+' из '+trail.keys.length):'';
+    promptIndex=0;
+    return `<section class="cx-witness" style="--guide:${tone}">
+      <div>${face}<div><b>${guideName()}${progress}</b>
+      <p role="status" aria-live="polite">${guideQuestions(rows)[0]}</p></div></div>
+      <div class="cx-walk">${button('guideAsk','Другой вопрос')}
+      ${trail?.at?button('guidePrev','‹ Назад'):''}
+      ${trail?trail.at+1<trail.keys.length?button('guideNext','Следующая звезда ›'):button('guideExit','К карте'):''}</div></section>`;
+  }
   let timeLevel='month',timeYear;
   function travel(level,year){
     const old=timeLevel;
@@ -1448,6 +1522,7 @@ window.diary = (() => {
         `<button type="button" data-do="time:${id}" aria-pressed="${timeLevel===id}">${label}</button>`).join('')+'</nav>';
   }
   function sky(){
+    trail=null;offered=[];
     timeLevel='month';
     const all=dates(entries), days=all.filter(d=>d.startsWith(month));
     const next=awards.find(([n])=>n>all.length);
@@ -1475,9 +1550,13 @@ window.diary = (() => {
   }
   function showDay(updated){
     const rows=byDay(day);
+    if(trail&&trail.rows!==entries){
+      // Edits may change the selected constellation. Rebuild on the next trip.
+      trail.keys=[day];trail.at=0;trail.rows=entries;
+    }
     const keys=[['body','Ощущения'],['impulse','Первый порыв'],['note','Событие'],['wish','Желание'],['desire','Сила желания'],['fulfilled','Осуществилось'],['influence','Что повлияло'],['plan','Намерение'],['action','Действие'],['extent','Выполнено'],['insight','Наблюдение']];
     frame('day',dateText(day),`<div class="dj-heaven">${star(day)}${button('share','Сохранить звезду без записей','dj-outline')}</div>
-      ${previous==='sky'?cosmos.reflection(day):''}
+      ${previous==='sky'?(trail?witness(rows):cosmos.reflection(day)||witness(rows)):''}
       ${gratitude.dayCard(day)}
       ${rows.map(r=>`<article class="dj-card" data-row="${Number(r.id)}"><h3>${r.mode==='moment'?'Один момент':'День целиком'}${entryTime(r)}</h3>${updated===r.id?'<small role="status">✓ Изменения сохранены</small>':''}
       ${r.emotions.length?'':'<p>Эмоция пока без названия</p>'}
@@ -1522,6 +1601,7 @@ window.diary = (() => {
   function back(){
     if(!box?.open)return false;
     if(finishBirth){finishBirth();return true;}
+    if(page==='day'&&trail){leaveTrail();return true;}
     if(page==='sky'&&timeLevel!=='month'){travel(timeLevel==='history'?'year':'month');return true;}
     if(seals.back(page))return true;
     if(journey.back(page))return true;
@@ -1562,6 +1642,18 @@ window.diary = (() => {
     if(finishBirth){
       if(a==='skipBirth')finishBirth();
       return;
+    }
+    if(a==='guideStart')return startTrail();
+    if(a==='guideAsk'){
+      const options=guideQuestions(byDay(day));
+      promptIndex=(promptIndex+1)%options.length;
+      box.querySelector('.cx-witness p').textContent=options[promptIndex];
+      return;
+    }
+    if(trail&&page==='day'){
+      if(a==='guideNext')return visit(trail.at+1);
+      if(a==='guidePrev')return visit(trail.at-1);
+      if(a==='guideExit'||a==='sky')return leaveTrail();
     }
     if(cosmos.handle(a,v,page))return;
     if(seals.handle(a,v,page))return;
@@ -1691,7 +1783,7 @@ window.diary = (() => {
       if(draft&&!confirm('Заменить незавершённую запись новой?'))return;
       return start(a==='again'?'moment':a);
     }
-    if(a==='today'||a==='date'){previous=page;day=v||(page==='done'?day:dateKey());return showDay();}
+    if(a==='today'||a==='date'){trail=null;previous=page;day=v||(page==='done'?day:dateKey());return showDay();}
     if(a==='explore'){
       if(draft&&!confirm('Заменить незавершённую запись новой?'))return;
       const row=entries.find(r=>r.id===i);
@@ -1708,7 +1800,7 @@ window.diary = (() => {
       inquiry.clear(i);
       clearReturn(i);
       if(draft?.id===i)discard();
-      return entries.some(r=>r.day===day)?showDay():previous==='insights'?insights(true):sky();
+      return entries.some(r=>r.day===day)?showDay():trail?leaveTrail():previous==='insights'?insights(true):sky();
     }
     if(a==='next'||a==='skip'||a==='quick'){
       if(!draft.emotions.length&&!draft.body)return status('Выбери эмоцию или покой.');

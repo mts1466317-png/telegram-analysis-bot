@@ -53,7 +53,8 @@ def check_speed(p,errors):
                           ('passport','[data-tab=passport]'),('return','[data-tab=today]'),
                           ('wheel','#tab-panel .dj-invite'),('sky','[data-do="cxNav:1"]'),
                           ('year','[data-do="time:year"]'),('history','[data-do="time:history"]'),('month','[data-do="time:month"]'),
-                          ('day','.dj-map button'),('back','[data-do="back"]')]:
+                          ('day','.dj-map button'),('back','[data-do="back"]'),
+                          ('guide','[data-do="guideStart"]'),('next star','[data-do="guideNext"]')]:
         p.wait_for_selector(selector)
         result=p.evaluate("""s=>new Promise(resolve=>{
             const times=[],el=document.querySelector(s);
@@ -77,6 +78,7 @@ def check_speed(p,errors):
         print(name,result,flush=True)
         assert not errors,errors
         assert not p.locator('.leaf-turn').count()
+    p.click('[data-do=back]')
     assert p.locator('#journal .dj-map').evaluate('m=>m.clientHeight===m.parentNode.clientHeight&&m.clientHeight>0')
 
 
@@ -968,6 +970,48 @@ def check_cosmos(p,click,errors):
     click('back')
     assert p.locator('.dj-map button').count()==6
     assert p.inner_text('.cx-tools button:nth-child(2)')=='150%'
+    assert not errors,errors
+    p.evaluate("localStorage.setItem('soul-journal:v1:123:name','Люцик <b>')")
+    click('time:history')
+    assert 'Люцик <b>' in p.inner_text('.cx-invite')
+    click('guideStart')
+    assert '1 из 6' in p.inner_text('.cx-witness')
+    first=p.inner_text('#journal h2')
+    q=p.inner_text('.cx-witness p')
+    click('guideAsk')
+    assert q!=p.inner_text('.cx-witness p')
+    click('guideNext')
+    assert first!=p.inner_text('#journal h2')
+    click('guidePrev')
+    assert first==p.inner_text('#journal h2')
+    click('back')
+    assert p.locator('.cx-years').is_visible()
+    click('time:month')
+    assert p.inner_text('.cx-tools button:nth-child(2)')=='150%'
+    click('guideStart')
+    click('back')
+    assert p.locator('.dj-map button').count()==6
+    click('cxClear')
+    click('month:2026-04')
+    click('guideStart')
+    assert 'свет' in p.inner_text('.gt-day')
+    assert not p.locator('[data-do="guideNext"]').count()
+    click('guideExit')
+    assert p.locator('.cx-invite').is_visible()
+    assert not errors,errors
+    click('month:2026-05')
+    click('time:year')
+    click('guideStart')
+    click('back')
+    assert p.locator('.cx-epochs button').count()==12
+    click('month:2026-05')
+    prompts=set()
+    for mood in range(7):
+        click('date:2026-05-%02d'%(mood+1))
+        assert p.locator('.cx-witness .dj-friend').get_attribute('data-mood')==str(mood)
+        prompts.add(p.inner_text('.cx-witness p'))
+        click('back')
+    assert len(prompts)==7
     assert not errors,errors
 
 

@@ -52,7 +52,7 @@
     return;
   }
   const source=document.currentScript?.src;
-window.diaryCosmos=({travel,gratitude,byDay,dates,palette,button,dateText,star,home,sky,entries,month,dialog})=>{
+window.diaryCosmos=({invitation,travel,gratitude,byDay,dates,palette,button,dateText,star,home,sky,entries,month,dialog})=>{
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
 
   // Baked from the original renderer: 360x720 sky, then seven 112px planets.
@@ -598,7 +598,7 @@ window.diaryCosmos=({travel,gratitude,byDay,dates,palette,button,dateText,star,h
   }
   function overview(days,year,years,current,friend){
     const history=!year,groups=new Map(),thanks=new Set(gratitude.sealDates());
-    let count=0;
+    const matches=[];
     for(const d of new Set([...days,...thanks])){
       if(year&&!d.startsWith(year))continue;
       const rows=byDay(d),test=themes[theme]?.[4];
@@ -608,8 +608,9 @@ window.diaryCosmos=({travel,gratitude,byDay,dates,palette,button,dateText,star,h
       if(!groups.has(id))groups.set(id,[]);
       const emotion=rows.find(r=>r.emotions.length)?.emotions[0];
       const color=themes[theme]?.[1]||palette[lens]?.[1]||palette[emotion?.id]?.[1]||'#ffe09a';
-      groups.get(id).push({color});count++;
+      groups.get(id).push({color});matches.push(d);
     }
+    const count=matches.length;
     const keys=history?[...years].reverse():Array.from({length:12},(_,i)=>year+'-'+String(i+1).padStart(2,'0'));
     const label=themes[theme]?.[0]||palette[lens]?.[0];
     const i=years.indexOf(year);
@@ -623,7 +624,8 @@ window.diaryCosmos=({travel,gratitude,byDay,dates,palette,button,dateText,star,h
     }).join('');
     return `<div class="cx-time">
       <div class="dj-month">${history?'Вся история':arrow(years[i-1],'Предыдущий год','‹')+year+arrow(years[i+1],'Следующий год','›')}</div>
-      <div class="cx-guide">${friend}<div><b>${label||'Все дни'} · ${count}</b>
+      ${invitation(matches.sort(),friend)}
+      <div class="cx-guide">${count?'':friend}<div><b>${label||'Все дни'} · ${count}</b>
       ${count?'Одна точка — один день. Выбери '+(history?'год':'месяц')+', чтобы приблизиться.':label?'За этот период совпадений пока нет.':'Здесь появятся дни с записями и благодарностями.'}</div></div>
       ${label?button('timeClear','Показать все дни','dj-outline'):''}
       <div class="cx-epochs${history?' cx-years':''}">${cards}</div></div>`;
@@ -650,7 +652,8 @@ window.diaryCosmos=({travel,gratitude,byDay,dates,palette,button,dateText,star,h
       ${button('cxView',mode==='stars'?'Список дней':'Карта звёзд')}</div>`;
     const note=`<small class="cx-total">Дней на карте · ${visible.length} из ${days.length}</small>`;
     if(!visible.length)return theme>=0?patterns(data)+button('cxClear','Показать все дни','dj-outline'):controls+button('cxClear','Показать все дни','dj-outline');
-    if(mode==='list')return controls+note+'<div class="cx-list">'+visible.slice().reverse().map(({d,moods,count})=>
+    const lead=invitation(visible.map(item=>item.d));
+    if(mode==='list')return controls+lead+note+'<div class="cx-list">'+visible.slice().reverse().map(({d,moods,count})=>
       button('date:'+d,star(d)+'<span>'+dateText(d,{day:'numeric',month:'long'})+'<small>'+(moods.map(i=>palette[i][0]).join(' · ')||(count?'Через тело':'Благодарность'))+' · Записей '+count+'</small></span>›')).join('')+'</div>';
     const n=data.length,cols=n<=3?n:n<=9?3:n<=16?4:5,rows=Math.ceil(n/cols);
     const height=Math.max(306,rows*64+16);
@@ -677,7 +680,7 @@ window.diaryCosmos=({travel,gratitude,byDay,dates,palette,button,dateText,star,h
         if(!visible.includes(item))return `<i class="cx-muted" style="${style}"></i>`;
         return `<button data-do="date:${d}" style="${style}" aria-label="${dateText(d)}, ${moods.map(i=>palette[i][0]).join(', ')||(count?'Через тело':'Благодарность')}. Записей ${count}">${star(d)}<span>${d.slice(-2)}</span></button>`;
       }).join('')}</div></div>`;
-    return controls+galaxy(chartWindow,n>9?'cx-dense':'')+`
+    return controls+lead+galaxy(chartWindow,n>9?'cx-dense':'')+`
       <div class="cx-tools">${button('cxZoom:-1','−')}${button('cxZoom:0','100%')}${button('cxZoom:1','+')}</div>
       ${note}<p class="dj-hint">Коснись звезды, чтобы открыть день. ${touch?'Разведи два пальца и двигай карту.':'Ctrl + колесо мыши — масштаб. Перетаскивай карту мышью.'} Нажми на процент для сброса.</p>`;
   }
@@ -959,6 +962,6 @@ window.diaryCosmos=({travel,gratitude,byDay,dates,palette,button,dateText,star,h
     }else return false;
     return true;
   }
-  return {overview,reflection,prepare,dispose,depart,decorate,illuminate,handle,chart,parallax,reset};
+  return {topic:()=>themes[theme]?.[3],focusMood:()=>lens>=0?lens:theme===0?1:theme===1?3:-1,overview,reflection,prepare,dispose,depart,decorate,illuminate,handle,chart,parallax,reset};
 };
 })();

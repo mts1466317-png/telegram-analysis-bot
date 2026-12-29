@@ -400,3 +400,25 @@ html[data-effects=light] #journal .ow-node .ow-globe{box-shadow:0 0 12px color-m
 #journal .cx-time .dj-month{text-transform:none}
 .cx-epochs:not(.cx-years) svg{width:min(100%,clamp(62px,9.4dvh,98px))}
 @media(max-height:870px){.cx-epochs:not(.cx-years){row-gap:3px}}
+
+/* The guide belongs to the sky and follows the active selection. */
+#journal .cx-invite,#journal .cx-witness{
+  max-width:420px;width:100%;margin:10px auto;color:#e8efff;text-align:left;
+  background:radial-gradient(ellipse at 16% 48%,#754e933b,transparent 65%),linear-gradient(100deg,#142044aa,#19284466);
+  border:1px solid #b9cdf83d;border-radius:32px 15px 32px 15px;
+  font:14px/1.4 Onest,sans-serif;overflow-wrap:anywhere
+}
+#journal .cx-invite,.cx-witness>div{display:flex;align-items:center;gap:10px}
+#journal .cx-invite{padding:6px 15px 6px 7px;cursor:pointer;min-height:66px}
+#journal .cx-invite i{margin-left:auto;font:28px Georgia;color:#ffdd99}
+#journal :is(.cx-witness,.cx-invite) b{display:block;color:var(--guide,#ffe1a1);font-size:14px;letter-spacing:.02em}
+#journal :is(.cx-witness,.cx-invite) .dj-friend{width:64px;margin:0;flex:none}
+#journal .cx-witness{padding:12px 12px 6px;margin:18px auto}
+#journal .cx-witness p{margin:4px 0;font:16px/1.4 Onest,sans-serif;color:#f4f4ff}
+#journal .cx-walk{justify-content:center;flex-wrap:wrap;gap:0 12px;margin-top:8px;border-top:1px solid #b9cdf830}
+#journal .cx-walk button{min-height:44px;font:500 14px Onest,sans-serif;padding:0 4px;background:none;border:0;color:#c7e1ff;cursor:pointer}
+#journal .cx-walk button:last-child{color:#ffdd99}
+#journal .cx-invite:active{background-color:#383553}
+#journal .cx-time .cx-invite+.cx-guide{font-size:13px;text-align:center}
+/* At 64px only the face, wings and gentle float need motion. */
+#journal :is(.cx-invite,.cx-witness) :is(.sp-spark,.sp-breathe,.sp-crown){animation:none;opacity:.78}
