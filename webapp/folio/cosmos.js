@@ -52,7 +52,7 @@
     return;
   }
   const source=document.currentScript?.src;
-window.diaryCosmos=({byDay,dates,palette,button,dateText,star,home,sky,entries,month,dialog})=>{
+window.diaryCosmos=({gratitude,byDay,dates,palette,button,dateText,star,home,sky,entries,month,dialog})=>{
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
 
   // Baked from the original renderer: 360x720 sky, then seven 112px planets.
@@ -490,7 +490,7 @@ window.diaryCosmos=({byDay,dates,palette,button,dateText,star,home,sky,entries,m
     space.style.transform='translate3d('+((e.clientX-b.left)/b.width-.5)*-16+'px,'+((e.clientY-b.top)/b.height-.5)*-12+'px,0)';
   }
   let lens=-1,mode='stars',scale=1,viewMonth,offset={x:0,y:0};
-  function reset(){lens=-1;mode='stars';scale=1;offset={x:0,y:0};}
+  function reset(){theme=-1;lens=-1;mode='stars';scale=1;offset={x:0,y:0};}
   // Rasterize the galaxy once, in short strips. Only the layer transforms
   // move afterwards, even when the chart contains a full month of entries.
   let disk,nearStars;
@@ -558,22 +558,51 @@ window.diaryCosmos=({byDay,dates,palette,button,dateText,star,home,sky,entries,m
       <div class="cx-depth" aria-hidden="true"><div class="cx-camera"><div class="cx-disk"></div><div class="cx-near"></div></div></div>
       ${content}</div>`;
   }
+  // Atlas §4.3.2. Show recorded observations without inferring a cause or outcome.
+  const themes=[
+    ['Радость','#ffdc80','В записях отмечена радость.','Что приносило тебе радость?',r=>r.emotions.some(e=>e.id===1)],
+    ['Шаг со страхом','#d1adff','В одной записи есть и страх, и действие.','Как страх повлиял на твоё действие?',r=>r.emotions.some(e=>e.id===3)&&!!r.action?.trim()],
+    ['Познание себя','#8ce6ff','Сохранено наблюдение о себе.','Что ты замечаешь в себе снова?',r=>!!r.insight?.trim()||r.emotions.some(e=>e.observation?.completed||e.observation?.note?.trim())],
+    ['Желания сбылись','#ffae94','Исполнение желания отмечено на 10 из 10.','Что помогло желанию осуществиться?',r=>Number(r.fulfilled)===10],
+    ['Благодарность','#86eed0','Отмечена практика благодарности.','Что особенно хочется запомнить?']
+  ];
+  let theme=-1;
+  function patterns(data){
+    const counts=themes.map((_,i)=>data.filter(item=>item.tags.includes(i)).length);
+    const current=themes[theme];
+    const art='<svg viewBox="0 0 42 24" aria-hidden="true"><path d="M3 15L14 5L24 18L37 6" fill="none" stroke="currentColor"/><path d="M14 0L15 4L20 5L15 6L14 11L13 6L8 5L13 4Z"/><circle cx="3" cy="15" r="2"/><circle cx="24" cy="18" r="3"/><circle cx="37" cy="6" r="2"/></svg>';
+    return `<section class="cx-patterns" style="--thread:${current?.[1]||'#ffdb93'}">
+      <button type="button" data-do="cxThemes" aria-expanded="false">${art}${current?.[0]||'Созвездия месяца'}<span>+</span></button>
+      <div class="cx-choices" hidden>${[['Все дни','#ffe4be'],...themes].map(([name,color],j)=>
+        `<button type="button" data-do="cxTheme:${j-1}" aria-pressed="${theme===j-1}" style="--hue:${color}">${name}<b>${j?counts[j-1]:data.length}</b></button>`).join('')}</div>
+      ${current?`<p role="status">${counts[theme]?'✦ '+counts[theme]+'　':'Пока нет таких дней. '}${current[2]}${counts[theme]===1?' Линия появится со второй звездой.':''}</p>`:''}</section>`;
+  }
+  function reflection(d){
+    const t=themes[theme];
+    return t&&month()===d.slice(0,7)&&(t[4]?byDay(d).some(t[4]):gratitude.sealDates().includes(d))
+      ?`<aside class="cx-reflection" style="--thread:${t[1]}"><b>✧　${t[0]}</b>${t[3]}</aside>`:'';
+  }
   function chart(days){
     if(month()!==viewMonth){reset();viewMonth=month();}
+    const thanks=new Set(gratitude.sealDates().filter(d=>d.startsWith(month())));
+    if(thanks.size)days=[...new Set([...days,...thanks])].sort();
     const data=days.map(d=>{
       const rows=byDay(d),moods=[...new Set(rows.flatMap(r=>r.emotions.map(e=>e.id)))];
-      return {d,moods,count:rows.length,color:palette[moods[0]]?.[1]||'#f9d08d'};
+      const tags=[];
+      themes.forEach((t,i)=>{if(t[4]?rows.some(t[4]):thanks.has(d))tags.push(i);});
+      return {d,moods,tags,count:rows.length,color:palette[moods[0]]?.[1]||'#f9d08d'};
     });
-    const visible=data.filter(r=>lens===-1||r.moods.includes(lens));
+    const visible=data.filter(r=>theme>=0?r.tags.includes(theme):lens===-1||r.moods.includes(lens));
     if(!days.length)return `<div class="cx-empty">${galaxy('','cx-new')}<h3>Здесь зажгутся твои звёзды</h3>
       <p>Один день с записью — одна звезда. Её лучи окрашены в цвета твоих эмоций.</p>${button('home','Записать момент','dj-gold')}</div>`;
     const options=palette.map(([name],i)=>data.some(r=>r.moods.includes(i))?'<option value="'+i+'" '+(lens===i?'selected':'')+'>'+name+'</option>':'').join('');
-    const controls=`<div class="cx-filters"><select aria-label="Эмоция на карте"><option value="-1">Все эмоции</option>${options}</select>
+    const picker=theme>=0?button('cxClear','Все дни'):`<select aria-label="Эмоция на карте"><option value="-1">Все эмоции</option>${options}</select>`;
+    const controls=patterns(data)+`<div class="cx-filters">${picker}
       ${button('cxView',mode==='stars'?'Список дней':'Карта звёзд')}</div>`;
     const note=`<small class="cx-total">Дней на карте · ${visible.length} из ${days.length}</small>`;
-    if(!visible.length)return controls+button('cxClear','Показать все дни','dj-outline');
+    if(!visible.length)return theme>=0?patterns(data)+button('cxClear','Показать все дни','dj-outline'):controls+button('cxClear','Показать все дни','dj-outline');
     if(mode==='list')return controls+note+'<div class="cx-list">'+visible.slice().reverse().map(({d,moods,count})=>
-      button('date:'+d,star(d)+'<span>'+dateText(d,{day:'numeric',month:'long'})+'<small>'+(moods.map(i=>palette[i][0]).join(' · ')||'Через тело')+' · Записей '+count+'</small></span>›')).join('')+'</div>';
+      button('date:'+d,star(d)+'<span>'+dateText(d,{day:'numeric',month:'long'})+'<small>'+(moods.map(i=>palette[i][0]).join(' · ')||(count?'Через тело':'Благодарность'))+' · Записей '+count+'</small></span>›')).join('')+'</div>';
     const n=data.length,cols=n<=3?n:n<=9?3:n<=16?4:5,rows=Math.ceil(n/cols);
     const height=Math.max(306,rows*64+16);
     const points=data.map(({d},i)=>{
@@ -590,13 +619,14 @@ window.diaryCosmos=({byDay,dates,palette,button,dateText,star,home,sky,entries,m
       const y=height/2+(row-(rows-1)/2)*Math.min(110,(height-80)/(rows-1||1))+(rand()-.5)*(rows>=4?14:16);
       return {x,y};
     });
-    const lines=data.slice(0,-1).map((_,i)=>`<line x1="${points[i].x}" y1="${points[i].y}" x2="${points[i+1].x}" y2="${points[i+1].y}" vector-effect="non-scaling-stroke"/>`).join('');
+    const path=visible.map(item=>points[data.indexOf(item)]);
+    const lines=path.slice(0,-1).map((_,i)=>`<line x1="${path[i].x}" y1="${path[i].y}" x2="${path[i+1].x}" y2="${path[i+1].y}" vector-effect="non-scaling-stroke"/>`).join('');
     const chartWindow=`<div class="cx-window" style="--chart:${height}px">
-      <div class="dj-map" data-days="${n}"><svg viewBox="0 0 100 ${height}" preserveAspectRatio="none" aria-hidden="true" stroke="#ffe2a468" stroke-width="1" stroke-dasharray="3 3">${lines}</svg>
+      <div class="dj-map" data-days="${n}"><svg viewBox="0 0 100 ${height}" preserveAspectRatio="none" aria-hidden="true" stroke="${themes[theme]?.[1]||'#ffe2a468'}" stroke-width="${theme<0?1:1.6}" stroke-dasharray="${theme<0?'3 3':'none'}" >${lines}</svg>
       ${data.map((item,i)=>{const {x,y}=points[i],{d,moods,count,color}=item;
         const style=`left:${x}%;top:${100*y/height}%;--shine:${color};--lag:-${i*.37}s`;
         if(!visible.includes(item))return `<i class="cx-muted" style="${style}"></i>`;
-        return `<button data-do="date:${d}" style="${style}" aria-label="${dateText(d)}, ${moods.map(i=>palette[i][0]).join(', ')||'Через тело'}. Записей ${count}">${star(d)}<span>${d.slice(-2)}</span></button>`;
+        return `<button data-do="date:${d}" style="${style}" aria-label="${dateText(d)}, ${moods.map(i=>palette[i][0]).join(', ')||(count?'Через тело':'Благодарность')}. Записей ${count}">${star(d)}<span>${d.slice(-2)}</span></button>`;
       }).join('')}</div></div>`;
     return controls+galaxy(chartWindow,n>9?'cx-dense':'')+`
       <div class="cx-tools">${button('cxZoom:-1','−')}${button('cxZoom:0','100%')}${button('cxZoom:1','+')}</div>
@@ -604,7 +634,7 @@ window.diaryCosmos=({byDay,dates,palette,button,dateText,star,home,sky,entries,m
   }
   function bindChart(){
     const box=dialog(),select=box.querySelector('.cx-filters select');
-    if(select)select.onchange=()=>{lens=Number(select.value);sky();};
+    if(select)select.onchange=()=>{theme=-1;lens=Number(select.value);sky();};
     const host=box.querySelector('.cx-galaxy');
     if(!host)return;
     mountGalaxy(host);
@@ -839,7 +869,20 @@ window.diaryCosmos=({byDay,dates,palette,button,dateText,star,home,sky,entries,m
   }
   function handle(a,v,page){
     if(a==='cxZoom')return true;
-    if(a==='cxClear'){lens=-1;sky();}
+    if(a==='cxThemes'||a==='cxTheme'){
+      if(a==='cxThemes'){
+        const toggle=dialog().querySelector('[data-do="cxThemes"]');
+        const menu=toggle.nextElementSibling;
+        menu.hidden=!menu.hidden;
+        toggle.setAttribute('aria-expanded',String(!menu.hidden));
+        toggle.querySelector('span').textContent=menu.hidden?'+':'−';
+        return true;
+      }
+      theme=Number(v);lens=-1;
+      sky();
+      dialog().querySelector('[data-do="cxThemes"]')?.focus({preventScroll:true});
+    }
+    else if(a==='cxClear'){theme=lens=-1;sky();}
     else if(a==='cxView'){mode=mode==='stars'?'list':'stars';sky();}
     else if(a==='cxNav'){
       if(v==='1'){if(page==='sky')reset();sky();}
@@ -852,6 +895,6 @@ window.diaryCosmos=({byDay,dates,palette,button,dateText,star,home,sky,entries,m
     }else return false;
     return true;
   }
-  return {prepare,dispose,depart,decorate,illuminate,handle,chart,parallax,reset};
+  return {reflection,prepare,dispose,depart,decorate,illuminate,handle,chart,parallax,reset};
 };
 })();

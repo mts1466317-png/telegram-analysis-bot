@@ -335,7 +335,7 @@ window.diary = (() => {
     const target=box.querySelector('.dj-savebar [role=status],main > [role=status]');
     if(target)target.textContent=s;
   };
-  const cosmos=window.diaryCosmos({byDay,dates,palette,button,dateText,star,home,sky,entries:()=>entries,month:()=>month,dialog:()=>box});
+  const cosmos=window.diaryCosmos({gratitude,byDay,dates,palette,button,dateText,star,home,sky,entries:()=>entries,month:()=>month,dialog:()=>box});
   const school=window.emotionSchool?.({palette,key,dateKey,frame,button,home,sky,status});
   const seals=window.passportSeals({frame,button,home,sky,
     scroll:y=>y===undefined?box.scrollTop:(box.scrollTop=y),
@@ -1452,6 +1452,8 @@ window.diary = (() => {
     const rows=byDay(day);
     const keys=[['body','Ощущения'],['impulse','Первый порыв'],['note','Событие'],['wish','Желание'],['desire','Сила желания'],['fulfilled','Осуществилось'],['influence','Что повлияло'],['plan','Намерение'],['action','Действие'],['extent','Выполнено'],['insight','Наблюдение']];
     frame('day',dateText(day),`<div class="dj-heaven">${star(day)}${button('share','Сохранить звезду без записей','dj-outline')}</div>
+      ${previous==='sky'?cosmos.reflection(day):''}
+      ${gratitude.dayCard(day)}
       ${rows.map(r=>`<article class="dj-card" data-row="${Number(r.id)}"><h3>${r.mode==='moment'?'Один момент':'День целиком'}${entryTime(r)}</h3>${updated===r.id?'<small role="status">✓ Изменения сохранены</small>':''}
       ${r.emotions.length?'':'<p>Эмоция пока без названия</p>'}
       ${r.emotions.map(e=>`<p><b>${emotion(e)[0]} · ${e.power}/10</b> ${e.tones.map(i=>emotion(e)[i+2]+(e.ratings?.[i]?' ('+Number(e.ratings[i])+'/10)':'')).join(', ')}</p>`).join('')}

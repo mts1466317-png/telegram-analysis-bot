@@ -129,5 +129,11 @@ window.gratitudeGuide=({key,dateKey,dateText,frame,button,esc,companion,home,sky
     return true;
   }
   function clear(){base=null;note='';fromArchive=false;}
-  return {sealDates:()=>days(load()),link,archiveLink,months,handle,back,open,clear,noteFor:d=>load()?.[d]?.note};
+  function dayCard(day){
+    const item=load()?.[day],prompt=prompts[item?.id];
+    if(!prompt)return '';
+    return `<article class="dj-card gt-day"><h3>Благодарность · ${prompt[0]}</h3>
+      <p>${esc(item.note||prompt[1])}</p></article>`;
+  }
+  return {dayCard,sealDates:()=>days(load()),link,archiveLink,months,handle,back,open,clear,noteFor:d=>load()?.[d]?.note};
 };

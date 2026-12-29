@@ -900,6 +900,47 @@ def check_cosmos(p,click,errors):
     p.select_option('.cx-filters select','-1')
     assert p.locator('.cx-list button').count()==31
     assert not errors,errors
+    # Multiple observations on one day count once. Fear and action must
+    # occur in the same record. A gratitude-only day is also navigable.
+    p.evaluate("""()=>{
+      const key='soul-journal:v1:123';
+      const rows=JSON.parse(localStorage.getItem(key));
+      rows[3].action='позвонил';
+      rows[4].insight='заметил';
+      rows[6].fulfilled=10;
+      rows.push({...rows[1],id:52},{...rows[1],id:53,day:rows[10].day,action:'шаг'});
+      localStorage.setItem(key,JSON.stringify(rows));
+      localStorage.setItem(key+':gratitude-v1',JSON.stringify({'2026-05-03':{id:1,note:'тепло'},'2026-04-10':{id:0,note:'свет'}}));
+    }""")
+    p.reload()
+    p.click('#tab-panel .dj-invite')
+    click('cxNav:1')
+    click('month:2026-05')
+    for theme,n in enumerate([6,1,1,1,1]):
+        click('cxThemes')
+        click('cxTheme:'+str(theme))
+        assert p.locator('.dj-map button').count()==n,(theme,n)
+        assert p.locator('.dj-map line').count()==n-1
+        if theme==0:
+            click('cxView')
+            assert p.locator('.cx-list button').count()==n
+            click('cxView')
+            click('date:2026-05-02')
+            assert 'Радость' in p.inner_text('.cx-reflection')
+            click('back')
+            assert p.locator('.dj-map button').count()==n
+    click('date:2026-05-03')
+    assert 'тепло' in p.inner_text('.gt-day')
+    click('back')
+    click('month:2026-04')
+    click('date:2026-04-10')
+    assert 'свет' in p.inner_text('.gt-day')
+    click('back')
+    click('cxThemes')
+    click('cxTheme:0')
+    click('cxClear')
+    assert p.locator('.dj-map button').count()==1
+    assert not errors,errors
 
 
 def check_seals(p,click,errors):
