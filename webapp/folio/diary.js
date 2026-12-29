@@ -1484,8 +1484,25 @@ window.diary = (() => {
         const dest=globe.getBoundingClientRect();
         const x=source.left-dest.left+(source.width-dest.width)/2;
         const y=source.top-dest.top+(source.height-dest.height)/2;
-        globe.animate?.([{transform:'translate('+x+'px,'+y+'px) scale(.56)'},{transform:'none'}],
-          {duration:440,easing:'cubic-bezier(.2,.7,.22,1)'});
+        const scale=Number(globe.closest('.ow-dial').style.getPropertyValue('--scale'))||1;
+        const launch='translate('+x/scale+'px,'+y/scale+'px) scale('+source.width/dest.width+')';
+        globe.animate([{transform:launch},{transform:'scale(1.17)',offset:.76},{transform:'none'}],
+          {duration:550,easing:'cubic-bezier(.22,.72,.28,1)'});
+        const art=box.querySelector('.ow-lines');
+        art.animate([{transform:'scale(.66)',opacity:.3},{transform:'scale(1)',opacity:1}],{duration:520});
+        const bounds=box.getBoundingClientRect();
+        for(let i=0;i<16;i++){
+          const dust=document.createElement('i'),angle=i*2.4,r=38+(i%5)*12;
+          dust.className='or-speck';dust.setAttribute('aria-hidden','true');
+          dust.style.left=dest.left+dest.width/2-bounds.left+'px';
+          dust.style.top=dest.top+dest.height/2-bounds.top+box.scrollTop+'px';
+          box.querySelector('.dj-sheet').append(dust);
+          const effect=dust.animate([
+            {opacity:0,transform:'translate('+(x+Math.cos(angle)*r)+'px,'+(y+Math.sin(angle)*r)+'px)'},
+            {opacity:1,offset:.3},{opacity:0,transform:'translate(0,0) scale(.25)'}
+          ],{duration:470,delay:i*6,fill:'backwards'});
+          effect.onfinish=()=>dust.remove();
+        }
         box.querySelector('.ow-space').classList.add('ow-enter');
       }
     }

@@ -579,6 +579,26 @@ def check_cosmos(p,click,errors):
     p.wait_for_function("""()=>document.querySelector('.ow-node canvas')
         .getContext('2d').getImageData(56,56,1,1).data[3]>0""")
     assert p.locator('.cx-stage.cx-light').count()==1
+    globe=p.locator('.or-system [data-do="pick:0"] canvas')
+    first=globe.evaluate('el=>el.toDataURL()')
+    p.wait_for_timeout(310)
+    assert (first==globe.evaluate('el=>el.toDataURL()'))==(p.viewport_size['width']!=390)
+    rect=globe.bounding_box()
+    width=p.locator('.or-system').bounding_box()['width']
+    client=p.context.new_cdp_session(p)
+    for i in range(9):
+        point=dict(x=rect['x']+rect['width']/2+i*width/24,y=rect['y']+rect['height']/2)
+        client.send('Input.dispatchTouchEvent',{'type':'touchMove' if i else 'touchStart','touchPoints':[point]})
+    client.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]})
+    p.wait_for_timeout(300)
+    assert globe.bounding_box()['x']>rect['x']+width*.25
+    p.get_by_label('Повернуть планеты влево').click()
+    p.wait_for_timeout(300)
+    assert abs(globe.bounding_box()['x']-rect['x'])<2
+    click('pick:0')
+    assert p.locator('.ow-zoom .ow-node').count()==5
+    assert p.locator('.ow-dial canvas').count()==1
+    click('back')
     click('ground')
     assert p.locator('#journal').get_attribute('data-sky')=='ground'
     click('prExit')

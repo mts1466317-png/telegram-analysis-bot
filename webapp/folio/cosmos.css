@@ -282,3 +282,24 @@
 #journal .cx-light .cx-space,#journal .cx-light:before{transition:none}
 #journal:has(.cx-light) .dj-map .dj-star{animation:none}
 #journal:has(.cx-light) .ow-dial:active .ow-dust{animation-play-state:paused}
+
+/* The nodes remain native buttons. Only the six-planet wheel can spin. */
+.or-system{touch-action:pan-y pinch-zoom;user-select:none;-webkit-user-select:none;cursor:grab}
+.or-system.or-moving{cursor:grabbing}
+#journal .or-system .ow-globe{width:16cqw;height:16cqw}
+#journal .or-system .ow-node{filter:none}
+#journal .or-system .ow-node .ow-globe{filter:none}
+#journal .or-system .ow-globe:before{display:none}
+#journal .or-system .ow-label{font-size:clamp(12px,3.7cqw,16px);border-radius:10px}
+#journal .ow-dial .ow-globe canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:50%}
+#journal .or-system .ow-lines{filter:none}
+.or-speck{width:4px;height:4px;background:#fff4c3;box-shadow:0 0 7px #ffbe70;position:absolute;border-radius:50%;z-index:3;pointer-events:none}
+@media(prefers-reduced-motion:no-preference){
+  .or-system .ow-lines{animation:or-turn 96s linear infinite}
+  .or-system:not(.or-moving) .ow-node{transition:left .23s ease-out,top .23s ease-out}
+  @keyframes or-turn{to{transform:rotate(360deg)}}
+}
+#journal .or-turn{position:absolute;right:7%;top:1%;width:44px;height:44px;display:grid;place-items:center;color:#b8d5fc}
+#journal .or-turn:nth-last-child(2){right:auto;left:7%;transform:scaleX(-1)}
+#journal .or-turn svg{width:27px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+#journal .or-turn:active{color:white}

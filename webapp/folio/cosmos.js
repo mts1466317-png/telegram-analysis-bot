@@ -5,10 +5,10 @@ window.diaryCosmos=({palette,button,dateText,star,home,sky,entries,month,dialog}
   // Baked from the original renderer: 360x720 sky, then seven 112px planets.
   // Decode once. CSS gradients remain visible even if the sheet is offline.
   const touch=navigator.maxTouchPoints>0||matchMedia('(pointer:coarse)').matches;
-  let space,skyLayer,atlas;
+  let space,skyLayer,atlas,stopOrbit;
   function paintPlanets(){
     if(!stage||!atlas?.naturalWidth)return;
-    dialog().querySelectorAll('canvas[data-planet]').forEach(el=>{
+    dialog().querySelectorAll('.ow-zoom canvas[data-planet]').forEach(el=>{
       const i=Number(el.dataset.planet);
       el.getContext('2d')?.drawImage(atlas,i%3*112,720+Math.floor(i/3)*112,112,112,0,0,112,112);
     });
@@ -304,6 +304,7 @@ window.diaryCosmos=({palette,button,dateText,star,home,sky,entries,month,dialog}
     };
   }
   function dispose(){
+    stopOrbit?.();stopOrbit=null;window.emotionOrbits.reset();
     clearTimeout(warmup);stopDust?.();stopDust=null;stage=null;flight=null;
     if(space)space.style.transform='';
   }
@@ -330,6 +331,7 @@ window.diaryCosmos=({palette,button,dateText,star,home,sky,entries,month,dialog}
     },350);
   }
   function decorate(page,phase){
+    stopOrbit?.();
     skyStage();
     const sky=page==='step'?['orbit','desire','action'][phase]:page==='practice'?phase:
       page.startsWith('gt')?'dawn':page.startsWith('jr')?'path':
@@ -395,6 +397,7 @@ window.diaryCosmos=({palette,button,dateText,star,home,sky,entries,month,dialog}
       if(i===1||i===4)el.classList.add('cx-ring');
     });
     paintPlanets();
+    stopOrbit=window.emotionOrbits.mount(sheet,motion);
     if(entering&&!motion.matches&&sheet.animate){
       const first=sheet.querySelector('.ow-space,.pr-scene,.gt-card,.dj-birth,.jr-sky,.cx-window,.es-orbit,.ob-scene,.ps-large');
       const second=sheet.querySelector('.dj-modes,.cx-tools,.ps-grid,.dj-progress,main > .dj-gold');
