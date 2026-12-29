@@ -28,71 +28,82 @@ window.diary = (() => {
   const companionName=()=>{
     try{return localStorage.getItem(key()+':name')||'';}catch{return '';}
   };
-  function companion(state, tone='#ffbf55', level=4, days=0){
+  function companion(state,tone='#ffbf55',level=4,days=0,mood=null){
     const id='spirit'+(++spiritId);
     const paint=k=>'url(#'+id+k+')';
     const happy=['bright','reward','return'].includes(state);
-    const resting=state==='night'||state==='still';
+    const resting=state==='still'||mood===0;
     const strength=Math.min(10,Math.max(1,Number(level)||4));
-    const wing=`<g class="sp-wing" fill="${paint('feather')}" stroke="#c08136" stroke-width="1">
-      <path d="M79 83C54 82 24 70 8 26Q17 32 35 38C68 47 82 49 79 83Z"/>
-      <path d="M79 85C49 90 26 75 14 48C36 61 60 52 79 85Z"/>
-      <path d="M79 90C58 98 36 90 24 70C46 76 68 65 79 90Z"/>
-      <path d="M81 90Q66 110 40 88Q60 91 68 74Z"/>
-      <path d="M71 76Q58 56 28 45M70 82Q57 70 36 67M72 87Q60 82 48 83" fill="none" stroke="#b87a31" opacity=".7"/>
-      <path d="M73 80C40 67 52 49 37 45C63 48 81 54 81 74Z"/>
-      <path d="M77 89Q48 87 44 66Q54 72 63 70Z"/>
-    </g>`;
+    if(box?.open&&entries)days=dates(entries).length;
+    const stage=days>=90?3:days>=30?2:days>=7?1:0;
+    const pace=resting?5.6:mood===2?4.8:happy?2.2:3.9-strength*.12;
+    // Each plume has a curved shaft, a translucent vane and a warm leading edge.
+    const feathers=[
+      ['M81 81C44 79 12 57 4 18C32 43 65 23 81 81Z','M9 26Q35 55 73 68'],
+      ['M79 84Q27 91 8 46C35 58 60 42 79 84Z','M15 52Q39 70 71 74'],
+      ['M79 88Q41 105 18 69C38 74 68 57 79 88Z','M26 74Q43 85 70 82'],
+      ['M82 91Q57 115 33 87Q65 76 82 91Z','M42 89Q55 97 74 89'],
+      ['M79 76Q55 81 41 48Q76 47 79 76Z','M49 54L71 70'],
+      ['M82 87Q60 96 44 69Q72 66 82 87Z','M53 74L72 82']
+    ];
+    const wing=`<g transform="rotate(${happy?13:mood===2?-12:resting?-7:0} 76 75)">
+      <g class="sp-wing" stroke-linecap="round" stroke-linejoin="round">
+      ${feathers.map(([d,vein],i)=>`<path d="${d}" fill="${paint('plume')}" fill-opacity="${.84+i*.03}" stroke="#fff1bf" stroke-width="1.1"/>
+        <path d="${vein}" fill="none" stroke="#fff" stroke-width="1.35" opacity=".88"/>`).join('')}
+      ${stage>=2?'<path d="M5 19Q24 36 46 35M10 47Q20 51 42 52M19 69L45 69" stroke="#acffff" stroke-width="2.6" fill="none"/>':''}
+      </g></g>`;
     const eye=`<g class="sp-eye">
-      <ellipse rx="6.4" ry="9" fill="${paint('eye')}" stroke="#6e391e" stroke-width=".9"/>
-      <circle cx="-2" cy="-4" r="2.6" fill="#fff"/><circle cx="2.6" cy="2" r="1.25" fill="#fff6bd"/>
+      <ellipse rx="7.3" ry="10" fill="${paint('iris')}" stroke="#74383c" stroke-width=".85"/>
+      <g class="sp-pupil"><ellipse rx="5.3" ry="7.2" cy="-1.2" fill="#140f30"/>
+      <circle cx="-2" cy="-4.6" r="3.1" fill="white"/><circle cx="3" cy="2" r="1.4" fill="#ecffff"/></g>
     </g>`;
-    const spark=(x,y,s,i)=>`<g transform="translate(${x} ${y}) scale(${s})"><path class="sp-spark" style="animation-delay:-${i*.67}s" d="M0-10Q1-1 7 0Q1 1 0 10Q-1 1-7 0Q-1-1 0-10" fill="#fff3b7"/></g>`;
-    const points=[[30,25],[183,105],[65,22],[159,34],[42,110],[126,12],[14,86],[192,20],[74,115],[156,108],[101,11],[196,74]];
-    return `<svg viewBox="0 0 210 132" class="dj-friend sp-${state}" aria-hidden="true" style="--tint:${tone};--beat:${3.9-strength*.19}s">
+    const spark=(x,y,s,i)=>`<g transform="translate(${x} ${y}) scale(${s})"><path class="sp-spark" style="animation-delay:-${i*.57}s" d="M0-10Q1-1 7 0Q1 1 0 10Q-1 1-7 0Q-1-1 0-10" fill="${i%3?'#fff6c5':'#ccffff'}"/></g>`;
+    const points=[[31,21],[180,103],[62,29],[151,34],[41,110],[136,9],[13,85],[185,21],[74,116],[157,108],[75,9],[197,76]];
+    const smile=happy?'M95 85Q105 104 115 85Q105 87 95 85Z':mood===4?'M101 89a4 5 0 1 0 8 0a4 5 0 1 0-8 0':mood===2||mood===3?'M100 89Q105 86 110 89':'M98 87Q105 94 112 87';
+    return `<svg viewBox="0 0 210 132" class="dj-friend sp-${state}" data-stage="${stage}" data-mood="${mood??''}" aria-hidden="true" style="--tint:${tone};--beat:${pace}s;--warmth:${.45+strength*.05}">
       <defs>
-        <radialGradient id="${id}sun" cx=".44" cy=".33" r=".68">
-          <stop stop-color="#fffef2"/><stop offset=".57" stop-color="#ffe7a0"/>
-          <stop offset=".86" stop-color="#ffb54b"/><stop offset=".96" stop-color="#dc7225"/><stop offset="1" stop-color="#fff5a6"/>
+        <radialGradient id="${id}sun" cx=".42" cy=".29" r=".75">
+          <stop stop-color="#fff"/><stop offset=".32" stop-color="#fffbd9"/>
+          <stop offset=".64" stop-color="#ffd779"/><stop offset=".83" stop-color="#ff9746"/>
+          <stop offset=".94" stop-color="#b55551"/><stop offset="1" stop-color="#fff0a4"/>
         </radialGradient>
-        <radialGradient id="${id}aura"><stop stop-color="${tone}" stop-opacity=".96"/><stop offset=".55" stop-color="${tone}" stop-opacity=".64"/><stop offset="1" stop-color="${tone}" stop-opacity="0"/></radialGradient>
-        <linearGradient id="${id}feather" x2=".23" y2="1">
-          <stop stop-color="#fffdf0"/><stop offset=".49" stop-color="#ffecad"/><stop offset=".78" stop-color="#e09a36"/><stop offset="1" stop-color="#fff0bc"/>
+        <radialGradient id="${id}aura"><stop stop-color="${tone}"/><stop offset=".52" stop-color="${tone}" stop-opacity=".74"/><stop offset="1" stop-color="${tone}" stop-opacity="0"/></radialGradient>
+        <linearGradient id="${id}plume" x1=".18" y1="0" x2=".58" y2="1">
+          <stop stop-color="#fffcdd"/><stop offset=".24" stop-color="#fffdf6"/><stop offset=".46" stop-color="#ffe5a6"/>
+          <stop offset=".72" stop-color="${tone}" stop-opacity=".78"/><stop offset="1" stop-color="#ae7ddb" stop-opacity=".45"/>
         </linearGradient>
-        <linearGradient id="${id}eye" x2="0" y2="1"><stop stop-color="#1a1222"/><stop offset=".59" stop-color="#39212a"/><stop offset="1" stop-color="#ab5421"/></linearGradient>
+        <linearGradient id="${id}iris" x2="0" y2="1"><stop stop-color="#090824"/><stop offset=".56" stop-color="#34204f"/><stop offset=".9" stop-color="#5188b4"/><stop offset="1" stop-color="#bdfbff"/></linearGradient>
+        <radialGradient id="${id}blush"><stop stop-color="#ff6666"/><stop offset="1" stop-color="#ff7370" stop-opacity="0"/></radialGradient>
       </defs>
-      <ellipse class="sp-breathe" cx="105" cy="72" rx="${63+strength*4}" ry="64" fill="${paint('aura')}" opacity="${.55+strength*.045}"/>
-      <g fill="none" stroke="#ffda82">
-        <circle cx="105" cy="70" r="56" opacity=".42" stroke-dasharray="1 5"/>
-        <circle cx="105" cy="70" r="49" opacity=".35"/>
-      </g>
+      <g class="sp-light"><ellipse class="sp-breathe" cx="105" cy="72" rx="104" ry="68" fill="${paint('aura')}"/></g>
+      ${stage===3?`<g class="sp-horizon" transform="rotate(-16 105 70)"><ellipse cx="105" cy="70" rx="99" ry="45" fill="none" stroke="#fff7bd" opacity=".8" stroke-dasharray="2 6"/>${spark(7,70,1,0)+spark(203,70,1,1)}</g>`:''}
       ${wing}<g transform="translate(210 0) scale(-1 1)">${wing}</g>
-      <circle cx="105" cy="73" r="41" fill="none" stroke="${tone}" stroke-width="${2+strength*.43}" opacity=".8"/>
-      <circle cx="105" cy="73" r="39" fill="${paint('sun')}" stroke="#fff3bc" stroke-width="1.5"/>
-      <path d="M75 56Q88 34 114 40" stroke="#fff" opacity=".76" fill="none" stroke-width="3" stroke-linecap="round"/>
+      <circle cx="105" cy="72" r="44" stroke="${tone}" stroke-width="3" fill="none" opacity=".63"/>
+      <circle cx="105" cy="72" r="42" fill="${paint('sun')}" stroke="#fff7ce" stroke-width="1.8"/>
+      <path d="M74 57Q90 28 126 43Q96 36 74 57" fill="white" opacity=".95"/>
       <g class="sp-face">
-        <g fill="#fa7970" opacity=".48"><ellipse cx="80" cy="83" rx="7" ry="3.6"/><ellipse cx="130" cy="83" rx="7" ry="3.6"/></g>
-        <g stroke="#512538" stroke-width="3.5" stroke-linecap="round" fill="none">
-          ${happy?'<path d="M82 75Q89 63 96 75M114 75Q121 63 128 75"/>':resting?'<path d="M82 72Q89 81 96 72M114 72Q121 81 128 72"/>':
-          `<g transform="translate(89 73)">${eye}</g><g transform="translate(121 73)">${eye}</g>`}
-          <path d="${happy?'M97 85Q105 99 113 85Z':state==='listen'?'M100 87Q105 90 110 87':'M99 86Q105 93 111 86'}" fill="${happy?'#bd5142':'none'}" stroke-width="2.6"/>
+        <g fill="${paint('blush')}" opacity=".66"><ellipse cx="78" cy="83" rx="12" ry="7"/><ellipse cx="132" cy="83" rx="12" ry="7"/></g>
+        ${resting||happy?'':`<g transform="translate(88 72)">${eye}</g><g transform="translate(122 72)">${eye}</g>`}
+        <g stroke="#482541" stroke-width="3.6" stroke-linecap="round" fill="none">
+          ${happy?'<path d="M80 75Q88 61 96 75M114 75Q122 61 130 75"/>':resting?'<path d="M80 72Q88 81 96 72M114 72Q122 81 130 72"/>':''}
+          ${mood===2||mood===3?'<path d="M80 60Q88 59 92 54M118 54Q123 59 130 60" stroke-width="2.2"/>':''}
+          <path d="${smile}" fill="${happy||mood===4?'#913655':'none'}" stroke-width="2.8"/>
         </g>
       </g>
-      ${state==='night'?`<g class="sp-book" stroke-linejoin="round">
-        <path d="M69 101Q87 97 105 106Q123 97 141 101L135 124Q115 120 105 128Q95 120 75 124Z" stroke="#efbd65" stroke-width="2" fill="#761e36"/>
-        <path d="M73 97Q91 95 105 105Q119 95 137 97L132 119Q118 117 105 124Q92 117 78 119Z" fill="#ffefc7" stroke="#dc9e42"/>
-        <path d="M105 105V124M80 103Q91 103 100 108M81 108Q91 108 100 113M82 113Q91 113 100 118M130 103Q119 103 110 108M129 108Q119 108 110 113M128 113Q119 113 110 118" fill="none" stroke="#ae7944"/>
-        <path d="M116 104L114 123 117 121 119 123 121 102Z" fill="#991b3d"/>
-      </g>`:''}
       <g class="sp-crown">
-        <ellipse cx="105" cy="24" rx="28" ry="6.4" fill="none" stroke="#ffe59a" stroke-width="2"/>
-        ${days>=7?'<ellipse cx="105" cy="22" rx="35" ry="10" fill="none" stroke="#fff2b6"/>':''}
-        ${days>=30?spark(68,22,.85,2)+spark(142,22,.85,4):''}
-        <path fill="#ffcc5c" stroke="#fff3b1" d="M105 5L109 19 120 23 109 27 105 42 101 27 90 23 101 19Z"/>
-        <path fill="white" d="M105 11L107 22 114 23 107 24 105 35 103 24 96 23 103 22Z"/>
+        ${stage===3?'<path d="M53 24Q105 -7 157 24" stroke="#bffaff" stroke-width="1.3" fill="none"/>'+spark(53,24,.85,0)+spark(157,24,.85,3):''}
+        <ellipse cx="105" cy="24" rx="29" ry="6.7" stroke="#ffe18b" stroke-width="2.3" fill="none"/>
+        ${stage?'<ellipse cx="105" cy="24" rx="38" ry="10" stroke="#bffaff" stroke-width="1.4" fill="none"/>':''}
+        ${stage>=2?spark(67,23,.8,1)+spark(143,23,.8,2):''}
+        <path fill="#ffce58" stroke="#fff8d7" d="M105 3L109 18 122 23 109 27 105 43 101 27 88 23 101 18Z"/>
+        <path fill="white" d="M105 10L107 21 115 23 107 25 105 36 103 25 95 23 103 21Z"/>
       </g>
-      ${points.slice(0,happy?12:2+strength).map(([x,y],i)=>spark(x,y,i%2?.52:.86,i)).join('')}
+      ${state==='night'?'<path d="M132 8A12 12 0 1 0 146 22Q131 24 132 8" fill="#d2eaff"/>':''}
+      ${points.slice(0,happy?12:4+stage).map(([x,y],i)=>spark(x,y,i%2?.52:.86,i)).join('')}
     </svg>`;
+  }
+  function forEmotion(e){
+    return companion(e.id===6?'still':e.id===1?'bright':'listen',emotion(e)[1],rating(e),dates(entries).length,e.id);
   }
   function greeting(rows){
     const days=dates(rows);
@@ -128,6 +139,7 @@ window.diary = (() => {
     }
   }
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  let glanceTimer;
   function look(event){
     if(reduced.matches||event.target.closest('.ow-dial')||
       (event.pointerType==='touch'&&event.type==='pointermove'))return;
@@ -139,6 +151,14 @@ window.diary = (() => {
     const shift=(value,center)=>Math.max(-3,Math.min(3,(value-center)/35));
     const x=shift(event.clientX,rect.left+rect.width/2),y=shift(event.clientY,rect.top+rect.height/2);
     face.style.transform='translate('+x+'px,'+y+'px)';
+    face.style.setProperty('--glance', 'translate('+(x*.5)+'px,'+(y*.5)+'px)');
+    if(event.pointerType==='touch'){
+      clearTimeout(glanceTimer);
+      glanceTimer=setTimeout(()=>{
+        if(!face.isConnected)return;
+        face.style.transform='';face.style.removeProperty('--glance');
+      },950);
+    }
   }
   let box, entries, draft, quickPick=false, page, month, day, selected, previous, reminder=null;
   const own=()=>!dataParam && tg?.initData && tgUserId===effectiveUid;
@@ -179,10 +199,14 @@ window.diary = (() => {
     box.setAttribute('aria-label','Дневник осознанности');
     document.body.append(box);
     box.oncancel=e=>{e.preventDefault();back();};
-    box.onclose=()=>{cosmos.dispose();gratitude.clear();practice=null;insightOpen=[];light=null;stopObservation?.();box.remove();box=null;entries=[];mount(activeTab);};
+    box.onclose=()=>{clearTimeout(glanceTimer);cosmos.dispose();gratitude.clear();practice=null;insightOpen=[];light=null;stopObservation?.();box.remove();box=null;entries=[];mount(activeTab);};
     box.onclick=click;
     box.onpointermove=look;
     box.onpointerdown=look;
+    box.onpointerleave=()=>{
+      const face=box?.querySelector('.sp-face');
+      if(face){face.style.transform='';face.style.removeProperty('--glance');}
+    };
     box.oninput=e=>{
       if(e.target.dataset.answer)return keepAnswers(e.target);
       if(e.target.dataset.field){draft[e.target.dataset.field]=e.target.value;checkpoint();}
@@ -568,7 +592,7 @@ window.diary = (() => {
     }else{
       const [name,color,...tones]=emotion(e);
       const angles={1:[0],3:[0,77,-77],4:[-42,42,132,-132],5:[0,68,130,-130,-68]}[tones.length];
-      content=tones.map((t,i)=>orbitalNode(t,color,i,'tone:'+i,e.ratings?.[i],e.tones.includes(i),angles[i])).join('')+dial(e);
+      content=tones.map((t,i)=>orbitalNode(t,color,i,'tone:'+i,e.ratings?.[i],e.tones.includes(i),angles[i])).join('')+dial(e)+forEmotion(e);
       footer=`<div class="ow-level">${button('adjust:-1','−')}${button('base',ratingName(e)+'<small>'+(focusTone===null?'Общая сила':'К общей силе · '+name)+'</small>')}${button('adjust:1','+')}</div>
         <div>Веди ручку по дуге или нажми на деление</div>${observerLink(e)}`;
     }
@@ -585,6 +609,11 @@ window.diary = (() => {
     if(!ring)return;
     const n=rating(e),arc=((n||1)-1)*280/9;
     cosmos.illuminate(e.id,n);
+    const friend=ring.parentElement.querySelector('.dj-friend');
+    if(friend){
+      friend.style.setProperty('--warmth',.45+(n||4)*.05);
+      friend.style.setProperty('--lift',(-2-(n||4)*.45)+'px');
+    }
     ring.style.setProperty('--turn',(arc-140)+'deg');
     ring.style.setProperty('--scale',(42+(n||0)*2.15)/64);
     ring.style.setProperty('--speed',(9-(n||0)*.6)+'s');
@@ -646,7 +675,7 @@ window.diary = (() => {
     const e=draft.emotions.find(x=>x.id===selected);
     if(!e)return '';
     const [name,color,...tones]=emotion(e);
-    return `<section class="dj-card" style="--tone:${color}"><div class="sp-focus">${companion(e.id===6?'still':e.id===1?'bright':'listen',color,e.power,dates(entries).length)}<h3>${name}<small>${rating(e)?rating(e)+' / 10':'Выбери силу'}</small></h3></div><div class="dj-chips">${tones.map((t,i)=>button('tone:'+i,t+(e.ratings?.[i]?' · '+e.ratings[i]:''),e.tones.includes(i)?'on':'')).join('')}</div>
+    return `<section class="dj-card" style="--tone:${color}"><div class="sp-focus">${forEmotion(e)}<h3>${name}<small>${rating(e)?rating(e)+' / 10':'Выбери силу'}</small></h3></div><div class="dj-chips">${tones.map((t,i)=>button('tone:'+i,t+(e.ratings?.[i]?' · '+e.ratings[i]:''),e.tones.includes(i)?'on':'')).join('')}</div>
       ${school?'<details class="es-help"><summary>Как различить оттенки?</summary>'+school.glossary(e.id)+'</details>':''}
       ${focusTone===null?'':button('base','К общей силе · '+name,'dj-quiet')}${scale('power',ratingName(e)+' · сила',{power:rating(e)})}${observerLink(e)}${button('drop','Убрать эмоцию','dj-quiet')}</section>`;
   }

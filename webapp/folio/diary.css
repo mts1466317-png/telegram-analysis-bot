@@ -122,7 +122,7 @@
 }
 @media(prefers-reduced-motion:reduce){.sp-face{transition:none}}
 @keyframes sp-rise{0%{opacity:0;transform:translateY(90px) scale(.08) rotate(-70deg)}72%{opacity:1;transform:translateY(-4px) scale(1.04)}100%{transform:none}}
-@keyframes sp-float{50%{transform:translateY(-3px)}}
+@keyframes sp-float{50%{transform:translateY(var(--lift,-3px))}}
 @keyframes sp-wing{0%,100%{transform:rotate(-7deg)}50%{transform:rotate(11deg)}}
 @keyframes sp-blink{0%,40%,44%,90%,94%,100%{transform:scaleY(1)}42%,92%{transform:scaleY(.08)}}
 @keyframes sp-pulse{50%{transform:scale(.85)}}
@@ -448,3 +448,27 @@
   100%{opacity:.94;transform:scale(1) rotate(var(--tilt))}
 }
 @media(prefers-reduced-motion:reduce){.ps-large.ps-given .ps-stamp,.ps-issued .ps-stamp{animation:none}}
+
+/* The companion rests in the gap beneath the dial, outside the touch arc. */
+#journal .ow-zoom .ow-space{margin-bottom:24px}
+#journal .ow-zoom .dj-friend[data-mood="2"]{scale:1.08}
+#journal .ow-zoom .ow-space>.dj-friend{position:absolute;top:84%;left:34%;width:32%;pointer-events:none}
+.sp-light{opacity:var(--warmth,.6)}
+.sp-pupil{transform:var(--glance,translate(0,0))}
+.dj-friend .sp-spark{filter:none}
+.dj-friend .sp-crown{filter:drop-shadow(0 0 2px var(--tint))}
+@media(prefers-reduced-motion:no-preference){
+  .sp-pupil{transition:transform .15s ease-out}
+  .sp-light{transition:opacity .2s ease}
+  .sp-still .sp-wing,.dj-friend[data-mood="0"] .sp-wing{animation-duration:5.6s}
+  .sp-still .sp-breathe{animation-duration:5.6s}
+  .dj-friend[data-mood="2"] .sp-wing{animation-duration:5s}
+  .sp-reward .sp-crown{animation:sp-salute 1.2s ease-out both}
+  .dj-birth .sp-reward{animation:sp-offer 1.3s ease both}
+  .sp-return .sp-face,.sp-morning .sp-face{animation:sp-greet .8s ease-out}
+  .ow-enter .dj-friend{animation:sp-arrive .55s ease-out,sp-float 4.2s .55s ease-in-out infinite}
+  @keyframes sp-arrive{from{opacity:0;transform:translateY(-26px) scale(.64)}}
+  @keyframes sp-greet{0%,100%{translate:0}45%{translate:0 4px}}
+  @keyframes sp-salute{0%{opacity:.2;transform:translateY(10px)}50%{transform:translateY(-7px)}100%{transform:none}}
+  @keyframes sp-offer{0%{transform:scale(.92)}50%{transform:translateY(-8px) scale(1.1)}100%{transform:none}}
+}

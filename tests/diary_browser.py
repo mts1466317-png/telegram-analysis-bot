@@ -202,9 +202,12 @@ def check(browser, width, draft_test=False):
     assert p.inner_text('.ow-num')=='1'
     def strength():
         return float(p.locator('.cx-stage').evaluate("e=>e.style.getPropertyValue('--strength')"))
+    def warmth():
+        return float(p.locator('.ow-zoom .dj-friend').evaluate("e=>e.style.getPropertyValue('--warmth')"))
+    glow=warmth()
     dim=strength()
     click('adjust:1')
-    assert strength()>dim
+    assert strength()>dim and warmth()>glow
     click('tone:3')
     ring.press('End')
     click('view:list')
@@ -572,6 +575,7 @@ def check_draft(p,click,fill,errors,returns):
 
 def check_cosmos(p,click,errors):
     assert p.locator('.ow-node canvas').count() == 6
+    assert p.locator('.ow-peace .dj-friend').get_attribute('data-stage')=='0'
     stage=p.locator('.cx-stage').element_handle()
     empty_light=stage.evaluate("e=>e.style.getPropertyValue('--aura')")
     assert stage.get_attribute('aria-hidden')=='true'
@@ -598,6 +602,11 @@ def check_cosmos(p,click,errors):
     click('pick:0')
     assert p.locator('.ow-zoom .ow-node').count()==5
     assert p.locator('.ow-dial canvas').count()==1
+    friend=p.locator('.ow-zoom .dj-friend')
+    assert friend.get_attribute('data-mood')=='0'
+    p.wait_for_timeout(600)
+    assert friend.evaluate("""el=>[...el.parentNode.querySelectorAll('.ow-label')].every(
+        label=>label.getBoundingClientRect().bottom<el.getBoundingClientRect().top)""")
     click('back')
     click('ground')
     assert p.locator('#journal').get_attribute('data-sky')=='ground'
@@ -617,6 +626,7 @@ def check_cosmos(p,click,errors):
     p.reload()
     p.click('#tab-panel .dj-invite')
     assert p.locator('.cx-stage').evaluate("e=>e.style.getPropertyValue('--aura')")!=empty_light
+    assert p.locator('.ow-peace .dj-friend').get_attribute('data-stage')=='2'
     click('cxNav:1')
     click('month:2026-05')
     assert p.locator('.dj-map button').count()==31
