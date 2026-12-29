@@ -52,6 +52,11 @@ def check(browser, width, draft_test=False):
         p.fill(f'#journal [data-field="{k}"]',v)
     p.goto('https://mini.test/webapp?tab=today')
     p.click('#tab-panel .dj-invite')
+    if draft_test=='birth':
+        check_birth(p,click,fill,errors)
+        print('PASS birth',width)
+        p.close()
+        return
     if draft_test=='cosmos':
         check_cosmos(p,click,errors)
         print('PASS cosmos',width)
@@ -254,6 +259,11 @@ def check(browser, width, draft_test=False):
     assert p.locator('[data-meter=extent] .lit').count()==6
     assert p.input_value('[data-field=action]')=='Вышел'
     click('next')
+    if width==390:
+        assert p.locator('.dj-nova').is_visible()
+        click('skipBirth')
+    else:
+        assert not p.locator('.dj-nova').count()
     assert p.locator('.dj-birth .sp-reward').is_visible()
     click('again')
     click('pick:0')
@@ -581,6 +591,50 @@ def check_draft(p,click,fill,errors,returns):
     p.once('dialog',lambda d:d.accept())
     click('iqDelete:'+last)
     assert len(rows())==3 and 'inquiry' not in rows()[-1]
+    assert not errors,errors
+
+
+def check_birth(p,click,fill,errors):
+    p.emulate_media(reduced_motion='no-preference')
+    p.evaluate("""()=>{window.pulses=[];Telegram.WebApp.HapticFeedback={
+        impactOccurred:k=>pulses.push(k)}}""")
+    def record(i):
+        click('pick:'+str(i))
+        click('adjust:1')
+        click('next')
+        fill('wish','Сделать перерыв')
+        click('rate:desire:8')
+        click('next')
+        fill('action','Прогулка')
+        click('rate:extent:6')
+        click('next')
+    def rows():
+        return p.evaluate("JSON.parse(localStorage.getItem('soul-journal:v1:123'))")
+    def drawing(scope):
+        return p.locator(scope+' .dj-star svg').evaluate('el=>el.outerHTML')
+    record(0)
+    assert len(rows())==1
+    assert p.locator('.nv-arcs > g').count()==3
+    first=drawing('.dj-nova')
+    p.wait_for_timeout(600)
+    assert p.locator('.dj-sheet').evaluate('s=>s.inert && getComputedStyle(s).opacity==="0"')
+    p.wait_for_selector('.dj-birth',timeout=5000)
+    assert p.evaluate('pulses')==['light']
+    assert first==drawing('.dj-birth')
+    click('sky')
+    assert first==drawing('.dj-map')
+    click('home')
+    record(3)
+    assert len(rows())==2
+    second=drawing('.dj-nova')
+    assert second!=first
+    p.keyboard.press('Escape')
+    p.wait_for_selector('.dj-birth')
+    assert not p.locator('.dj-nova').count()
+    assert second==drawing('.dj-birth')
+    click('sky')
+    assert second==drawing('.dj-map')
+    assert len(rows())==2 and p.evaluate('pulses')==['light']
     assert not errors,errors
 
 
@@ -962,6 +1016,7 @@ def check_stories(p,click,errors):
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH','/usr/bin/chromium'),args=['--no-sandbox'])
     for width in (390,320,640):
+        check(browser,width,'birth')
         check(browser,width,'cosmos')
         check(browser,width,'seals')
         check(browser,width,'journey')

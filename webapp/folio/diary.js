@@ -231,7 +231,7 @@ window.diary = (() => {
     box.setAttribute('aria-label','Дневник осознанности');
     document.body.append(box);
     box.oncancel=e=>{e.preventDefault();back();};
-    box.onclose=()=>{clearTimeout(glanceTimer);cosmos.dispose();gratitude.clear();practice=null;insightOpen=[];light=null;stopObservation?.();box.remove();box=null;entries=[];mount(activeTab);};
+    box.onclose=()=>{finishBirth?.(false);clearTimeout(glanceTimer);cosmos.dispose();gratitude.clear();practice=null;insightOpen=[];light=null;stopObservation?.();box.remove();box=null;entries=[];mount(activeTab);};
     box.onclick=click;
     box.onpointermove=look;
     box.onpointerdown=look;
@@ -1108,7 +1108,64 @@ window.diary = (() => {
     if(n===0)bindOrbit();else refreshJourney();
     checkpoint();
   }
-  function save(){
+  let finishBirth=null;
+  function birth(row,complete){
+    const sheet=box.querySelector('.dj-sheet');
+    const scene=document.createElement('section');
+    scene.className='dj-nova';
+    scene.setAttribute('aria-label','Запись сохранена. Рождение звезды');
+    const colors=row.emotions.map(e=>emotion(e)[1]);
+    if(!colors.length)colors.push('#ffdfa8');
+    const streams=[...colors];
+    if(row.wish||row.desire)streams.push('#ffd77c');
+    if(row.action||row.extent)streams.push('#ffa99e');
+    const ribbons=streams.map((color,i)=>{
+      const angle=360*i/streams.length-28;
+      return `<g transform="rotate(${angle} 180 180)" stroke="${color}" style="--lag:${.42+.38*i/streams.length}s">
+        <path stroke-width="11" stroke-opacity=".17" pathLength="1" d="M-35 115C95 -42 284 102 180 180"/>
+        <path stroke-width="2.4" pathLength="1" d="M-35 115C95 -42 284 102 180 180"/>
+        <path stroke-width="1" pathLength="1" d="M-24 80C91 -32 311 125 180 180"/>
+        <path stroke-width="1.3" pathLength="1" d="M-30 155C64 -20 269 86 180 180"/>
+      </g>`;
+    }).join('');
+    const sky=Array.from({length:66},(_,j)=>
+      `<circle cx="${(j*137)%359}" cy="${(j*j*19+47*j)%359}" r="${j%5?.7:1.5}" fill="${colors[j%colors.length]}"/>`).join('');
+    scene.innerHTML=`<div class="nv-space" aria-hidden="true" style="--a:${colors[0]};--b:${colors.at(-1)}">
+      <svg class="nv-sky" viewBox="0 0 360 360" fill="none">
+        ${sky}
+        <g class="nv-map" stroke="#ffe2af" stroke-width=".8">
+          <path opacity=".55" d="M15 98L66 64 118 81 180 52 213 81 286 42 338 69M213 81L259 113 286 42"/>
+          ${[[66,64],[118,81],[213,81],[286,42],[259,113]].map(([x,y])=>`<path transform="translate(${x} ${y})" fill="#fff4da" d="M0 -5L1 -1L4 0L1 1L0 5L-1 1L-4 0L-1 -1Z"/>`).join('')}
+        </g>
+        <g class="nv-arcs" stroke-linecap="round">${ribbons}</g>
+      </svg>
+      <div class="nv-guide">${companion('reward',colors[0],9)}</div>
+      <div class="nv-burst"></div>
+      ${star(day)}
+    </div>
+    <div class="nv-words"><small>${dateText(day)}</small><p>Сегодня ты стал немного ближе к себе</p></div>
+    ${button('skipBirth','Пропустить','nv-skip')}`;
+    box.append(scene);
+    sheet.inert=true;
+    box.classList.add('dj-creating');
+    scene.querySelector('button').focus({preventScroll:true});
+    const pulse=setTimeout(()=>{
+      if(box.open&&!document.hidden&&!reduced.matches){
+        try{tg?.HapticFeedback?.impactOccurred?.('light');}catch{}
+      }
+    },1580);
+    const end=setTimeout(()=>finishBirth?.(),3650);
+    finishBirth=(show=true)=>{
+      clearTimeout(pulse);clearTimeout(end);
+      finishBirth=null;
+      scene.remove();
+      sheet.inert=false;
+      box.classList.remove('dj-creating');
+      if(show&&box.open)complete();
+    };
+  }
+
+  function save(celebrate=false){
     const editing=draft.id!=null;
     const row={...draft,id:draft.id??Date.now()};
     try{
@@ -1127,16 +1184,22 @@ window.diary = (() => {
     discard();
     day=row.day;month=day.slice(0,7);
     if(editing){showDay(row.id);return;}
+    if(celebrate&&!reduced.matches)return birth(row,()=>saved(row,true));
+    saved(row);
+    if(!reduced.matches){
+      try{tg?.HapticFeedback?.impactOccurred?.('light');}catch{}
+    }
+  }
+  function saved(row,celebrated=false){
     const total=dates(entries).length;
     const award=awards.find(([n])=>total===n && entries.filter(r=>r.day===day).length===1);
-    frame('done','Звезда дня зажглась',`<div class="dj-heaven dj-birth">${star(day)}${companion('reward','#ffcc70',9,total)}${dateText(day)}</div>
+    frame('done','Звезда дня зажглась',`<div class="dj-heaven dj-birth${celebrated?' nv-landed':''}">${star(day)}${companion('reward','#ffcc70',9,total)}${dateText(day)}<small>Сегодня ты стал немного ближе к себе</small></div>
       ${award?'<h3>Новое созвездие · '+award[1]+'</h3>':''}
       ${hasPath(row)?'<details open class="iq-history"><summary>От желания к результату</summary>'+pathSummary(row)+'</details>':''}
       ${inquiry.link(row)}
       ${reminderLink(row)}
       ${gratitude.link()}
       ${button('again',day===dateKey()?'Разобрать ещё один момент':'Новый момент за сегодня','dj-outline')}${button('sky','Моя Вселенная','dj-gold')}${button('today','Мои записи','dj-quiet')}`);
-    try{if(!matchMedia('(prefers-reduced-motion:reduce)').matches)tg?.HapticFeedback?.impactOccurred?.('light');}catch{}
   }
 
   // The day's palette, desires and actions give the star its rays and inner light.
@@ -1144,13 +1207,23 @@ window.diary = (() => {
     const rows=entries.filter(r=>r.day===d);
     const colors=[...new Set(rows.flatMap(r=>r.emotions.map(e=>emotion(e)[1])))];
     if(!colors.length)colors.push('#e5cc95');
-    const rays=6+rows.reduce((n,r)=>n+(r.extent||0),0)%7;
-    const radius=9+Math.max(0,...rows.map(r=>r.desire||0));
+    const desire=Math.max(0,...rows.map(r=>r.desire||0));
+    const action=Math.max(0,...rows.map(r=>r.extent||(r.action?1:0)));
+    const powers=rows.flatMap(r=>r.emotions.map(e=>e.power||0));
+    const power=powers.reduce((a,b)=>a+b,0)/(powers.length||1);
+    const rays=7+Math.floor(action/2);
     const paths=Array.from({length:rays},(_,i)=>{
-      const y=5+((Date.parse(d)/86400000+i*7)%19);
-      return `<path transform="rotate(${i*360/rays} 60 60)" fill="${colors[i%colors.length]}" d="M60 ${y} Q62 51 71 60 L60 66 49 60 Q58 51 60 ${y}"/>`;
+      const y=4+((Date.parse(d)/86400000+i*7)%15);
+      return `<g transform="rotate(${i*360/rays} 60 60)">
+        <path fill="${colors[i%colors.length]}" d="M60 ${y} Q62 48 72 60 L48 60 Q58 48 60 ${y}"/>
+        <path fill="white" opacity=".53" d="M60 ${y}L60 60H54Z"/>
+      </g>`;
     }).join('');
-    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120"><circle cx="60" cy="60" r="46" stroke="#f4ca80" stroke-opacity=".6" fill="none" stroke-dasharray="1 5"/>'+paths+'<circle cx="60" cy="60" r="'+radius+'" fill="#fff6c9"/><circle cx="60" cy="60" r="6" fill="white"/></svg>';
+    const halo=[54,44,34,25].map(r=>`<circle cx="60" cy="60" r="${r}" fill="${colors[0]}" opacity="${.035+power*.017}"/>`).join('');
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120">
+      ${halo}<circle cx="60" cy="60" r="46" stroke="#f4ca80" stroke-opacity=".6" fill="none" stroke-dasharray="1 5"/>
+      <g transform="translate(60 60) scale(${.74+desire*.026}) rotate(${action*3}) translate(-60 -60)">${paths}</g>
+      <circle cx="60" cy="60" r="${8+desire*.6}" fill="#fff6c9"/><circle cx="60" cy="60" r="6" fill="white"/></svg>`;
   }
   function star(d){return '<div class="dj-star">'+drawing(d)+'</div>';}
   // Atlas §§4.3.2, 4.5, 10.15. Counts describe entries, never inferred causes.
@@ -1348,6 +1421,7 @@ window.diary = (() => {
   }
   function back(){
     if(!box?.open)return false;
+    if(finishBirth){finishBirth();return true;}
     if(seals.back(page))return true;
     if(journey.back(page))return true;
     if(gratitude.back(page))return true;
@@ -1384,6 +1458,10 @@ window.diary = (() => {
     if(!btn)return;
     const [a,v,num]=btn.dataset.do.split(':'), i=Number(v);
     const e=draft?.emotions.find(x=>x.id===selected);
+    if(finishBirth){
+      if(a==='skipBirth')finishBirth();
+      return;
+    }
     if(cosmos.handle(a,v,page))return;
     if(seals.handle(a,v,page))return;
     if(journey.handle(a,v,page))return;
@@ -1541,7 +1619,7 @@ window.diary = (() => {
       if(a==='skip'){
         for(const k of draft.step===1?['wish','sphere','desire','fulfilled','influence','needs','personalNeed']:['plan','action','extent','insight','motive','result','outcome'])delete draft[k];
       }
-      return draft.step===2?save():step(draft.step+1);
+      return draft.step===2?save(a==='next'):step(draft.step+1);
     }
     if(a==='view'){
       useList=v==='list';
