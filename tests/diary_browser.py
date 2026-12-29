@@ -234,14 +234,25 @@ def check(browser, width, draft_test=False):
     click('next')
     assert p.locator('#journal').get_attribute('data-sky')=='desire'
     fill('wish','секрет')
+    companion=p.locator('.dj-trail .dj-friend').element_handle()
     click('sphere:4')
+    assert p.locator('.dj-pearl.chosen').count()==1
+    assert p.locator('[data-do="sphere:4"]').get_attribute('aria-pressed')=='true'
     click('rate:desire:9')
+    click('rate:fulfilled:5')
+    assert companion.evaluate('e=>e.isConnected')
+    assert p.locator('[data-meter=desire] .lit').count()==9
+    assert p.locator('[data-meter=fulfilled] .lit').count()==5
+    click('rate:fulfilled:5')
+    assert p.locator('[data-meter=fulfilled] .lit').count()==0
     click('rate:fulfilled:5')
     click('next')
     assert p.locator('#journal').get_attribute('data-sky')=='action'
     fill('plan','Прогуляться')
     fill('action','Вышел')
     click('rate:extent:6')
+    assert p.locator('[data-meter=extent] .lit').count()==6
+    assert p.input_value('[data-field=action]')=='Вышел'
     click('next')
     assert p.locator('.dj-birth .sp-reward').is_visible()
     click('again')

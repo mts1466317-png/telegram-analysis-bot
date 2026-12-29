@@ -472,3 +472,45 @@
   @keyframes sp-salute{0%{opacity:.2;transform:translateY(10px)}50%{transform:translateY(-7px)}100%{transform:none}}
   @keyframes sp-offer{0%{transform:scale(.92)}50%{transform:translateY(-8px) scale(1.1)}100%{transform:none}}
 }
+
+/* The same companion travels from the wish to the action. */
+.dj-trail{--light:#ff977a;position:relative;max-width:410px;margin:4px auto 0;pointer-events:none}
+.dj-trail>svg:first-child{display:block;width:100%;overflow:visible}
+.dj-trail:before{content:"";position:absolute;inset:0;opacity:var(--glow);background:radial-gradient(ellipse closest-side,var(--light),transparent)}
+#journal .dj-trail>.dj-friend{position:absolute;width:31%;top:10%;left:34.5%}
+.dj-pearl.chosen{transform:scale(1.55);filter:drop-shadow(0 0 4px currentColor)}
+.dj-context{text-align:center;color:#ffebc3;font-size:15px;margin:4px auto}
+#journal .dj-sheet .dj-recall summary{display:block;background:none;padding:6px 4px;border:none;font:500 15px/1.45 Onest,sans-serif;color:#ffe2c5;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:center}
+.dj-recall summary:before{content:'⌄  '}
+.dj-recall[open] summary:before{content:'⌃  '}
+.dj-recall p{white-space:pre-wrap;overflow-wrap:anywhere}
+.dj-journey{--ink:#ffda8e;--wash:#ffba5221;text-align:left}
+#journal[data-sky=action] .dj-journey{--ink:#ffb9ac;--wash:#ff845e22}
+#journal .dj-sheet .dj-journey textarea{border-color:#f7d8bf45;background:linear-gradient(115deg,var(--wash),transparent 77%),#070e24b8;scroll-margin-block:95px 120px}
+#journal .dj-sheet .dj-journey textarea:focus{outline:1px solid var(--ink);outline-offset:2px}
+#journal .dj-sheet .dj-journey .nd-picker summary{background:linear-gradient(110deg,var(--wash),#19172d);color:#fff1d8}
+#journal .dj-journey .nd-motive{border:0;padding:0}
+#journal .dj-journey .nd-motive label{color:var(--ink)}
+#journal[data-sky=action] .dj-journey{padding-left:18px;position:relative}
+#journal[data-sky=action] .dj-journey:before{content:"";position:absolute;inset:10px auto 0 4px;width:1px;background:linear-gradient(var(--ink),#ecbd9366 80%,transparent)}
+#journal[data-sky=action] .dj-journey label{position:relative}
+#journal[data-sky=action] .dj-journey label:before{content:"";position:absolute;width:7px;height:7px;left:-17px;top:6px;transform:rotate(45deg);border:1px solid var(--ink);background:#422342}
+#journal[data-sky=action] .dj-journey label:focus-within:before,#journal[data-sky=action] .dj-journey label:has(textarea:not(:placeholder-shown)):before{background:var(--ink);box-shadow:0 0 9px var(--ink)}
+#journal .dj-sheet .dj-spheres{gap:6px;justify-content:flex-start}
+#journal .dj-sheet .dj-spheres button{font-size:13px;padding:8px 10px;min-height:40px}
+.dj-spheres i{display:inline-block;width:10px;height:10px;margin-right:7px;border-radius:50%;background:radial-gradient(circle at 34% 24%,white,currentColor 44%,#141339);box-shadow:0 0 7px currentColor}
+#journal .dj-sheet .dj-spheres button[aria-pressed=true]{color:#fff5dc;background:#4a3441;border-color:var(--ink)}
+#journal .dj-journey .dj-meter{margin:20px 0}
+#journal .dj-meter>div{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));background:linear-gradient(#abc1df61,#abc1df61) center 14px/90% 1px no-repeat}
+#journal .dj-sheet .dj-meter button{display:grid;justify-items:center;align-content:start;gap:6px;padding:9px 0 4px;min-width:0;min-height:51px;font:500 14px/1.4 Onest,sans-serif;color:#ced3e4;border:0;border-radius:12px;background:transparent;box-shadow:none;scroll-margin-bottom:115px}
+.dj-meter i{width:11px;height:11px;background:#24233b;border:1px solid #b4c3de;border-radius:50%}
+#journal .dj-sheet .dj-meter .lit{color:var(--ink)}
+.dj-meter .lit i{border-color:var(--ink);background:var(--ink);box-shadow:0 0 8px var(--ink)}
+#journal .dj-sheet .dj-meter button[aria-pressed=true]{color:white;background:var(--wash)}
+.dj-meter [aria-pressed=true] i{background:white;transform:scale(1.35) rotate(45deg);border-radius:2px;outline:1px solid var(--ink);outline-offset:2px}
+@media(prefers-reduced-motion:no-preference){
+ .dj-pearl,.dj-meter i{transition:transform .22s ease,background-color .22s}
+ .dj-trail:before{transition:opacity .28s}
+}
+.dj-intent{overflow-wrap:anywhere;text-align:center;color:#fff2de;font-size:17px}
+.dj-recall[open] summary span{display:none}

@@ -976,6 +976,70 @@ window.diary = (() => {
     return `<div class="nd-path">${visible.map(([name,value])=>`<div><small>${name}</small>${esc(value)}</div>`).join('')}</div>`;
   }
   const hasPath=r=>!!(needText(r)||r.motive||r.result||r.outcome);
+  const gems=['#78e7bb','#ffad86','#ffda70','#ff99b7','#86ddff','#90aaff','#d4a3ff'];
+  function journeyScene(action){
+    const colors=draft.emotions.map(e=>emotion(e)[1]);
+    const wish=action&&draft.wish?.trim();
+    const recall=!wish?'':wish.length<=46?
+      `<div class="dj-intent">${esc(wish)}</div>`:
+      `<details class="dj-recall"><summary>Моё желание<span> · ${esc(wish)}</span></summary><p>${esc(wish)}</p></details>`;
+    const context=draft.emotions.map(e=>emotion(e)[0]).join(' · ');
+    const route=action?'M12 67 Q86 -1 180 46 T348 18':'M12 56 Q80 19 180 45 T348 37';
+    return `<div class="dj-trail" aria-hidden="true">
+      <svg viewBox="0 0 360 92" fill="none">
+        <defs>
+          <linearGradient id="trailLight">
+            <stop stop-color="${colors[0]||'#b6eeff'}"/><stop offset=".52" stop-color="#fff6d5"/>
+            <stop offset="1" stop-color="${action?'#ffa79b':'#ffe499'}"/>
+          </linearGradient>
+          <radialGradient id="trailPearl" cx=".32" cy=".22" r=".8">
+            <stop stop-color="white"/><stop offset=".55" stop-color="white" stop-opacity="0"/><stop offset="1" stop-color="#0d113f" stop-opacity=".85"/>
+          </radialGradient>
+          <path id="trailCurve" d="${route}"/>
+        </defs>
+        <g stroke="url(#trailLight)">
+          <use href="#trailCurve" opacity=".85"/>
+          <use href="#trailCurve" transform="translate(0 5)" opacity=".48" stroke-dasharray="1 4"/>
+          <ellipse cx="180" cy="46" rx="149" ry="29" transform="rotate(${action?-10:5} 180 46)" opacity=".38"/>
+          <ellipse cx="180" cy="46" rx="116" ry="38" opacity=".27"/>
+        </g>
+        ${(action?[[46,44],[94,29],[267,60],[315,43]]:[[45,42],[78,35],[111,34],[180,84],[248,56],[281,55],[314,47]]).map(([x,y],j)=>
+          `<g transform="translate(${x} ${y})" style="color:${action?colors[j]||'#ffcf92':gems[j]}">
+            <g class="dj-pearl"><circle r="6" fill="currentColor"/><circle r="6" fill="url(#trailPearl)" stroke="currentColor" stroke-width=".7"/></g>
+          </g>`).join('')}
+        <path transform="translate(${action?'337 28':'26 49'})" fill="#fffad2" style="filter:drop-shadow(0 0 5px #ffe291)" d="M0 -17L2 -2L12 0L2 2L0 17L-2 2L-12 0L-2 -2Z"/>
+      </svg>
+      ${companion(action?'day':'listen',action?'#ffa98a':'#ffdf92')}
+    </div>
+    ${context?`<div class="dj-context">${esc(context)}</div>`:''}
+    ${recall}`;
+  }
+  function starScale(name,label){
+    return `<fieldset class="dj-meter" data-meter="${name}"><legend>${label}</legend>
+      <div>${Array.from({length:10},(_,j)=>button('rate:'+name+':'+(j+1),'<i aria-hidden="true"></i>'+(j+1))).join('')}</div>
+    </fieldset>`;
+  }
+  // Keep the focused control, scroll position and companion animation alive.
+  function refreshJourney(){
+    box.querySelectorAll('.dj-meter').forEach(meter=>{
+      const value=draft[meter.dataset.meter];
+      meter.querySelectorAll('button').forEach((b,j)=>{
+        b.setAttribute('aria-pressed',String(value===j+1));
+        b.classList.toggle('lit',j<value);
+      });
+    });
+    box.querySelectorAll('.dj-spheres button').forEach((b,j)=>{
+      b.setAttribute('aria-pressed',String(j===draft.sphere));
+    });
+    const scene=box.querySelector('.dj-trail');
+    if(!scene)return;
+    const intensity=draft.step===1?draft.desire:draft.extent;
+    scene.style.setProperty('--glow',.35+(intensity||0)*.06);
+    if(draft.step===1){
+      scene.style.setProperty('--light',gems[draft.sphere]||'#ffcf72');
+      scene.querySelectorAll('.dj-pearl').forEach((p,j)=>p.classList.toggle('chosen',draft.sphere===j));
+    }
+  }
   function step(n){
     draft.step=n;
     const deep=draft.mode==='moment';
@@ -986,21 +1050,21 @@ window.diary = (() => {
       n===1?[deep?'Чего хотелось в тот момент?':'Чего тебе хотелось сегодня?',
         `${field('wish','Моё желание','Например, побыть в тишине')}
         ${needPicker()}
-        <fieldset><legend>К какой сфере относится желание?</legend><div class="dj-chips">${spheres.map((s,i)=>button('sphere:'+i,s,draft.sphere===i?'on':'')).join('')}</div></fieldset>
-        ${scale('desire','Насколько сильно хотелось?')}${scale('fulfilled','Насколько желание осуществилось?')}
+        <fieldset><legend>К какой сфере относится желание?</legend><div class="dj-chips dj-spheres">${spheres.map((s,i)=>button('sphere:'+i,'<i aria-hidden="true" style="color:'+gems[i]+'"></i>'+s)).join('')}</div></fieldset>
+        ${starScale('desire','Насколько сильно хотелось?')}${starScale('fulfilled','Насколько желание осуществилось?')}
         ${field('influence','Что на это повлияло?','По желанию')}`]:
       [deep?'Что ты сделал в ответ?':'Что ты сегодня сделал?',
        `${needText(draft)?'<div class="nd-note"><small>Мне важно</small>'+esc(needText(draft))+'</div>':''}
-       ${field('plan','Что хотелось сделать?')}
+       ${field('plan','Что хотелось сделать?','Мне хотелось…')}
+       <div class="nd-motive">${field('motive','Что тобой двигало?','В тот момент я хотел…')}</div>
        ${field('action','Как ты поступил?','Можно описать и решение не действовать')}
-       <div class="nd-motive">${field('motive','Что побудило тебя так поступить?','В тот момент я хотел…')}</div>
-       ${scale('extent','Насколько удалось сделать задуманное?')}
+       ${starScale('extent','Насколько удалось сделать задуманное?')}
        ${field('result','Что изменилось после этого?','Можно вернуться к этому позже')}
        ${outcomePicker(draft.outcome)}
        ${field('insight','Что ты заметил в себе?','По желанию')}`];
     frame('step',title,`<div class="dj-progress">${questions.map((q,i)=>'<span class="'+(i<=n?'on':'')+'">'+q+'</span>').join('')}</div>
-      ${n?'<div class="dj-path">'+draft.emotions.map(e=>emotion(e)[0]).join(' · ')+(n===2&&draft.wish?' → '+esc(draft.wish):'')+'</div>':''}
-      ${body}
+      ${n?journeyScene(n===2):''}
+      ${n?'<div class="dj-journey">'+body+'</div>':body}
       <div class="dj-savebar">
         <small class="dj-sync"></small><div role="status"></div>
         <div>${button(n===2?'next':'quick',draft.id?'Сохранить изменения':n===2?'Зажечь звезду':'Сохранить сейчас','dj-gold')}
@@ -1009,7 +1073,7 @@ window.diary = (() => {
       ${n&&!draft.id?button('skip',n===1?'Пропустить желание':'Сохранить без действия','dj-quiet'):''}
       ${draft.id?button('cancelEdit','Отменить правки','dj-quiet'):''}`,
       (draft.day!==dateKey()?dateText(draft.day,{day:'numeric',month:'long'}):deep?'Один момент':'День целиком')+' · '+(n+1)+' / 3');
-    if(n===0)bindOrbit();
+    if(n===0)bindOrbit();else refreshJourney();
     checkpoint();
   }
   function save(){
@@ -1486,6 +1550,10 @@ window.diary = (() => {
       if(v==='power')setPower(e,rating(e)===+num?undefined:+num);
       else draft[v]=draft[v]===+num?undefined:+num;
     }else return;
+    if(draft.step>0&&(a==='rate'||a==='sphere')){
+      refreshJourney();
+      return checkpoint();
+    }
     // Preserve the current flap, gaze and blink across field updates.
     const source=a==='pick'&&!useList?btn.querySelector('.ow-globe,.dj-friend')?.getBoundingClientRect():null;
     const oldSpirit=box.querySelector('.sp-focus svg');
