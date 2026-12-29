@@ -32,11 +32,11 @@ window.diary = (() => {
     const id='spirit'+(++spiritId);
     const paint=k=>'url(#'+id+k+')';
     const happy=['bright','reward','return'].includes(state);
-    const resting=state==='still'||mood===0;
+    const resting=state==='still';
     const strength=Math.min(10,Math.max(1,Number(level)||4));
     if(box?.open&&entries)days=dates(entries).length;
     const stage=days>=90?3:days>=30?2:days>=7?1:0;
-    const pace=resting?5.6:mood===2?4.8:happy?2.2:3.9-strength*.12;
+    const pace=resting?5.6:mood===0?2.6:mood===3?2.1:mood===2?4.8:happy?2.2:3.9-strength*.12;
     // Each plume has a curved shaft, a translucent vane and a warm leading edge.
     const feathers=[
       ['M81 81C44 79 12 57 4 18C32 43 65 23 81 81Z','M9 26Q35 55 73 68'],
@@ -46,20 +46,57 @@ window.diary = (() => {
       ['M79 76Q55 81 41 48Q76 47 79 76Z','M49 54L71 70'],
       ['M82 87Q60 96 44 69Q72 66 82 87Z','M53 74L72 82']
     ];
-    const wing=`<g transform="rotate(${happy?13:mood===2?-12:resting?-7:0} 76 75)">
+    const wing=`<g transform="rotate(${happy?13:mood===2?-12:mood===3?9:mood===5?-8:resting?-7:0} 76 75)">
       <g class="sp-wing" stroke-linecap="round" stroke-linejoin="round">
       ${feathers.map(([d,vein],i)=>`<path d="${d}" fill="${paint('plume')}" fill-opacity="${.84+i*.03}" stroke="#fff1bf" stroke-width="1.1"/>
         <path d="${vein}" fill="none" stroke="#fff" stroke-width="1.35" opacity=".88"/>`).join('')}
       ${stage>=2?'<path d="M5 19Q24 36 46 35M10 47Q20 51 42 52M19 69L45 69" stroke="#acffff" stroke-width="2.6" fill="none"/>':''}
       </g></g>`;
-    const eye=`<g class="sp-eye">
+    const eye=`<g class="sp-eye" stroke="none">
       <ellipse rx="7.3" ry="10" fill="${paint('iris')}" stroke="#74383c" stroke-width=".85"/>
       <g class="sp-pupil"><ellipse rx="5.3" ry="7.2" cy="-1.2" fill="#140f30"/>
       <circle cx="-2" cy="-4.6" r="3.1" fill="white"/><circle cx="3" cy="2" r="1.4" fill="#ecffff"/></g>
     </g>`;
     const spark=(x,y,s,i)=>`<g transform="translate(${x} ${y}) scale(${s})"><path class="sp-spark" style="animation-delay:-${i*.57}s" d="M0-10Q1-1 7 0Q1 1 0 10Q-1 1-7 0Q-1-1 0-10" fill="${i%3?'#fff6c5':'#ccffff'}"/></g>`;
     const points=[[31,21],[180,103],[62,29],[151,34],[41,110],[136,9],[13,85],[185,21],[74,116],[157,108],[75,9],[197,76]];
-    const smile=happy?'M95 85Q105 104 115 85Q105 87 95 85Z':mood===4?'M101 89a4 5 0 1 0 8 0a4 5 0 1 0-8 0':mood===2||mood===3?'M100 89Q105 86 110 89':'M98 87Q105 94 112 87';
+    const eyes=`<g transform="translate(88 72)">${eye}</g><g transform="translate(122 72)">${eye}</g>`;
+    function expression(){
+      if(happy)return '<path d="M80 75Q88 61 96 75M114 75Q122 61 130 75"/><path d="M95 85Q105 104 115 85Q105 87 95 85Z" fill="#913655" stroke-width="2.8"/>';
+      if(resting)return '<path d="M80 72Q88 81 96 72M114 72Q122 81 130 72M98 87Q105 94 112 87"/>';
+      switch(mood){
+        case 0: // Гнев
+          return `<g fill="#291a37" stroke="none">
+            <path d="M79 63L97 70C97 87 77 84 79 63M131 63L113 70C113 87 133 84 131 63"/>
+            <circle cx="85" cy="70" r="2.3" fill="white"/><circle cx="120" cy="70" r="2.3" fill="white"/>
+          </g>
+          <path d="M76 56Q86 64 99 67M134 56Q124 64 111 67" stroke-width="6"/>
+          <path d="M93 96Q105 83 117 96" stroke-width="4.5"/>`;
+        case 2: // Печаль
+          return eyes+`<path d="M78 60Q89 60 95 52M115 52Q121 60 132 60M95 95Q105 84 115 95"/>
+            <path d="M86 81C84 85 75 92 81 97C89 102 94 92 86 81Z" fill="#78d7ff" stroke="#4477b8" stroke-width="1.4"/>
+            <path d="M82 93L83 90" stroke="white" stroke-width="2"/>`;
+        case 3: // Страх
+          return `<path d="M76 59Q81 47 95 52M115 52Q129 47 134 59" stroke-width="4"/>
+            <g fill="#fff" stroke-width="2.8">
+              <ellipse cx="88" cy="70" rx="11" ry="12"/><ellipse cx="122" cy="70" rx="11" ry="12"/>
+            </g>
+            <g class="sp-pupil" stroke="none" fill="#211636">
+              <circle cx="90" cy="70" r="5.5"/><circle cx="120" cy="70" r="5.5"/>
+            </g>
+            <path d="M94 97C96 80 114 80 116 97Q116 102 109 99Q105 97 101 99Q94 102 94 97Z" fill="#401833"/>`;
+        case 4: // Удивление
+          return eyes+'<ellipse cx="105" cy="91" rx="5" ry="6" fill="#913655" stroke-width="2.8"/>';
+        case 5: // Отвращение
+          return `<g transform="rotate(-9 105 72)" stroke-linejoin="round">
+            <path d="M78 57Q87 51 96 59M114 62L130 57" stroke-width="3.5"/>
+            <path d="M81 65L95 72L81 76M129 65L115 72L129 76" stroke-width="5"/>
+            <path d="M100 79Q105 75 110 79" stroke-width="2.5"/>
+            <path d="M93 93Q98 81 108 86L119 90Q110 98 93 93Z" fill="#452035"/>
+            <path d="M102 92Q109 89 116 92L116 98C115 107 100 105 102 92Z" fill="#fb788a" stroke-width="2.7"/>
+          </g>`;
+        default:return eyes+'<path d="M98 87Q105 94 112 87" stroke-width="2.8"/>';
+      }
+    }
     return `<svg viewBox="0 0 210 132" class="dj-friend sp-${state}" data-stage="${stage}" data-mood="${mood??''}" aria-hidden="true" style="--tint:${tone};--beat:${pace}s;--warmth:${.45+strength*.05}">
       <defs>
         <radialGradient id="${id}sun" cx=".42" cy=".29" r=".75">
@@ -83,12 +120,7 @@ window.diary = (() => {
       <path d="M74 57Q90 28 126 43Q96 36 74 57" fill="white" opacity=".95"/>
       <g class="sp-face">
         <g fill="${paint('blush')}" opacity=".66"><ellipse cx="78" cy="83" rx="12" ry="7"/><ellipse cx="132" cy="83" rx="12" ry="7"/></g>
-        ${resting||happy?'':`<g transform="translate(88 72)">${eye}</g><g transform="translate(122 72)">${eye}</g>`}
-        <g stroke="#482541" stroke-width="3.6" stroke-linecap="round" fill="none">
-          ${happy?'<path d="M80 75Q88 61 96 75M114 75Q122 61 130 75"/>':resting?'<path d="M80 72Q88 81 96 72M114 72Q122 81 130 72"/>':''}
-          ${mood===2||mood===3?'<path d="M80 60Q88 59 92 54M118 54Q123 59 130 60" stroke-width="2.2"/>':''}
-          <path d="${smile}" fill="${happy||mood===4?'#913655':'none'}" stroke-width="2.8"/>
-        </g>
+        <g stroke="#482541" stroke-width="3.6" stroke-linecap="round" fill="none">${expression()}</g>
       </g>
       <g class="sp-crown">
         ${stage===3?'<path d="M53 24Q105 -7 157 24" stroke="#bffaff" stroke-width="1.3" fill="none"/>'+spark(53,24,.85,0)+spark(157,24,.85,3):''}

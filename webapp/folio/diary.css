@@ -460,7 +460,7 @@
 @media(prefers-reduced-motion:no-preference){
   .sp-pupil{transition:transform .15s ease-out}
   .sp-light{transition:opacity .2s ease}
-  .sp-still .sp-wing,.dj-friend[data-mood="0"] .sp-wing{animation-duration:5.6s}
+  .sp-still .sp-wing{animation-duration:5.6s}
   .sp-still .sp-breathe{animation-duration:5.6s}
   .dj-friend[data-mood="2"] .sp-wing{animation-duration:5s}
   .sp-reward .sp-crown{animation:sp-salute 1.2s ease-out both}

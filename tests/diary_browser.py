@@ -610,15 +610,31 @@ def check_cosmos(p,click,errors):
     p.get_by_label('Повернуть планеты влево').click()
     p.wait_for_timeout(300)
     assert abs(globe.bounding_box()['x']-rect['x'])<2
-    click('pick:0')
-    assert p.locator('.ow-zoom .ow-node').count()==5
-    assert p.locator('.ow-dial canvas').count()==1
-    friend=p.locator('.ow-zoom .dj-friend')
-    assert friend.get_attribute('data-mood')=='0'
-    p.wait_for_timeout(600)
-    assert friend.evaluate("""el=>[...el.parentNode.querySelectorAll('.ow-label')].every(
-        label=>label.getBoundingClientRect().bottom<el.getBoundingClientRect().top)""")
-    click('back')
+    # Compare actual facial geometry, ignoring gradients, palette, wings and animation.
+    def geometry(friend, mood):
+        assert friend.is_visible() and friend.get_attribute('data-mood')==str(mood)
+        return friend.locator('.sp-face').evaluate("""face=>JSON.stringify(
+            [...face.querySelectorAll('path,ellipse,circle')].map(el=>
+                ['d','cx','cy','rx','ry','r'].map(k=>el.getAttribute(k))))""")
+
+    faces=set()
+    for mood, tones in enumerate((5,5,5,5,4,3,1)):
+        click('pick:'+str(mood))
+        assert p.locator('.ow-zoom .ow-node').count()==tones
+        assert p.locator('.ow-dial canvas').count()==1
+        friend=p.locator('.ow-zoom .dj-friend')
+        if mood==0:
+            p.wait_for_timeout(600)
+            assert friend.evaluate("""el=>[...el.parentNode.querySelectorAll('.ow-label')].every(
+                label=>label.getBoundingClientRect().bottom<el.getBoundingClientRect().top)""")
+        shape=geometry(friend,mood)
+        assert shape not in faces, ('Repeated face',mood)
+        faces.add(shape)
+        click('view:list')
+        assert geometry(p.locator('.sp-focus .dj-friend'),mood)==shape
+        click('view:orbit')
+        assert geometry(friend,mood)==shape
+        click('back')
     click('ground')
     assert p.locator('#journal').get_attribute('data-sky')=='ground'
     click('prExit')
