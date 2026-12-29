@@ -257,6 +257,7 @@ window.diary = (() => {
     if(own())preference();
   }
   function frame(id,title,body,step=''){
+    const arrive=cosmos.depart(page,id,day);
     page=id;
     let sheet=box.querySelector('.dj-sheet');
     if(!sheet){sheet=document.createElement('div');sheet.className='dj-sheet';box.append(sheet);}
@@ -283,6 +284,7 @@ window.diary = (() => {
     }
     box.scrollTop=0;
     box.querySelector('h2').focus({preventScroll:true});
+    arrive?.();
   }
   const status=s=>{
     const target=box.querySelector('.dj-savebar [role=status],main > [role=status]');

@@ -304,6 +304,7 @@ window.diaryCosmos=({palette,button,dateText,star,home,sky,entries,month,dialog}
     };
   }
   function dispose(){
+    stopFlight?.();origin=null;
     stopOrbit?.();stopOrbit=null;window.emotionOrbits.reset();
     clearTimeout(warmup);stopDust?.();stopDust=null;stage=null;flight=null;
     if(space)space.style.transform='';
@@ -683,6 +684,117 @@ window.diaryCosmos=({palette,button,dateText,star,home,sky,entries,month,dialog}
     },true);
     update(scale,offset.x,offset.y);
   }
+  // Preserve the scroll position of the whole sheet as well as the chart's camera.
+  let origin=null,stopFlight=null;
+  function depart(from,to,date){
+    stopFlight?.();
+    const box=dialog();
+    const entering=from==='sky'&&to==='day';
+    const returning=from==='day'&&to==='sky'&&origin?.date===date;
+    if(!entering&&!returning){
+      if(to==='sky'||to==='home')origin=null;
+      return;
+    }
+    const dayStar=()=>box.querySelector('.dj-sheet .dj-heaven .dj-star svg');
+    const onMap=()=>Array.from(box.querySelectorAll('.cx-galaxy button,.cx-list button'))
+      .find(b=>b.dataset.do==='date:'+date)?.querySelector('.dj-star svg');
+    const source=entering?onMap():dayStar();
+    if(entering)origin=source?{date,scroll:box.scrollTop}:null;
+    const start=source?.getBoundingClientRect();
+    // Reuse the outgoing galaxy and its canvases during the first part of
+    // the flight. No copy of journal entries or of the full sheet is needed.
+    const galaxy=entering?source?.closest('.cx-galaxy'):null;
+    const area=galaxy?galaxy.getBoundingClientRect():null;
+    const scroll=galaxy?.querySelector('.cx-window');
+    if(scroll){
+      offset={x:scroll.scrollLeft,y:scroll.scrollTop};
+      scroll.onscroll=null;
+    }
+    return ()=>{
+      const restored=origin?.scroll;
+      if(returning)origin=null;
+      const target=entering?dayStar():onMap();
+      if(!target)return;
+      if(returning){
+        const dateButton=target.closest('button');
+        dateButton.focus({preventScroll:true});
+        // The map keyboard handler can scroll a focused date into view.
+        box.scrollTop=restored;
+      }
+      if(!start||motion.matches||!target.animate)return;
+      const end=target.getBoundingClientRect();
+      const bounds=box.getBoundingClientRect();
+      const center=r=>({x:r.left+r.width/2-bounds.left,y:r.top+r.height/2-bounds.top});
+      const a=center(start),b=center(end);
+      // When returning from deep inside a long day, begin above the reading area.
+      a.y=Math.max(0,Math.min(bounds.height,a.y));
+      const color=target.querySelector('path[fill]')?.getAttribute('fill')||'#ffde98';
+      const layer=document.createElement('div');
+      layer.className='cx-passage';
+      layer.setAttribute('aria-hidden','true');
+      layer.style.setProperty('--light',color);
+      layer.style.setProperty('--fx',b.x+'px');
+      layer.style.setProperty('--fy',b.y+'px');
+      const rand=rnd(739);
+      const traces=Array.from({length:72},(_,i)=>{
+        const radius=42+rand()*218;
+        return `<path transform="rotate(${i*137.51})" stroke-opacity="${.16+rand()*.72}" d="M0 ${radius}v${2+rand()**3*32}"/>`;
+      }).join('');
+      layer.innerHTML=`<div class="cx-flare"></div>
+        <svg class="cx-streaks" viewBox="-300 -300 600 600" stroke="currentColor" stroke-linecap="round">${traces}</svg>
+        <div class="cx-traveller"></div>`;
+      const traveller=layer.lastElementChild;
+      traveller.append(target.cloneNode(true));
+      box.append(layer);
+      if(galaxy){
+        const left=area.left-bounds.left,top=area.top-bounds.top;
+        galaxy.inert=true;
+        galaxy.querySelectorAll('[data-do]').forEach(button=>button.removeAttribute('data-do'));
+        source.style.visibility='hidden';
+        Object.assign(galaxy.style,{position:'absolute',margin:'0',left:left+'px',top:top+'px',
+          width:area.width+'px',transformOrigin:(a.x-left)+'px '+(a.y-top)+'px'});
+        layer.prepend(galaxy);
+        scroll.scrollLeft=offset.x;scroll.scrollTop=offset.y;
+        galaxy.animate([{transform:'scale(1)',opacity:1},{transform:'scale(1.85)',opacity:0}],
+          {duration:390,easing:'ease-in',fill:'forwards'});
+      }
+      const duration=entering?850:620;
+      const play=(el,frames)=>el.animate(frames,{duration,fill:'both'});
+      const pose=(p,s)=>`translate3d(${p.x}px,${p.y}px,0) translate(-50%,-50%) scale(${s/144})`;
+      const peak=Math.min(bounds.width*.83,350);
+      const mid={x:a.x*.22+b.x*.78,y:a.y*.22+b.y*.78};
+      const flight=play(traveller,[
+        {transform:pose(a,start.width),easing:'cubic-bezier(.32,0,.38,1)'},
+        {transform:pose(mid,entering?peak:Math.min(176,peak)),offset:entering?.48:.28,easing:'cubic-bezier(.25,.6,.2,1)'},
+        {transform:pose(b,end.width)}
+      ]);
+      play(layer.querySelector('.cx-flare'),[{opacity:0},{opacity:.76,offset:.43},{opacity:0}]);
+      play(layer.querySelector('.cx-streaks'),[
+        {transform:entering?'scale(.22)':'scale(1.4)',opacity:0},
+        {opacity:.95,offset:.43},
+        {transform:entering?'scale(1.45)':'scale(.22)',opacity:0}
+      ]);
+      const reveal=play(box.querySelector('.dj-sheet'),[
+        {opacity:0},{opacity:0,offset:.26},{opacity:1,offset:.92},{opacity:1}
+      ]);
+      target.style.visibility='hidden';
+      const cancel=()=>{
+        box.removeEventListener('pointerdown',cancel,true);
+        box.removeEventListener('wheel',cancel);
+        flight.onfinish=null;
+        reveal.cancel();
+        target.style.removeProperty('visibility');
+        layer.remove();
+        stopFlight=null;
+      };
+      stopFlight=cancel;
+      // If the reader scrolls or taps immediately, let the live page take over.
+      box.addEventListener('pointerdown',cancel,{once:true,capture:true});
+      box.addEventListener('wheel',cancel,{once:true,passive:true});
+      flight.onfinish=cancel;
+      flight.oncancel=()=>{if(stopFlight===cancel)cancel();};
+    };
+  }
   function handle(a,v,page){
     if(a==='cxZoom')return true;
     if(a==='cxClear'){lens=-1;sky();}
@@ -698,5 +810,5 @@ window.diaryCosmos=({palette,button,dateText,star,home,sky,entries,month,dialog}
     }else return false;
     return true;
   }
-  return {dispose,decorate,illuminate,handle,chart,parallax,reset};
+  return {dispose,depart,decorate,illuminate,handle,chart,parallax,reset};
 };

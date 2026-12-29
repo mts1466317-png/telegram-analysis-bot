@@ -328,3 +328,14 @@
 #journal .cx-window.cx-zoomed .dj-star svg{scale:var(--star-size);transform-origin:50% 70%}
 #journal .cx-window.cx-zoomed .dj-map button span{position:relative}
 #journal .cx-tools button:nth-child(2){min-width:79px;font-variant-numeric:tabular-nums}
+
+/* Shared star, from the chart to the day and back. */
+#journal .cx-passage{pointer-events:none;position:fixed;inset:0;width:min(100%,540px);margin:auto;overflow:hidden;z-index:9;isolation:isolate}
+.cx-traveller{position:absolute;left:0;top:0;width:144px;height:144px;filter:drop-shadow(0 0 16px var(--light))}
+.cx-traveller svg{display:block;width:100%;height:100%}
+.cx-flare,.cx-streaks{position:absolute;left:var(--fx);top:var(--fy);translate:-50% -50%;width:145%;aspect-ratio:1;color:#e3f5ff}
+.cx-flare{background:radial-gradient(closest-side,white,transparent 27%),radial-gradient(closest-side,var(--light),transparent 69%)}
+#journal[data-scene=day] .dj-heaven .dj-star{position:relative;isolation:isolate}
+#journal[data-scene=day] .dj-heaven .dj-star:before,#journal[data-scene=day] .dj-heaven .dj-star:after{content:'';position:absolute;inset:25% 11%;border:1px solid #fff2c84d;border-radius:50%;transform:rotate(-14deg);z-index:-1;pointer-events:none}
+#journal[data-scene=day] .dj-heaven .dj-star:after{inset:16% 18%;transform:rotate(19deg);border-color:#c2cdff59;border-style:dotted}
+.cx-window:not(.cx-zoomed){overflow:clip}

@@ -686,10 +686,22 @@ def check_chart_gestures(p,client,click):
     assert position()[0]>left+10 and position()[1]>top+10
     assert not p.locator('article[data-row]').count()
     before=position()
+    original=star.locator('svg').evaluate('s=>s.innerHTML')
     star.tap()
     assert p.locator('article[data-row="13"]').is_visible()
+    animated=not p.evaluate('matchMedia("(prefers-reduced-motion: reduce)").matches')
+    assert p.locator('.cx-passage').count()==int(animated)
+    if animated:
+        assert p.locator('.cx-traveller svg').evaluate('s=>s.innerHTML')==original
+        assert p.locator('.cx-passage .cx-galaxy').evaluate('g=>g.inert')
+    p.wait_for_selector('.cx-passage',state='detached')
+    assert p.locator('.dj-heaven .dj-star svg').is_visible()
     click('back')
-    assert position()[:2]==before[:2]
+    assert p.locator('.cx-passage').count()==int(animated)
+    p.wait_for_selector('.cx-passage',state='detached')
+    assert position()==before, (position(),before)
+    assert star.locator('svg').is_visible()
+    assert star.evaluate('b=>document.activeElement===b')
     viewport.evaluate("el=>el.scrollIntoView({block:'center'})")
     pinch(30,78)
     assert p.inner_text('.cx-tools button:nth-child(2)')=='300%'
