@@ -319,3 +319,12 @@
  @keyframes cx-turn{to{transform:rotate(360deg)}}
  @keyframes cx-glide{from{transform:translate(-2%,1%) scale(1);opacity:.7}to{transform:translate(2%,-1%) scale(1.085);opacity:1}}
 }
+
+/* Keep pinch gestures inside the chart, with native one-finger scrolling. */
+.cx-camera{position:absolute;inset:0}
+.cx-window{touch-action:pan-x pan-y;user-select:none;-webkit-user-select:none;overflow-anchor:none;direction:ltr}
+.cx-window.cx-zoomed{cursor:grab}
+#journal .cx-window.cx-panning,#journal .cx-window.cx-panning button{cursor:grabbing}
+#journal .cx-window.cx-zoomed .dj-star svg{scale:var(--star-size);transform-origin:50% 70%}
+#journal .cx-window.cx-zoomed .dj-map button span{position:relative}
+#journal .cx-tools button:nth-child(2){min-width:79px;font-variant-numeric:tabular-nums}

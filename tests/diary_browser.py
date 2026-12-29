@@ -649,6 +649,57 @@ def check_birth(p,click,fill,errors):
     assert not errors,errors
 
 
+def check_chart_gestures(p,client,click):
+    viewport=p.locator('.cx-window')
+    viewport.evaluate("el=>el.scrollIntoView({block:'center'})")
+    bounds=viewport.bounding_box()
+    def position():
+        return viewport.evaluate("""el=>[el.scrollLeft,el.scrollTop,
+            document.querySelector('#journal').scrollTop,window.visualViewport.scale]""")
+    def touch(kind,*points):
+        client.send('Input.dispatchTouchEvent',dict(type='touch'+kind,
+            touchPoints=[dict(x=x,y=y,id=i) for i,(x,y) in enumerate(points)]))
+    def pinch(start,end):
+        for j in range(9):
+            d=start+(end-start)*j/8
+            touch('Move' if j else 'Start',(x-d,y),(x+d,y))
+        touch('End')
+        p.wait_for_timeout(80)
+    # Pinch away from the centre of the viewport, without scaling the page.
+    x=bounds['x']+bounds['width']*.35
+    y=bounds['y']+bounds['height']*.41
+    original=position()
+    pinch(32,64)
+    left,top,scroll,page_scale=position()
+    assert abs(left-(x-bounds['x']))<2 and abs(top-(y-bounds['y']))<2
+    assert [scroll,page_scale]==original[2:]
+    assert p.inner_text('.cx-tools button:nth-child(2)')=='200%'
+    # Drag from a day, then confirm the same star still responds to a tap.
+    star=p.locator('[data-do="date:2026-05-13"]')
+    rect=star.bounding_box()
+    sx,sy=rect['x']+rect['width']/2,rect['y']+20
+    for j in range(9):
+        touch('Move' if j else 'Start',(sx-4*j,sy-5*j))
+    p.wait_for_timeout(180)
+    touch('End')
+    p.wait_for_timeout(180)
+    assert position()[0]>left+10 and position()[1]>top+10
+    assert not p.locator('article[data-row]').count()
+    before=position()
+    star.tap()
+    assert p.locator('article[data-row="13"]').is_visible()
+    click('back')
+    assert position()[:2]==before[:2]
+    viewport.evaluate("el=>el.scrollIntoView({block:'center'})")
+    pinch(30,78)
+    assert p.inner_text('.cx-tools button:nth-child(2)')=='300%'
+    pinch(75,20)
+    assert p.inner_text('.cx-tools button:nth-child(2)')=='100%'
+    click('cxZoom:1')
+    click('cxZoom:0')
+    assert position()[:2]==[0,0]
+
+
 def check_cosmos(p,click,errors):
     assert p.locator('.ow-node canvas').count() == 6
     assert p.locator('.ow-peace .dj-friend').get_attribute('data-stage')=='0'
@@ -735,6 +786,7 @@ def check_cosmos(p,click,errors):
     assert p.locator('article[data-row="31"]').is_visible()
     click('back')
     assert disk.evaluate('c=>c.isConnected')
+    check_chart_gestures(p,client,click)
     click('cxZoom:1')
     assert p.locator('.cx-window').evaluate('el=>el.scrollWidth>el.clientWidth')
     click('cxZoom:0')

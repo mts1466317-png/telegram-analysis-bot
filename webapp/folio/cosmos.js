@@ -514,11 +514,10 @@ window.diaryCosmos=({palette,button,dateText,star,home,sky,entries,month,dialog}
       };
       host.onpointerleave=()=>drift(0,0);
     }
-    return drift;
   }
   function galaxy(content,kind){
     return `<div class="cx-galaxy ${kind}">
-      <div class="cx-depth" aria-hidden="true"><div class="cx-disk"></div><div class="cx-near"></div></div>
+      <div class="cx-depth" aria-hidden="true"><div class="cx-camera"><div class="cx-disk"></div><div class="cx-near"></div></div></div>
       ${content}</div>`;
   }
   function chart(days){
@@ -565,43 +564,124 @@ window.diaryCosmos=({palette,button,dateText,star,home,sky,entries,month,dialog}
       }).join('')}</div></div>`;
     return controls+galaxy(chartWindow,n>9?'cx-dense':'')+`
       <div class="cx-tools">${button('cxZoom:-1','−')}${button('cxZoom:0','100%')}${button('cxZoom:1','+')}</div>
-      ${note}<p class="dj-hint">Коснись звезды, чтобы открыть день. Увеличенную карту можно двигать пальцем.</p>`;
+      ${note}<p class="dj-hint">Коснись звезды, чтобы открыть день. ${touch?'Разведи два пальца и двигай карту.':'Ctrl + колесо мыши — масштаб. Перетаскивай карту мышью.'} Нажми на процент для сброса.</p>`;
   }
   function bindChart(){
     const box=dialog(),select=box.querySelector('.cx-filters select');
     if(select)select.onchange=()=>{lens=Number(select.value);sky();};
     const host=box.querySelector('.cx-galaxy');
     if(!host)return;
-    const drift=mountGalaxy(host);
+    mountGalaxy(host);
     const map=box.querySelector('.dj-map');
     if(!map)return;
     const buttons=box.querySelectorAll('.cx-tools button');
     buttons.forEach((b,i)=>b.ariaLabel=['Уменьшить','Вернуть исходный масштаб','Увеличить'][i]);
-    const viewport=map.parentNode;
-    function update(){
+    const viewport=map.parentNode,limit=3;
+    const camera=host.querySelector('.cx-camera');
+    function sync(){
       const w=viewport.clientWidth,h=viewport.clientHeight;
-      const clamp=(v,size)=>Math.min(Math.max(0,v),size*(scale-1));
-      offset={x:clamp(offset.x,w),y:clamp(offset.y,h)};
+      offset={x:viewport.scrollLeft,y:viewport.scrollTop};
+      // The background travels less than the dates, as if farther away.
+      const depth=motion.matches?0:.46;
+      const dx=(w*(scale-1)/2-offset.x)*depth,dy=(h*(scale-1)/2-offset.y)*depth;
+      camera.style.transform=`translate3d(${dx}px,${dy}px,0) scale(${1+(scale-1)*depth})`;
+    }
+    function update(next,x,y){
+      scale=next;
       map.style.width=map.style.height=100*scale+'%';
-      viewport.scrollLeft=offset.x;viewport.scrollTop=offset.y;
-      buttons[0].disabled=scale===1;buttons[2].disabled=scale===2;
+      map.style.setProperty('--star-size',1+(scale-1)*.24);
+      viewport.classList.toggle('cx-zoomed',scale>1);
+      // scrollLeft/Top are clamped by the browser at all four edges.
+      viewport.scrollLeft=scale===1?0:x;viewport.scrollTop=scale===1?0:y;
+      buttons[0].disabled=scale===1;buttons[2].disabled=scale===limit;
       buttons[1].textContent=Math.round(scale*100)+'%';
+      buttons[1].ariaLabel='Вернуть исходный масштаб. Сейчас '+buttons[1].textContent;
+      sync();
+    }
+    function anchor(x,y){
+      return {x:(viewport.scrollLeft+x)/scale,y:(viewport.scrollTop+y)/scale};
+    }
+    function zoom(next,point,x,y){
+      next=Math.max(1,Math.min(limit,next));
+      update(next,point.x*next-x,point.y*next-y);
     }
     map.onfocusin=e=>{
       if(e.target.matches(':focus-visible'))e.target.scrollIntoView({block:'nearest',inline:'nearest'});
     };
-    viewport.onscroll=()=>{
-      offset={x:viewport.scrollLeft,y:viewport.scrollTop};
-      drift(24*((scale-1)/2-offset.x/viewport.clientWidth),24*((scale-1)/2-offset.y/viewport.clientHeight));
-    };
+    viewport.onscroll=sync;
     buttons.forEach((b,i)=>b.onclick=()=>{
-      const old=scale;
-      scale=i===1?1:Math.min(2,Math.max(1,scale+(i-1)*.5));
-      offset.x=(viewport.scrollLeft+viewport.clientWidth/2)*scale/old-viewport.clientWidth/2;
-      offset.y=(viewport.scrollTop+viewport.clientHeight/2)*scale/old-viewport.clientHeight/2;
-      update();
+      const x=viewport.clientWidth/2,y=viewport.clientHeight/2;
+      zoom(i===1?1:scale+(i-1)*.5,anchor(x,y),x,y);
     });
-    update();
+    viewport.addEventListener('wheel',e=>{
+      if(!(e.ctrlKey||e.metaKey)||!e.cancelable)return;
+      e.preventDefault();
+      const rect=viewport.getBoundingClientRect(),x=e.clientX-rect.left,y=e.clientY-rect.top;
+      const delta=e.deltaY*(e.deltaMode===1?16:1);
+      zoom(scale*Math.exp(-delta*.007),anchor(x,y),x,y);
+    },{passive:false});
+
+    // Let the WebView scroll normally until two fingers take over the map.
+    let pinch=null,drag=null,moved=false;
+    function measure(a,b){
+      const rect=viewport.getBoundingClientRect();
+      return {x:(a.clientX+b.clientX)/2-rect.left,y:(a.clientY+b.clientY)/2-rect.top,
+        distance:Math.max(1,Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY))};
+    }
+    function startDrag(e){
+      return {x:e.clientX,y:e.clientY,left:viewport.scrollLeft,top:viewport.scrollTop};
+    }
+    function pan(e){
+      const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+      if(!moved&&Math.hypot(dx,dy)<6)return;
+      moved=true;
+      viewport.scrollLeft=drag.left-dx;viewport.scrollTop=drag.top-dy;
+    }
+    const inside=e=>Array.from(e.touches).filter(t=>viewport.contains(t.target));
+    function contacts(e){
+      const fingers=inside(e);
+      if(fingers.length>=2){
+        const {x,y,distance}=measure(fingers[0],fingers[1]);
+        pinch={point:anchor(x,y),ratio:scale/distance};
+        drag=null;moved=true;
+      }else if(fingers.length===1){
+        if(e.type==='touchstart')moved=false;
+        drag=pinch?startDrag(fingers[0]):null;
+        pinch=null;
+      }else{pinch=null;drag=null;}
+    }
+    for(const type of ['touchstart','touchend','touchcancel'])viewport.addEventListener(type,contacts,{passive:true});
+    viewport.addEventListener('touchmove',e=>{
+      if(!e.cancelable||(!pinch&&!drag))return;
+      const fingers=inside(e);
+      if(pinch&&fingers.length>=2){
+        e.preventDefault();
+        const {x,y,distance}=measure(fingers[0],fingers[1]);
+        zoom(pinch.ratio*distance,pinch.point,x,y);
+      }else if(drag&&fingers.length===1){
+        e.preventDefault();pan(fingers[0]);
+      }
+    },{passive:false});
+    viewport.onpointerdown=e=>{
+      if(e.pointerType==='touch'||e.button!==0)return;
+      moved=false;
+      if(scale<=1)return;
+      drag=startDrag(e);
+      (e.target.closest('button')||viewport).setPointerCapture(e.pointerId);
+      viewport.classList.add('cx-panning');
+    };
+    viewport.onpointermove=e=>{
+      if(drag&&e.pointerType!=='touch'&&e.buttons===1)pan(e);
+    };
+    viewport.onlostpointercapture=e=>{
+      if(e.pointerType==='touch')return;
+      drag=null;
+      viewport.classList.remove('cx-panning');
+    };
+    viewport.addEventListener('click',e=>{
+      if(moved&&e.detail){e.stopPropagation();e.preventDefault();}
+    },true);
+    update(scale,offset.x,offset.y);
   }
   function handle(a,v,page){
     if(a==='cxZoom')return true;
