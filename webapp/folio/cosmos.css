@@ -53,6 +53,7 @@
 #journal .cx-tools button{font-size:22px;min-width:44px}
 #journal .cx-tools button:nth-child(2){font-size:14px}
 #journal .cx-tools button:disabled{opacity:.45}
+.cx-window > .dj-map{width:100%;height:100%}
 .cx-window{position:relative;overflow:auto;overscroll-behavior-x:contain;scrollbar-width:none;height:var(--chart)}
 .cx-window::-webkit-scrollbar{display:none}
 #journal .dj-map button{width:46px;height:55px;display:grid;place-content:center;gap:0;transform:translate(-50%,-40%);color:white;text-shadow:0 0 4px #01122c}
@@ -342,3 +343,17 @@
 
 /* The passport is behind the full-screen diary. */
 body:has(#journal[open]) #screen-app .dj-launch *{animation-play-state:paused}
+
+/* Only decorative loops adapt. Keep expressions, controls, the page turn
+   and the star flight available at every quality level. */
+.folio-hidden body.folio *, .folio-hidden body.folio *::before,
+.folio .dj-sleep,.folio .dj-sleep *,.folio .dj-sleep *::before{
+  animation-play-state:paused!important
+}
+html:is([data-effects=balanced],[data-effects=light]) .folio .sp-spark,
+html:is([data-effects=balanced],[data-effects=light]) .folio .ow-dust i::before,
+html:is([data-effects=balanced],[data-effects=light]) #journal .cx-near canvas,
+html[data-effects=light] #journal :is(.cx-stars,.ow-lines,.ow-dust,.ow-node .ow-globe),
+html[data-effects=light] .folio :is(.sp-wing,.sp-crown,.orbit-ring),
+html[data-effects=light] .folio .foil::before{animation-play-state:paused!important}
+html[data-effects=light] #journal .ow-node .ow-globe{box-shadow:0 0 12px color-mix(in srgb,var(--orb) 40%,transparent)}

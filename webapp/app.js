@@ -2399,8 +2399,12 @@ function showTab(id, options = {}) {
   const headerCopy = document.querySelector(".app-header-copy");
   if (headerCopy) headerCopy.hidden = activeTab === "passport";
   if (SCREENS.app) SCREENS.app.dataset.activeTab = activeTab;
-  tabBar.querySelector(".tab-btn.active")?.scrollIntoView({ inline: "center", block: "nearest" });
-  tabPanel.scrollTop = 0;
+  // The four folio bookmarks are fixed and always visible. Scrolling one
+  // into view forces a layout before the title, engraving and diary exist.
+  if (!window.folio?.active) {
+    tabBar.querySelector(".tab-btn.active")?.scrollIntoView({ inline: "center", block: "nearest" });
+    tabPanel.scrollTop = 0;
+  }
   window.folio?.page();
   if (window.folio?.active) window.diary?.mount(activeTab);
   syncTelegramBack();

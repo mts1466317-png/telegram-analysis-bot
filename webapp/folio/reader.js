@@ -3,6 +3,50 @@ window.folio = (() => {
   const tabs = ['passport','today','codes','chronicle'];
   const el = id => document.getElementById(id);
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  // Sample short windows around interactions only. A single expensive
+  // frame (loading a screen) must not decide the quality of a whole session.
+  const effects=(()=>{
+    const root=document.documentElement;
+    const constrained=navigator.connection?.saveData||navigator.deviceMemory<=2;
+    const floor=constrained?1:0;
+    let tier=floor,until=0,raf=0,prev=0,n=0,late=0,steady=0;
+    const apply=()=>{root.dataset.effects=['full','balanced','light'][tier];};
+    function reset(){prev=n=late=0;}
+    function tick(t){
+      raf=0;
+      if(document.hidden||reduced.matches||t>until){reset();return;}
+      if(prev){
+        if(t-prev>26)late++;
+        if(++n===24){
+          const old=tier;
+          if(late>=5){tier=Math.min(2,tier+1);steady=0;}
+          else if(late<=1){
+            if(++steady>=6){tier=Math.max(floor,tier-1);steady=0;}
+          }else steady=0;
+          if(old!==tier)apply();
+          reset();
+        }
+      }
+      prev=t;
+      raf=requestAnimationFrame(tick);
+    }
+    function sample(){
+      if(!active||document.hidden||reduced.matches)return;
+      until=performance.now()+2200;
+      if(!raf)raf=requestAnimationFrame(tick);
+    }
+    function resume(){
+      cancelAnimationFrame(raf);raf=0;reset();
+      root.classList.toggle('folio-hidden',document.hidden);
+      sample();
+    }
+    apply();
+    document.addEventListener('visibilitychange',resume);
+    reduced.addEventListener('change',resume);
+    document.addEventListener('pointerdown',sample,{passive:true,capture:true});
+    document.addEventListener('scroll',sample,{passive:true,capture:true});
+    return {sample,get tier(){return tier;}};
+  })();
   const header = document.querySelector('.app-header');
   const storage = {
     get(key) { try { return localStorage.getItem('folio:'+key); } catch { return null; } },
@@ -100,7 +144,13 @@ window.folio = (() => {
     const supported=!start||tabs.includes(start);
     const preference=params.get('view')||storage.get('view');
     apply(supported && preference!=='classic');
+    let progressFrame;
     const progress=()=>{
+      if(!active||progressFrame)return;
+      progressFrame=requestAnimationFrame(updateProgress);
+    };
+    function updateProgress(){
+      progressFrame=0;
       const box=SCREENS.app;
       el('folio-progress').style.transform='scaleX('+Math.max(0,Math.min(1,box.scrollTop/Math.max(1,box.scrollHeight-box.clientHeight)))+')';
     };
@@ -123,6 +173,7 @@ window.folio = (() => {
     SCREENS.cover.scrollTop=0;
   }
   function cover(){
+    effects.sample();
     if(!active)return;
     const card=el('cover-document');
     card.insertAdjacentHTML('afterbegin',`<div class="authority">${star} Небесная канцелярия</div>
@@ -324,15 +375,7 @@ window.folio = (() => {
     return sheet;
   }
 
-  function animateLeaf(stage,sheet,back,duration){
-    const shade=document.createElement('div');
-    shade.className='leaf-shade';
-    const rim=document.createElement('div');
-    rim.className='leaf-rim';
-    if(back)sheet.classList.add('leaf-return');
-    sheet.append(rim);
-    stage.append(shade,sheet);
-    const timing={duration,fill:'both',direction:back?'reverse':'normal'};
+  const {frames,shadows,edges}=(()=>{
     const frames=[],shadows=[],edges=[];
     // Space the keyframes by projected edge position. With linear angular
     // speed a rotating sheet barely moves at first, then snaps away.
@@ -346,6 +389,17 @@ window.folio = (() => {
       shadows.push({opacity:.36*lift,transform:`scaleX(${1-travel*.88})`});
       edges.push({opacity:Math.min(1,3*lift),transform:`scaleX(${.03+lift})`});
     }
+    return {frames,shadows,edges};
+  })();
+  function animateLeaf(stage,sheet,back,duration){
+    const shade=document.createElement('div');
+    shade.className='leaf-shade';
+    const rim=document.createElement('div');
+    rim.className='leaf-rim';
+    if(back)sheet.classList.add('leaf-return');
+    sheet.append(rim);
+    stage.append(shade,sheet);
+    const timing={duration,fill:'both',direction:back?'reverse':'normal'};
     shade.animate(shadows,timing);
     rim.animate(edges,timing);
     const animation=sheet.animate(frames,timing);
@@ -415,6 +469,7 @@ window.folio = (() => {
     return `<div class="life-line">${groups}</div>`;
   }
   function page(){
+    effects.sample();
     if(!active)return;
     const chapter=activeTab==='passport'&&passportChapter!==null;
     header.querySelector('.app-header-copy').hidden=false;
@@ -454,5 +509,5 @@ window.folio = (() => {
       }
     }
   }
-  return {get active(){return active},get hasBells(){return active && !!insert},updateBells,lifeHeading,lifeLine,tabs,setup,switchMode,cover,issue,open,page,turn,clearTurn};
+  return {effects,get active(){return active},get hasBells(){return active && !!insert},updateBells,lifeHeading,lifeLine,tabs,setup,switchMode,cover,issue,open,page,turn,clearTurn};
 })();

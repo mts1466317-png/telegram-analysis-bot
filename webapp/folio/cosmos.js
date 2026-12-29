@@ -1,7 +1,60 @@
 // Local sky renderer. No remote textures, location, device motion or journal text.
+(()=>{
+  // This file also runs as a one-shot worker. Only the disk diameter crosses
+  // the boundary. The same renderer yields in strips on older WebViews.
+  const rnd=seed=>()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+  function raster(size,done,schedule){
+    const rand=rnd(57021);
+    const grid=new Float32Array(65536);
+    for(let i=0;i<grid.length;i++)grid[i]=rand();
+    function noise(x,y){
+      const i=Math.floor(x),j=Math.floor(y),a=x-i,b=y-j;
+      const u=a*a*(3-2*a),v=b*b*(3-2*b);
+      const l=i&255,r=(i+1)&255,t=(j&255)*256,h=((j+1)&255)*256;
+      return (grid[t+l]*(1-u)+grid[t+r]*u)*(1-v)+(grid[h+l]*(1-u)+grid[h+r]*u)*v;
+    }
+    const data=new Uint8ClampedArray(size*size*4);
+    let y=0;
+    function strip(){
+      const start=performance.now();
+      do{
+        const dy=2*y/size-1;
+        for(let x=0;x<size;x++){
+          const dx=2*x/size-1,r=Math.sqrt(dx*dx+dy*dy);
+          if(r>=1)continue;
+          const angle=Math.atan2(dy,dx)+3.8*Math.log(1+5*r);
+          const u=r*Math.cos(angle),v=r*Math.sin(angle);
+          const wisps=noise(u*7,v*7)-.5+(noise(u*23,v*23)-.5)*.52+
+            (noise(u*64,v*64)-.5)*.29+(noise(u*136,v*136)-.5)*.18;
+          const phase=angle*2+1.45*wisps;
+          const arm=(1+Math.cos(phase))*.5;
+          const lane=1-.83*Math.pow(.5+.5*Math.cos(phase+.68+wisps),15);
+          const stars=rand()**22;
+          const gas=(.16+arm**3+.23*Math.cos(phase*1.5)**6)*lane*
+            (.88+wisps)**2*(1+stars*3)*Math.pow(1-r,1.3);
+          const bulge=Math.exp(-r*7),core=Math.exp(-r*21);
+          const warm=Math.max(0,1-r*2);
+          const k=(y*size+x)*4;
+          data[k]=255*(core*2+bulge*.95+gas*(.35+warm*.93));
+          data[k+1]=255*(core*1.35+bulge*.53+gas*(.55+warm*.33));
+          data[k+2]=255*(core+bulge*.47+gas*1.45);
+          data[k+3]=255*Math.min(1,(1-r)*3);
+        }
+        y++;
+      }while(y<size&&(!schedule||performance.now()-start<2));
+      if(y<size){schedule(strip);return;}
+      done(data);
+    }
+    if(schedule)schedule(strip);else strip();
+  }
+  if(typeof document==='undefined'){
+    self.onmessage=({data:size})=>raster(size,data=>self.postMessage(data,[data.buffer]));
+    return;
+  }
+  const source=document.currentScript?.src;
 window.diaryCosmos=({byDay,dates,palette,button,dateText,star,home,sky,entries,month,dialog})=>{
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
-  const rnd=seed=>()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+
   // Baked from the original renderer: 360x720 sky, then seven 112px planets.
   // Decode once. CSS gradients remain visible even if the sheet is offline.
   const touch=navigator.maxTouchPoints>0||matchMedia('(pointer:coarse)').matches;
@@ -256,8 +309,10 @@ window.diaryCosmos=({byDay,dates,palette,button,dateText,star,home,sky,entries,m
       frame=requestAnimationFrame(tick);
       if(t<quietUntil){last=0;return;}
       const dt=t-last;
-      if(dt<(quality<.5?100:55))return;
-      if(last&&dt>110&&++slow===4){quality=.32;resize();}
+      const tier=window.folio?.effects.tier;
+      const interval=tier===2?165:quality<.5||tier?100:55;
+      if(dt<interval)return;
+      if(last&&dt>interval+55&&++slow===4){quality=.32;resize();}
       if(slow>=8){cancelAnimationFrame(frame);canvas.hidden=true;return;}
       last=t;elapsed+=Math.min(dt,75)/1000;
       x+=(tx-x)*.16;y+=(ty-y)*.16;
@@ -309,6 +364,12 @@ window.diaryCosmos=({byDay,dates,palette,button,dateText,star,home,sky,entries,m
     clearTimeout(warmup);stopDust?.();stopDust=null;stage=null;flight=null;
     if(space)space.style.transform='';
   }
+  function prepare(){
+    if(skyLayer)return;
+    backdrop();
+    skyLayer=document.createElement('canvas');skyLayer.className='cx-stars';
+    skyLayer.width=touch?540:900;skyLayer.height=skyLayer.width*2;stars(skyLayer);
+  }
   function skyStage(){
     if(stage)return;
     stage=document.createElement('div');stage.className='cx-stage';
@@ -317,10 +378,7 @@ window.diaryCosmos=({byDay,dates,palette,button,dateText,star,home,sky,entries,m
     stage.append(backdrop());
     stage.classList.toggle('cx-light',touch);
     if(space)space.className='cx-space';
-    if(!skyLayer){
-      skyLayer=document.createElement('canvas');skyLayer.className='cx-stars';
-      skyLayer.width=touch?540:900;skyLayer.height=skyLayer.width*2;stars(skyLayer);
-    }
+    prepare();
     stage.append(skyLayer);
     const veil=document.createElement('div');veil.className='cx-aura';stage.append(veil);
     if(touch||motion.matches||navigator.connection?.saveData||navigator.hardwareConcurrency<=4)return;
@@ -332,6 +390,7 @@ window.diaryCosmos=({byDay,dates,palette,button,dateText,star,home,sky,entries,m
     },350);
   }
   function decorate(page,phase){
+    window.folio?.effects.sample();
     stopOrbit?.();
     skyStage();
     const sky=page==='step'?['orbit','desire','action'][phase]:page==='practice'?phase:
@@ -436,50 +495,24 @@ window.diaryCosmos=({byDay,dates,palette,button,dateText,star,home,sky,entries,m
   // move afterwards, even when the chart contains a full month of entries.
   let disk,nearStars;
   function renderDisk(canvas){
-    const ctx=canvas.getContext('2d');
+    const ctx=canvas.getContext('2d'),size=canvas.width;
     if(!ctx)return;
-    const size=canvas.width,rand=rnd(57021);
-    const grid=Float32Array.from({length:65536},rand);
-    function noise(x,y){
-      const i=Math.floor(x),j=Math.floor(y),a=x-i,b=y-j;
-      const u=a*a*(3-2*a),v=b*b*(3-2*b);
-      const l=i&255,r=(i+1)&255,t=(j&255)*256,h=((j+1)&255)*256;
-      return (grid[t+l]*(1-u)+grid[t+r]*u)*(1-v)+(grid[h+l]*(1-u)+grid[h+r]*u)*v;
-    }
-    const pixels=ctx.createImageData(size,size),data=pixels.data;
-    let y=0;
-    function strip(){
-      const start=performance.now();
-      do{
-        const dy=2*y/size-1;
-        for(let x=0;x<size;x++){
-          const dx=2*x/size-1,r=Math.sqrt(dx*dx+dy*dy);
-          if(r>=1)continue;
-          const angle=Math.atan2(dy,dx)+3.8*Math.log(1+5*r);
-          const u=r*Math.cos(angle),v=r*Math.sin(angle);
-          const wisps=noise(u*7,v*7)-.5+(noise(u*23,v*23)-.5)*.52+
-            (noise(u*64,v*64)-.5)*.29+(noise(u*136,v*136)-.5)*.18;
-          const phase=angle*2+1.45*wisps;
-          const arm=(1+Math.cos(phase))*.5;
-          const lane=1-.83*Math.pow(.5+.5*Math.cos(phase+.68+wisps),15);
-          const stars=rand()**22;
-          const gas=(.16+arm**3+.23*Math.cos(phase*1.5)**6)*lane*
-            (.88+wisps)**2*(1+stars*3)*Math.pow(1-r,1.3);
-          const bulge=Math.exp(-r*7),core=Math.exp(-r*21);
-          const warm=Math.max(0,1-r*2);
-          const k=(y*size+x)*4;
-          data[k]=255*(core*2+bulge*.95+gas*(.35+warm*.93));
-          data[k+1]=255*(core*1.35+bulge*.53+gas*(.55+warm*.33));
-          data[k+2]=255*(core+bulge*.47+gas*1.45);
-          data[k+3]=255*Math.min(1,(1-r)*3);
-        }
-        y++;
-      }while(y<size&&performance.now()-start<3);
-      if(y<size){requestAnimationFrame(strip);return;}
-      ctx.putImageData(pixels,0,0);
+    function finish(data){
+      ctx.putImageData(new ImageData(data,size,size),0,0);
       canvas.classList.add('cx-lit');
     }
-    requestAnimationFrame(strip);
+    let worker;
+    const fallback=()=>{
+      worker?.terminate();
+      raster(size,finish,requestAnimationFrame);
+    };
+    try{
+      if(!source||!window.Worker)return fallback();
+      worker=new Worker(source);
+      worker.onerror=e=>{e.preventDefault();fallback();};
+      worker.onmessage=({data})=>{worker.terminate();finish(data);};
+      worker.postMessage(size);
+    }catch{fallback();}
   }
   function mountGalaxy(host){
     if(!disk){
@@ -505,7 +538,7 @@ window.diaryCosmos=({byDay,dates,palette,button,dateText,star,home,sky,entries,m
     host.querySelector('.cx-disk').append(disk);
     host.querySelector('.cx-near').append(nearStars);
     function drift(x,y){
-      if(motion.matches)return;
+      if(motion.matches||window.folio?.effects.tier===2)return;
       host.style.setProperty('--dx',x+'px');
       host.style.setProperty('--dy',y+'px');
     }
@@ -684,7 +717,14 @@ window.diaryCosmos=({byDay,dates,palette,button,dateText,star,home,sky,entries,m
     viewport.addEventListener('click',e=>{
       if(moved&&e.detail){e.stopPropagation();e.preventDefault();}
     },true);
-    update(scale,offset.x,offset.y);
+    if(scale===1){
+      // A new unzoomed map already starts at the origin. Avoid forcing
+      // another layout just to read zero scroll offsets.
+      offset={x:0,y:0};
+      buttons[0].disabled=true;
+      buttons[1].textContent='100%';
+      buttons[1].ariaLabel='Вернуть исходный масштаб. Сейчас 100%';
+    }else update(scale,offset.x,offset.y);
   }
   // Preserve the scroll position of the whole sheet as well as the chart's camera.
   let origin=null,stopFlight=null;
@@ -812,5 +852,6 @@ window.diaryCosmos=({byDay,dates,palette,button,dateText,star,home,sky,entries,m
     }else return false;
     return true;
   }
-  return {dispose,depart,decorate,illuminate,handle,chart,parallax,reset};
+  return {prepare,dispose,depart,decorate,illuminate,handle,chart,parallax,reset};
 };
+})();

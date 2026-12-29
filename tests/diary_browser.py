@@ -7,6 +7,78 @@ from portrait_reader_browser import ROOT, build_case
 identity, reading = build_case('Тестовый','Иван','Иванович',1,2,1993)
 
 
+def check_speed(p,errors):
+    # Optional diagnostic. Do not gate CI on wall-clock timings of shared runners.
+    client=p.context.new_cdp_session(p)
+    client.send('Emulation.setCPUThrottlingRate',{'rate':float(os.environ['FOLIO_CPU'])})
+    p.goto('https://mini.test/webapp?uid=123')
+    p.wait_for_selector('#open-passport-btn')
+    # Inject a controlled frame clock into the quality sampler only. No
+    # dependence on actual device speed or the browser's refresh rate.
+    profile=p.evaluate("""()=>{
+        const original=window.requestAnimationFrame;
+        let callback,now=performance.now(),result=[];
+        const capture=fn=>{callback=fn;return 1;};
+        try {
+          window.requestAnimationFrame=capture;
+          document.dispatchEvent(new Event('visibilitychange'));
+          const step=ms=>{now+=ms;callback(now);};
+          step(16);
+          for(let i=0;i<2;i++){
+            for(let j=0;j<24;j++)step(32);
+            result.push(folio.effects.tier);
+          }
+          for(let i=0;i<2;i++){
+            for(let j=0;j<6;j++){
+              now=performance.now();
+              document.dispatchEvent(new Event('visibilitychange'));
+              step(16);
+              for(let k=0;k<24;k++)step(16);
+            }
+            result.push(folio.effects.tier);
+          }
+        } finally {
+          window.requestAnimationFrame=original;
+          document.dispatchEvent(new Event('visibilitychange'));
+        }
+        return result;
+    }""")
+    assert profile in ([1,2,1,0],[2,2,1,1]),profile
+    print('PASS adaptive effects',profile,flush=True)
+    p.evaluate("""()=>localStorage.setItem('soul-journal:v1:123',JSON.stringify(
+        Array.from({length:1095},(_,i)=>({id:i+1,day:new Date(Date.now()-i*86400000).toISOString().slice(0,10),
+        mode:'moment',emotions:[{id:i%7,power:i%10+1,tones:[0]}]}))))""")
+    for name,selector in [('open','#open-passport-btn'),('today','[data-tab=today]'),
+                          ('codes','[data-tab=codes]'),('chronicle','[data-tab=chronicle]'),
+                          ('passport','[data-tab=passport]'),('return','[data-tab=today]'),
+                          ('wheel','#tab-panel .dj-invite'),('sky','[data-do="cxNav:1"]'),
+                          ('day','.dj-map button'),('back','[data-do="back"]')]:
+        p.wait_for_selector(selector)
+        result=p.evaluate("""s=>new Promise(resolve=>{
+            const times=[],el=document.querySelector(s);
+            requestAnimationFrame(()=>{
+              let prev=performance.now(),start=prev;
+              el.click();
+              const sync=Math.round(performance.now()-start);
+              function frame(){
+                const now=performance.now();
+                times.push(now-prev);prev=now;
+                if(now-start<1400)return requestAnimationFrame(frame);
+                const first=Math.round(times[0]);
+                times.sort((a,b)=>a-b);
+                resolve({sync,first,p95:Math.round(times[Math.floor(times.length*.95)]),
+                  over50:times.filter(t=>t>50).length,animations:document.getAnimations().length,
+                  quality:document.documentElement.dataset.effects||'full'});
+              }
+              requestAnimationFrame(frame);
+            });
+        })""",selector)
+        print(name,result,flush=True)
+        assert not errors,errors
+        assert not p.locator('.leaf-turn').count()
+    assert p.locator('#journal .dj-map').evaluate('m=>m.clientHeight===m.parentNode.clientHeight&&m.clientHeight>0')
+
+
 def check(browser, width, draft_test=False):
     p = browser.new_page(has_touch=True,viewport={'width':width,'height':844 if width>320 else 648}, reduced_motion='no-preference' if width==390 else 'reduce')
     p.set_default_timeout(3500)
@@ -40,6 +112,10 @@ def check(browser, width, draft_test=False):
         else:
             r.fulfill(status=204)
     p.route('**/*', route)
+    if draft_test=='speed':
+        check_speed(p,errors)
+        p.close()
+        return
     def click(a):
         p.click(f'#journal [data-do="{a}"]')
         assert p.evaluate("""()=>{
@@ -796,6 +872,7 @@ def check_cosmos(p,click,errors):
     click('cxNav:1')
     click('month:2026-05')
     assert p.locator('.dj-map button').count()==31
+    assert p.locator('.dj-map').evaluate('m=>m.clientHeight===m.parentNode.clientHeight&&m.clientHeight>0')
     disk=p.wait_for_selector('.cx-disk canvas.cx-lit')
     assert disk.evaluate('c=>c.getContext("2d").getImageData(c.width/2,c.height/2,1,1).data[0]')>200
     animated=not p.evaluate('matchMedia("(prefers-reduced-motion: reduce)").matches')
@@ -1113,7 +1190,9 @@ def check_stories(p,click,errors):
 
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH','/usr/bin/chromium'),args=['--no-sandbox'])
-    for width in (390,320,640):
+    if os.environ.get('FOLIO_CPU'):
+        check(browser,390,'speed')
+    for width in (() if os.environ.get('FOLIO_CPU') else (390,320,640)):
         check(browser,width,'birth')
         check(browser,width,'cosmos')
         check(browser,width,'seals')

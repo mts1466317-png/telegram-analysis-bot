@@ -158,7 +158,8 @@ self.emotionOrbits=(()=>{
     function tick(t){
       if(!alive||!visible||document.hidden||motion.matches||paused)return;
       // Paint one planet per frame rather than bursting six pixel loops at once.
-      if(t-last>=80/draws.length){
+      const tier=window.folio?.effects.tier||0;
+      if(t-last>=[80,135,200][tier]/draws.length){
         const i=current++%draws.length;
         draws[i](t-started,dial?-.94:angle(i));
         last=t;

@@ -230,12 +230,28 @@ window.diary = (() => {
     }
   });
   let dailyArrival=new URLSearchParams(location.search).get('gratitude')==='1';
+  const visibility=new IntersectionObserver(list=>{
+    for(const {target,isIntersecting} of list){
+      if(target.isConnected)target.classList.toggle('dj-sleep',!isIntersecting);
+    }
+  });
+  function watchMotion(){
+    visibility.disconnect();
+    for(const el of (box||tabPanel).querySelectorAll('.dj-friend,.ow-space,.ob-scene,.cx-window')){
+      visibility.observe(el);
+    }
+  }
   function mount(tab){
+    visibility.disconnect();
     const target=tabPanel.querySelector(tab==='today'?'.almanac':'#chronicle-form');
     if(!target || !['today','chronicle'].includes(tab))return;
     tabPanel.querySelector('.dj-launch')?.remove();
     if(window.requestIdleCallback&&!navigator.connection?.saveData){
-      requestIdleCallback(()=>{if(target.isConnected)window.emotionOrbits.prepare();});
+      requestIdleCallback(()=>{
+        if(!target.isConnected||document.hidden)return;
+        window.emotionOrbits.prepare();
+        cosmos.prepare();
+      });
     }
     const div=document.createElement('div');
     div.className='dj-launch';
@@ -249,6 +265,7 @@ window.diary = (() => {
       (tab==='chronicle'?button('sky','✧　Моя Вселенная　→','dj-sky-link')+'<h3>События</h3>':'');
     div.onclick=e=>{const a=e.target.closest('button');if(a)open(a.dataset.do);};
     target.insertAdjacentElement(tab==='today'?'afterend':'beforebegin',div);
+    watchMotion();
   }
   function open(start='home'){
     if(box?.open || document.querySelector('#issuance[open]'))return;
@@ -303,6 +320,7 @@ window.diary = (() => {
     });
     box.querySelector('.dj-close').ariaLabel='Закрыть';
     box.querySelector('.dj-back').ariaLabel='Назад';
+    if(id==='home')sheet.querySelector('main').classList.add('dj-home');
     cosmos.decorate(id,id==='step'?draft.step:practice?.kind);
     if((id==='step'&&draft.step===0)||id==='observe'){
       const current=draft?.emotions.find(e=>e.id===selected);
@@ -311,6 +329,7 @@ window.diary = (() => {
     box.scrollTop=0;
     box.querySelector('h2').focus({preventScroll:true});
     arrive?.();
+    watchMotion();
   }
   const status=s=>{
     const target=box.querySelector('.dj-savebar [role=status],main > [role=status]');
@@ -381,6 +400,7 @@ window.diary = (() => {
   }
   function returnCard(keys){
     const task=pendingReturn();
+    if(!task&&keys&&![...keys].some(k=>k.startsWith(answerKey(''))))return '';
     const row=task?entries.find(r=>r.id===task.id):entries.find(r=>(!keys||keys.has(answerKey(r.id)))&&localJSON(answerKey(r.id)));
     if(!row)return '';
     const label=task&&task.due>Date.now()?'Напоминание · '+dueText(task.due):'Когда будешь готов, вернись к записи';
@@ -522,11 +542,11 @@ window.diary = (() => {
     try{keys=new Set(Object.keys(localStorage));}catch{}
     const today=dateKey(), count=byDay(today).length;
     const prior=priorMonth(today.slice(0,7));
-    const recap=entries.some(r=>r.day.startsWith(prior))||school?.months().includes(prior);
+    const recap=indexOfDays(entries).months.includes(prior)||school?.months().includes(prior);
     const {state,image}=greeting(entries);
     const name=companionName();
     const hello=state==='return'?'Рад снова тебя видеть!':state==='bright'?'Твоя звезда уже сияет':state==='morning'?'Доброе утро!':state==='night'?'Как прошёл день?':'Я рядом';
-    const recorded=new Set(dates(entries));
+    const recorded=indexOfDays(entries).groups;
     const week=Array.from({length:7},(_,i)=>new Date(Date.parse(today)-(6-i)*86400000).toISOString().slice(0,10));
     const stars=week.map(d=>`<i class="${recorded.has(d)?'lit':''}">${recorded.has(d)?'✦':'✧'}</i>`).join('');
     const total=week.filter(d=>recorded.has(d)).length;
@@ -561,7 +581,6 @@ window.diary = (() => {
         <input maxlength="24" aria-label="Имя спутника" placeholder="Имя спутника" value="${esc(companionName())}">
         ${button('name','Сохранить','dj-quiet')}</details>
       <p class="dj-hint">Записи хранятся только на этом устройстве. При очистке данных приложения они могут исчезнуть.</p></section>`);
-    box.querySelector("main").classList.add("dj-home");
     if(storageWarning)status('Автосохранение на устройстве недоступно.');
     updateSwitch();
   }
