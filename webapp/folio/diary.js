@@ -1148,15 +1148,20 @@ window.diary = (() => {
     box.append(scene);
     sheet.inert=true;
     box.classList.add('dj-creating');
-    scene.querySelector('button').focus({preventScroll:true});
+    const control=scene.querySelector('button');
+    control.focus({preventScroll:true});
     const pulse=setTimeout(()=>{
       if(box.open&&!document.hidden&&!reduced.matches){
         try{tg?.HapticFeedback?.impactOccurred?.('light');}catch{}
       }
     },1580);
-    const end=setTimeout(()=>finishBirth?.(),3650);
+    // Leave the final frame up until the reader chooses to move on.
+    scene.querySelector('.nv-words').addEventListener('animationend',()=>{
+      control.textContent='Продолжить';
+      control.classList.add('nv-ready');
+    },{once:true});
     finishBirth=(show=true)=>{
-      clearTimeout(pulse);clearTimeout(end);
+      clearTimeout(pulse);
       finishBirth=null;
       scene.remove();
       sheet.inert=false;

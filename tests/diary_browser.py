@@ -618,7 +618,18 @@ def check_birth(p,click,fill,errors):
     first=drawing('.dj-nova')
     p.wait_for_timeout(600)
     assert p.locator('.dj-sheet').evaluate('s=>s.inert && getComputedStyle(s).opacity==="0"')
-    p.wait_for_selector('.dj-birth',timeout=5000)
+    assert p.locator('.nv-skip').inner_text()=='Пропустить'
+    proceed=p.get_by_role('button',name='Продолжить',exact=True)
+    proceed.wait_for(timeout=5000)
+    # The old 3.65 second deadline must no longer dismiss the message.
+    p.wait_for_timeout(2000)
+    message=p.locator('.nv-words')
+    assert message.evaluate('e=>getComputedStyle(e).opacity==="1"')
+    assert 'Сегодня ты стал немного ближе к себе' in message.inner_text()
+    assert message.bounding_box()['y']+message.bounding_box()['height']<proceed.bounding_box()['y']
+    assert len(rows())==1
+    proceed.click()
+    p.wait_for_selector('.dj-birth')
     assert p.evaluate('pulses')==['light']
     assert first==drawing('.dj-birth')
     click('sky')

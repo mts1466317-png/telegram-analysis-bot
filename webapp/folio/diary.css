@@ -552,3 +552,4 @@
 @media(prefers-reduced-motion:no-preference){
  #journal .nv-landed{animation:nv-in .42s both}
 }
+#journal .dj-nova .nv-skip.nv-ready{color:#101831;font-weight:600;background:linear-gradient(110deg,#b1e8ff,#cec6ff);border-color:transparent}
