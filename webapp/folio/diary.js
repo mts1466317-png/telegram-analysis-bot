@@ -335,7 +335,7 @@ window.diary = (() => {
     const target=box.querySelector('.dj-savebar [role=status],main > [role=status]');
     if(target)target.textContent=s;
   };
-  const cosmos=window.diaryCosmos({gratitude,byDay,dates,palette,button,dateText,star,home,sky,entries:()=>entries,month:()=>month,dialog:()=>box});
+  const cosmos=window.diaryCosmos({travel,gratitude,byDay,dates,palette,button,dateText,star,home,sky,entries:()=>entries,month:()=>month,dialog:()=>box});
   const school=window.emotionSchool?.({palette,key,dateKey,frame,button,home,sky,status});
   const seals=window.passportSeals({frame,button,home,sky,
     scroll:y=>y===undefined?box.scrollTop:(box.scrollTop=y),
@@ -1423,14 +1423,39 @@ window.diary = (() => {
     cache.set(month,html);
     return html;
   }
+  let timeLevel='month',timeYear;
+  function travel(level,year){
+    const old=timeLevel;
+    timeLevel=level;
+    if(year)timeYear=year;
+    else if(old==='month')timeYear=month.slice(0,4);
+    if(level==='month')sky();
+    else{
+      const all=dates(entries),current=dateKey().slice(0,7);
+      const years=[...new Set([current,month,...indexOfDays(entries).months,...gratitude.months(),...(school?.months()||[])].map(d=>d.slice(0,4)))].sort();
+      const guide=companion('listen','#ffe4a7',4,all.length);
+      frame('sky','Моя Вселенная',timeTabs()+cosmos.overview(all,level==='year'?timeYear:null,years,current,guide));
+    }
+    const el=box.querySelector('.cx-epochs,.cx-galaxy,.cx-list');
+    if(el?.animate&&old!==level&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&window.folio.effects.tier!==2){
+      const out=level==='history'||old==='month';
+      el.animate([{opacity:.35,transform:'scale('+(out?1.09:.91)+')'},{opacity:1,transform:'scale(1)'}],{duration:340,easing:'ease-out'});
+    }
+  }
+  function timeTabs(){
+    return '<nav class="cx-time-tabs" aria-label="Масштаб времени">'+
+      [['month','Месяц'],['year','Год'],['history','Вся история']].map(([id,label])=>
+        `<button type="button" data-do="time:${id}" aria-pressed="${timeLevel===id}">${label}</button>`).join('')+'</nav>';
+  }
   function sky(){
+    timeLevel='month';
     const all=dates(entries), days=all.filter(d=>d.startsWith(month));
     const next=awards.find(([n])=>n>all.length);
     const last=awards.filter(([n])=>n<=all.length).pop();
     const title=dateText(month+'-01',{month:'long',year:'numeric'});
     const months=[...new Set([month,...gratitude.months(),...(school?.months()||[]),...all.map(d=>d.slice(0,7)),dateKey().slice(0,7)])].sort();
     const index=months.indexOf(month);
-    frame('sky','Моя Вселенная',`
+    frame('sky','Моя Вселенная',timeTabs()+`
       <div class="dj-month">${index>0?button('month:'+months[index-1],'‹'):''}${title}${index<months.length-1?button('month:'+months[index+1],'›'):''}</div>
       ${cosmos.chart(days)}
       <section class="cx-library"><h3>Мои созвездия</h3><p>Звёзд дневника за всё время · ${all.length}${last?' · '+last[1]:''}</p>
@@ -1497,6 +1522,7 @@ window.diary = (() => {
   function back(){
     if(!box?.open)return false;
     if(finishBirth){finishBirth();return true;}
+    if(page==='sky'&&timeLevel!=='month'){travel(timeLevel==='history'?'year':'month');return true;}
     if(seals.back(page))return true;
     if(journey.back(page))return true;
     if(gratitude.back(page))return true;
@@ -1602,7 +1628,10 @@ window.diary = (() => {
       target.scrollIntoView({block:'start'});
       return;
     }
-    if(a==='month'){month=v;return sky();}
+    if(a==='time')return travel(v);
+    if(a==='year')return travel('year',v);
+    if(a==='timeClear'){cosmos.reset();return travel(timeLevel);}
+    if(a==='month'){month=v;return travel('month');}
     if(a==='reminder')return preference(reminder!=='error');
     if(a==='name'){
       try{localStorage.setItem(key()+':name',box.querySelector('.dj-name input').value.trim());home();}

@@ -376,3 +376,27 @@ html[data-effects=light] #journal .ow-node .ow-globe{box-shadow:0 0 12px color-m
   @keyframes cx-connect{from{opacity:.1}55%{opacity:.75}}
 }
 .cx-choices[hidden]{display:none}
+
+/* Time scales. Each mark in a cluster is a distinct recorded day. */
+#journal .cx-time-tabs{display:flex;max-width:480px;margin:6px auto;border:1px solid #94c6ff48;background:#080f26aa;border-radius:28px;padding:3px}
+#journal .cx-time-tabs button{flex:1;min-height:44px;padding:0 3px;border:0;border-radius:24px;background:none;color:#d4e4ff;font:500 clamp(12px,3.4vw,15px) Onest,sans-serif;cursor:pointer}
+#journal .cx-time-tabs button:last-child{flex:1.35}
+#journal .cx-time-tabs button[aria-pressed=true]{color:#ffe5ac;background:linear-gradient(135deg,#7a583b77,#36467799);box-shadow:inset 0 0 0 1px #ffe19c80}
+.cx-time{max-width:500px;margin:auto}
+.cx-guide{display:flex;align-items:center;justify-content:center;gap:12px;margin:0 auto 10px;max-width:350px;font:14px/1.4 Onest,sans-serif;text-align:left;color:#c4d7ff}
+#journal .cx-guide .dj-friend{width:68px}
+.cx-guide b{display:block;color:#ffdf9c}
+.cx-epochs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 2px;touch-action:pan-y;padding:6px 0;background:radial-gradient(ellipse at 50% 45%,#614ea333,transparent 68%)}
+.cx-epochs.cx-years{grid-template-columns:repeat(2,minmax(0,1fr))}
+#journal .cx-epochs button{display:grid;justify-items:center;background:none;border:0;border-radius:42%;color:#e4edff;padding:4px 0;cursor:pointer}
+#journal .cx-epochs button[aria-current]{color:#ffe4a0;background:radial-gradient(ellipse,#f7ad532b,transparent 72%);box-shadow:inset 0 0 0 1px #f7cb734d}
+#journal .cx-epochs button:disabled{opacity:.45;cursor:default}
+#journal .cx-epochs button:active{background-color:#fff1c110}
+.cx-epochs svg{display:block;width:min(100%,105px);background:radial-gradient(ellipse,#e6c3ff23,#7687ff14 42%,transparent 70%)}
+.cx-years svg{width:min(100%,170px)}
+.cx-epochs b{font:500 clamp(13px,3.6vw,17px) Onest,sans-serif;text-transform:capitalize}
+.cx-epochs small{font:12px/1.6 Onest,sans-serif;color:#b6c8ee}
+.cx-time{overflow:clip;padding:0 3px 8px}
+#journal .cx-time .dj-month{text-transform:none}
+.cx-epochs:not(.cx-years) svg{width:min(100%,clamp(62px,9.4dvh,98px))}
+@media(max-height:870px){.cx-epochs:not(.cx-years){row-gap:3px}}

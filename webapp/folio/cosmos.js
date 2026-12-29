@@ -52,7 +52,7 @@
     return;
   }
   const source=document.currentScript?.src;
-window.diaryCosmos=({gratitude,byDay,dates,palette,button,dateText,star,home,sky,entries,month,dialog})=>{
+window.diaryCosmos=({travel,gratitude,byDay,dates,palette,button,dateText,star,home,sky,entries,month,dialog})=>{
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
 
   // Baked from the original renderer: 360x720 sky, then seven 112px planets.
@@ -582,8 +582,57 @@ window.diaryCosmos=({gratitude,byDay,dates,palette,button,dateText,star,home,sky
     return t&&month()===d.slice(0,7)&&(t[4]?byDay(d).some(t[4]):gratitude.sealDates().includes(d))
       ?`<aside class="cx-reflection" style="--thread:${t[1]}"><b>✧　${t[0]}</b>${t[3]}</aside>`:'';
   }
+  // A single path per colour, even for years with hundreds of entries.
+  function cluster(group,key){
+    const colors=new Map(),n=group.length;
+    const angle=Number(key.replace('-',''))*.743;
+    group.forEach(({color},i)=>{
+      const r=37*Math.sqrt((i+.35)/(n+.35)),a=i*2.39996+angle;
+      const x=(50+r*Math.cos(a)).toFixed(1),y=(44+r*Math.sin(a)*.82).toFixed(1);
+      colors.set(color,(colors.get(color)||'')+'M'+x+' '+y+'h.01');
+    });
+    return `<svg aria-hidden="true" viewBox="0 0 100 88">
+      <ellipse cx="50" cy="44" rx="46" ry="32" transform="rotate(-26 50 44)" stroke="#aec9ff45" fill="none"/>
+      <ellipse cx="50" cy="44" rx="35" ry="19" transform="rotate(-26 50 44)" stroke="#ffe9ba44" fill="none"/>
+      <g stroke-linecap="round" stroke-width="${n>90?2.2:n>24?3.4:5}">${[...colors].map(([c,d])=>`<path stroke="${c}" d="${d}"/>`).join('')}</g></svg>`;
+  }
+  function overview(days,year,years,current,friend){
+    const history=!year,groups=new Map(),thanks=new Set(gratitude.sealDates());
+    let count=0;
+    for(const d of new Set([...days,...thanks])){
+      if(year&&!d.startsWith(year))continue;
+      const rows=byDay(d),test=themes[theme]?.[4];
+      if(theme>=0&&!(test?rows.some(test):thanks.has(d)))continue;
+      if(lens>=0&&!rows.some(r=>r.emotions.some(e=>e.id===lens)))continue;
+      const id=d.slice(0,history?4:7);
+      if(!groups.has(id))groups.set(id,[]);
+      const emotion=rows.find(r=>r.emotions.length)?.emotions[0];
+      const color=themes[theme]?.[1]||palette[lens]?.[1]||palette[emotion?.id]?.[1]||'#ffe09a';
+      groups.get(id).push({color});count++;
+    }
+    const keys=history?[...years].reverse():Array.from({length:12},(_,i)=>year+'-'+String(i+1).padStart(2,'0'));
+    const label=themes[theme]?.[0]||palette[lens]?.[0];
+    const i=years.indexOf(year);
+    const arrow=(id,title,symbol)=>id?`<button type="button" data-do="year:${id}" aria-label="${title} · ${id}">${symbol}</button>`:'';
+    const cards=keys.map(key=>{
+      const rows=groups.get(key)||[],title=history?key:dateText(key+'-01',{month:'long'});
+      const active=month().startsWith(key);
+      return `<button type="button" data-do="${history?'year':'month'}:${key}" ${active?'aria-current="date"':''}
+        ${!history&&!rows.length&&key!==current&&!active?'disabled':''}>
+        ${cluster(rows,key)}<b>${title}</b><small>${rows.length?'Дней · '+rows.length:'—'}</small></button>`;
+    }).join('');
+    return `<div class="cx-time">
+      <div class="dj-month">${history?'Вся история':arrow(years[i-1],'Предыдущий год','‹')+year+arrow(years[i+1],'Следующий год','›')}</div>
+      <div class="cx-guide">${friend}<div><b>${label||'Все дни'} · ${count}</b>
+      ${count?'Одна точка — один день. Выбери '+(history?'год':'месяц')+', чтобы приблизиться.':label?'За этот период совпадений пока нет.':'Здесь появятся дни с записями и благодарностями.'}</div></div>
+      ${label?button('timeClear','Показать все дни','dj-outline'):''}
+      <div class="cx-epochs${history?' cx-years':''}">${cards}</div></div>`;
+  }
   function chart(days){
-    if(month()!==viewMonth){reset();viewMonth=month();}
+    if(month()!==viewMonth){
+      if(lens!==-1&&!days.some(d=>byDay(d).some(r=>r.emotions.some(e=>e.id===lens))))lens=-1;
+      scale=1;offset={x:0,y:0};viewMonth=month();
+    }
     const thanks=new Set(gratitude.sealDates().filter(d=>d.startsWith(month())));
     if(thanks.size)days=[...new Set([...days,...thanks])].sort();
     const data=days.map(d=>{
@@ -593,7 +642,7 @@ window.diaryCosmos=({gratitude,byDay,dates,palette,button,dateText,star,home,sky
       return {d,moods,tags,count:rows.length,color:palette[moods[0]]?.[1]||'#f9d08d'};
     });
     const visible=data.filter(r=>theme>=0?r.tags.includes(theme):lens===-1||r.moods.includes(lens));
-    if(!days.length)return `<div class="cx-empty">${galaxy('','cx-new')}<h3>Здесь зажгутся твои звёзды</h3>
+    if(!days.length)return (theme>=0?patterns([])+button('cxClear','Снять фильтр','dj-outline'):'')+`<div class="cx-empty">${galaxy('','cx-new')}<h3>Здесь зажгутся твои звёзды</h3>
       <p>Один день с записью — одна звезда. Её лучи окрашены в цвета твоих эмоций.</p>${button('home','Записать момент','dj-gold')}</div>`;
     const options=palette.map(([name],i)=>data.some(r=>r.moods.includes(i))?'<option value="'+i+'" '+(lens===i?'selected':'')+'>'+name+'</option>':'').join('');
     const picker=theme>=0?button('cxClear','Все дни'):`<select aria-label="Эмоция на карте"><option value="-1">Все эмоции</option>${options}</select>`;
@@ -636,7 +685,19 @@ window.diaryCosmos=({gratitude,byDay,dates,palette,button,dateText,star,home,sky
     const box=dialog(),select=box.querySelector('.cx-filters select');
     if(select)select.onchange=()=>{theme=-1;lens=Number(select.value);sky();};
     const host=box.querySelector('.cx-galaxy');
-    if(!host)return;
+    if(!host){
+      const grid=box.querySelector('.cx-epochs:not(.cx-years)');
+      if(!grid)return;
+      const gap=([a,b])=>Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);
+      let start=0;
+      grid.addEventListener('touchstart',e=>{start=e.touches.length===2?gap(e.touches):0;},{passive:true});
+      grid.addEventListener('touchmove',e=>{
+        if(!start||e.touches.length!==2||!e.cancelable)return;
+        e.preventDefault();
+        if(gap(e.touches)<start*.64){start=0;travel('history');}
+      },{passive:false});
+      return;
+    }
     mountGalaxy(host);
     const map=box.querySelector('.dj-map');
     if(!map)return;
@@ -659,7 +720,7 @@ window.diaryCosmos=({gratitude,byDay,dates,palette,button,dateText,star,home,sky
       viewport.classList.toggle('cx-zoomed',scale>1);
       // scrollLeft/Top are clamped by the browser at all four edges.
       viewport.scrollLeft=scale===1?0:x;viewport.scrollTop=scale===1?0:y;
-      buttons[0].disabled=scale===1;buttons[2].disabled=scale===limit;
+      buttons[0].ariaLabel=scale===1?'Показать год':'Уменьшить';buttons[2].disabled=scale===limit;
       buttons[1].textContent=Math.round(scale*100)+'%';
       buttons[1].ariaLabel='Вернуть исходный масштаб. Сейчас '+buttons[1].textContent;
       sync();
@@ -676,6 +737,7 @@ window.diaryCosmos=({gratitude,byDay,dates,palette,button,dateText,star,home,sky
     };
     viewport.onscroll=sync;
     buttons.forEach((b,i)=>b.onclick=()=>{
+      if(i===0&&scale===1)return travel('year');
       const x=viewport.clientWidth/2,y=viewport.clientHeight/2;
       zoom(i===1?1:scale+(i-1)*.5,anchor(x,y),x,y);
     });
@@ -708,7 +770,7 @@ window.diaryCosmos=({gratitude,byDay,dates,palette,button,dateText,star,home,sky
       const fingers=inside(e);
       if(fingers.length>=2){
         const {x,y,distance}=measure(fingers[0],fingers[1]);
-        pinch={point:anchor(x,y),ratio:scale/distance};
+        pinch={point:anchor(x,y),ratio:scale/distance,base:scale};
         drag=null;moved=true;
       }else if(fingers.length===1){
         if(e.type==='touchstart')moved=false;
@@ -723,7 +785,9 @@ window.diaryCosmos=({gratitude,byDay,dates,palette,button,dateText,star,home,sky
       if(pinch&&fingers.length>=2){
         e.preventDefault();
         const {x,y,distance}=measure(fingers[0],fingers[1]);
-        zoom(pinch.ratio*distance,pinch.point,x,y);
+        const proposed=pinch.ratio*distance;
+        if(pinch.base===1&&proposed<.64){pinch=null;return travel('year');}
+        zoom(proposed,pinch.point,x,y);
       }else if(drag&&fingers.length===1){
         e.preventDefault();pan(fingers[0]);
       }
@@ -751,7 +815,7 @@ window.diaryCosmos=({gratitude,byDay,dates,palette,button,dateText,star,home,sky
       // A new unzoomed map already starts at the origin. Avoid forcing
       // another layout just to read zero scroll offsets.
       offset={x:0,y:0};
-      buttons[0].disabled=true;
+      buttons[0].ariaLabel='Показать год';
       buttons[1].textContent='100%';
       buttons[1].ariaLabel='Вернуть исходный масштаб. Сейчас 100%';
     }else update(scale,offset.x,offset.y);
@@ -895,6 +959,6 @@ window.diaryCosmos=({gratitude,byDay,dates,palette,button,dateText,star,home,sky
     }else return false;
     return true;
   }
-  return {reflection,prepare,dispose,depart,decorate,illuminate,handle,chart,parallax,reset};
+  return {overview,reflection,prepare,dispose,depart,decorate,illuminate,handle,chart,parallax,reset};
 };
 })();

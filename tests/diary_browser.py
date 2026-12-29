@@ -52,6 +52,7 @@ def check_speed(p,errors):
                           ('codes','[data-tab=codes]'),('chronicle','[data-tab=chronicle]'),
                           ('passport','[data-tab=passport]'),('return','[data-tab=today]'),
                           ('wheel','#tab-panel .dj-invite'),('sky','[data-do="cxNav:1"]'),
+                          ('year','[data-do="time:year"]'),('history','[data-do="time:history"]'),('month','[data-do="time:month"]'),
                           ('day','.dj-map button'),('back','[data-do="back"]')]:
         p.wait_for_selector(selector)
         result=p.evaluate("""s=>new Promise(resolve=>{
@@ -786,6 +787,15 @@ def check_chart_gestures(p,client,click):
     click('cxZoom:1')
     click('cxZoom:0')
     assert position()[:2]==[0,0]
+    viewport.evaluate("el=>el.scrollIntoView({block:'center'})")
+    pinch(62,28)
+    assert p.locator('.cx-epochs button').count()==12
+    bounds=p.locator('.cx-epochs').bounding_box()
+    x=bounds['x']+bounds['width']/2
+    y=bounds['y']+65
+    pinch(62,28)
+    assert p.locator('.cx-years').is_visible()
+    click('time:month')
 
 
 def check_cosmos(p,click,errors):
@@ -940,6 +950,24 @@ def check_cosmos(p,click,errors):
     click('cxTheme:0')
     click('cxClear')
     assert p.locator('.dj-map button').count()==1
+    assert not errors,errors
+    click('cxZoom:-1')
+    assert p.locator('.cx-epochs button').count()==12
+    assert 'Дней · 1' in p.inner_text('[data-do="month:2026-04"]')
+    click('time:history')
+    assert 'Дней · 32' in p.inner_text('.cx-years [data-do="year:2026"]')
+    click('year:2026')
+    click('month:2026-05')
+    click('cxThemes')
+    click('cxTheme:0')
+    click('cxZoom:1')
+    click('time:year')
+    assert 'Дней · 6' in p.inner_text('[data-do="month:2026-05"]')
+    click('time:history')
+    click('back')
+    click('back')
+    assert p.locator('.dj-map button').count()==6
+    assert p.inner_text('.cx-tools button:nth-child(2)')=='150%'
     assert not errors,errors
 
 
