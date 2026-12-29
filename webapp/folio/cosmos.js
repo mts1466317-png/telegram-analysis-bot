@@ -427,6 +427,100 @@ window.diaryCosmos=({palette,button,dateText,star,home,sky,entries,month,dialog}
   }
   let lens=-1,mode='stars',scale=1,viewMonth,offset={x:0,y:0};
   function reset(){lens=-1;mode='stars';scale=1;offset={x:0,y:0};}
+  // Rasterize the galaxy once, in short strips. Only the layer transforms
+  // move afterwards, even when the chart contains a full month of entries.
+  let disk,nearStars;
+  function renderDisk(canvas){
+    const ctx=canvas.getContext('2d');
+    if(!ctx)return;
+    const size=canvas.width,rand=rnd(57021);
+    const grid=Float32Array.from({length:65536},rand);
+    function noise(x,y){
+      const i=Math.floor(x),j=Math.floor(y),a=x-i,b=y-j;
+      const u=a*a*(3-2*a),v=b*b*(3-2*b);
+      const l=i&255,r=(i+1)&255,t=(j&255)*256,h=((j+1)&255)*256;
+      return (grid[t+l]*(1-u)+grid[t+r]*u)*(1-v)+(grid[h+l]*(1-u)+grid[h+r]*u)*v;
+    }
+    const pixels=ctx.createImageData(size,size),data=pixels.data;
+    let y=0;
+    function strip(){
+      const start=performance.now();
+      do{
+        const dy=2*y/size-1;
+        for(let x=0;x<size;x++){
+          const dx=2*x/size-1,r=Math.sqrt(dx*dx+dy*dy);
+          if(r>=1)continue;
+          const angle=Math.atan2(dy,dx)+3.8*Math.log(1+5*r);
+          const u=r*Math.cos(angle),v=r*Math.sin(angle);
+          const wisps=noise(u*7,v*7)-.5+(noise(u*23,v*23)-.5)*.52+
+            (noise(u*64,v*64)-.5)*.29+(noise(u*136,v*136)-.5)*.18;
+          const phase=angle*2+1.45*wisps;
+          const arm=(1+Math.cos(phase))*.5;
+          const lane=1-.83*Math.pow(.5+.5*Math.cos(phase+.68+wisps),15);
+          const stars=rand()**22;
+          const gas=(.16+arm**3+.23*Math.cos(phase*1.5)**6)*lane*
+            (.88+wisps)**2*(1+stars*3)*Math.pow(1-r,1.3);
+          const bulge=Math.exp(-r*7),core=Math.exp(-r*21);
+          const warm=Math.max(0,1-r*2);
+          const k=(y*size+x)*4;
+          data[k]=255*(core*2+bulge*.95+gas*(.35+warm*.93));
+          data[k+1]=255*(core*1.35+bulge*.53+gas*(.55+warm*.33));
+          data[k+2]=255*(core+bulge*.47+gas*1.45);
+          data[k+3]=255*Math.min(1,(1-r)*3);
+        }
+        y++;
+      }while(y<size&&performance.now()-start<3);
+      if(y<size){requestAnimationFrame(strip);return;}
+      ctx.putImageData(pixels,0,0);
+      canvas.classList.add('cx-lit');
+    }
+    requestAnimationFrame(strip);
+  }
+  function mountGalaxy(host){
+    if(!disk){
+      disk=document.createElement('canvas');
+      disk.width=disk.height=touch?448:640;
+      renderDisk(disk);
+      nearStars=document.createElement('canvas');
+      nearStars.width=nearStars.height=800;
+      const ctx=nearStars.getContext('2d'),rand=rnd(31281);
+      if(ctx)for(let i=0;i<820;i++){
+        const x=rand()*800,y=rand()*800,s=.55+rand()**7*2.15;
+        ctx.fillStyle=i%4?'#c6e7ff':'#ffe1ad';
+        ctx.globalAlpha=.24+rand()*.65;
+        ctx.fillRect(x,y,s,s);
+        if(i%41===0){
+          ctx.fillRect(x-4,y,9,1);ctx.fillRect(x,y-6,1,13);
+          const glow=ctx.createRadialGradient(x,y,0,x,y,14);
+          glow.addColorStop(0,'#a6dfff99');glow.addColorStop(1,'#6398ff00');
+          ctx.fillStyle=glow;ctx.fillRect(x-14,y-14,28,28);
+        }
+      }
+    }
+    host.querySelector('.cx-disk').append(disk);
+    host.querySelector('.cx-near').append(nearStars);
+    function drift(x,y){
+      if(motion.matches)return;
+      host.style.setProperty('--dx',x+'px');
+      host.style.setProperty('--dy',y+'px');
+    }
+    if(touch){
+      const box=dialog();
+      box.onscroll=()=>drift(0,Math.min(28,box.scrollTop*.08));
+    }else{
+      host.onpointermove=e=>{
+        const rect=host.getBoundingClientRect();
+        drift((.5-(e.clientX-rect.left)/rect.width)*24,(.5-(e.clientY-rect.top)/rect.height)*18);
+      };
+      host.onpointerleave=()=>drift(0,0);
+    }
+    return drift;
+  }
+  function galaxy(content,kind){
+    return `<div class="cx-galaxy ${kind}">
+      <div class="cx-depth" aria-hidden="true"><div class="cx-disk"></div><div class="cx-near"></div></div>
+      ${content}</div>`;
+  }
   function chart(days){
     if(month()!==viewMonth){reset();viewMonth=month();}
     const grouped=new Map(days.map(d=>[d,[]]));
@@ -436,7 +530,7 @@ window.diaryCosmos=({palette,button,dateText,star,home,sky,entries,month,dialog}
       return {d,moods,count:rows.length,color:palette[moods[0]]?.[1]||'#f9d08d'};
     });
     const visible=data.filter(r=>lens===-1||r.moods.includes(lens));
-    if(!days.length)return `<div class="cx-empty">${planetArt()}<h3>Здесь зажгутся твои звёзды</h3>
+    if(!days.length)return `<div class="cx-empty">${galaxy('','cx-new')}<h3>Здесь зажгутся твои звёзды</h3>
       <p>Один день с записью — одна звезда. Её лучи окрашены в цвета твоих эмоций.</p>${button('home','Записать момент','dj-gold')}</div>`;
     const options=palette.map(([name],i)=>data.some(r=>r.moods.includes(i))?'<option value="'+i+'" '+(lens===i?'selected':'')+'>'+name+'</option>':'').join('');
     const controls=`<div class="cx-filters"><select aria-label="Эмоция на карте"><option value="-1">Все эмоции</option>${options}</select>
@@ -462,22 +556,23 @@ window.diaryCosmos=({palette,button,dateText,star,home,sky,entries,month,dialog}
       return {x,y};
     });
     const lines=data.slice(0,-1).map((_,i)=>`<line x1="${points[i].x}" y1="${points[i].y}" x2="${points[i+1].x}" y2="${points[i+1].y}" vector-effect="non-scaling-stroke"/>`).join('');
-    return controls+`<div class="cx-window" style="--chart:${height}px">
+    const chartWindow=`<div class="cx-window" style="--chart:${height}px">
       <div class="dj-map" data-days="${n}"><svg viewBox="0 0 100 ${height}" preserveAspectRatio="none" aria-hidden="true" stroke="#ffe2a468" stroke-width="1" stroke-dasharray="3 3">${lines}</svg>
       ${data.map((item,i)=>{const {x,y}=points[i],{d,moods,count,color}=item;
         const style=`left:${x}%;top:${100*y/height}%;--shine:${color};--lag:-${i*.37}s`;
         if(!visible.includes(item))return `<i class="cx-muted" style="${style}"></i>`;
         return `<button data-do="date:${d}" style="${style}" aria-label="${dateText(d)}, ${moods.map(i=>palette[i][0]).join(', ')||'Через тело'}. Записей ${count}">${star(d)}<span>${d.slice(-2)}</span></button>`;
-      }).join('')}</div></div>
+      }).join('')}</div></div>`;
+    return controls+galaxy(chartWindow,n>9?'cx-dense':'')+`
       <div class="cx-tools">${button('cxZoom:-1','−')}${button('cxZoom:0','100%')}${button('cxZoom:1','+')}</div>
       ${note}<p class="dj-hint">Коснись звезды, чтобы открыть день. Увеличенную карту можно двигать пальцем.</p>`;
-  }
-  function planetArt(){
-    return '<div class="cx-orbit" aria-hidden="true"><i></i><b>✦</b></div>';
   }
   function bindChart(){
     const box=dialog(),select=box.querySelector('.cx-filters select');
     if(select)select.onchange=()=>{lens=Number(select.value);sky();};
+    const host=box.querySelector('.cx-galaxy');
+    if(!host)return;
+    const drift=mountGalaxy(host);
     const map=box.querySelector('.dj-map');
     if(!map)return;
     const buttons=box.querySelectorAll('.cx-tools button');
@@ -495,7 +590,10 @@ window.diaryCosmos=({palette,button,dateText,star,home,sky,entries,month,dialog}
     map.onfocusin=e=>{
       if(e.target.matches(':focus-visible'))e.target.scrollIntoView({block:'nearest',inline:'nearest'});
     };
-    viewport.onscroll=()=>{offset={x:viewport.scrollLeft,y:viewport.scrollTop};};
+    viewport.onscroll=()=>{
+      offset={x:viewport.scrollLeft,y:viewport.scrollTop};
+      drift(24*((scale-1)/2-offset.x/viewport.clientWidth),24*((scale-1)/2-offset.y/viewport.clientHeight));
+    };
     buttons.forEach((b,i)=>b.onclick=()=>{
       const old=scale;
       scale=i===1?1:Math.min(2,Math.max(1,scale+(i-1)*.5));

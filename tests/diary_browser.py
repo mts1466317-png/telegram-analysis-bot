@@ -711,6 +711,8 @@ def check_cosmos(p,click,errors):
     assert p.locator('.cx-dust').count()==0
     click('cxNav:1')
     assert p.locator('.cx-empty').is_visible()
+    p.wait_for_selector('.cx-empty .cx-disk canvas.cx-lit')
+    assert p.locator('.cx-near canvas').count()==1
     click('close')
     p.evaluate("""()=>localStorage.setItem('soul-journal:v1:123',JSON.stringify(
         Array.from({length:31},(_,i)=>({id:i+1,day:'2026-05-'+String(i+1).padStart(2,'0'),
@@ -722,6 +724,17 @@ def check_cosmos(p,click,errors):
     click('cxNav:1')
     click('month:2026-05')
     assert p.locator('.dj-map button').count()==31
+    disk=p.wait_for_selector('.cx-disk canvas.cx-lit')
+    assert disk.evaluate('c=>c.getContext("2d").getImageData(c.width/2,c.height/2,1,1).data[0]')>200
+    animated=not p.evaluate('matchMedia("(prefers-reduced-motion: reduce)").matches')
+    assert disk.evaluate('c=>getComputedStyle(c).animationName')==('cx-turn' if animated else 'none')
+    assert p.locator('.cx-depth').evaluate('e=>getComputedStyle(e).pointerEvents')=='none'
+    # Even the last day must remain reachable beneath the bottom navigation.
+    p.locator('[data-do="date:2026-05-31"]').evaluate('b=>b.scrollIntoView({block:"center"})')
+    click('date:2026-05-31')
+    assert p.locator('article[data-row="31"]').is_visible()
+    click('back')
+    assert disk.evaluate('c=>c.isConnected')
     click('cxZoom:1')
     assert p.locator('.cx-window').evaluate('el=>el.scrollWidth>el.clientWidth')
     click('cxZoom:0')
@@ -733,6 +746,7 @@ def check_cosmos(p,click,errors):
     assert p.locator('.cx-filters select').input_value()=='0'
     click('cxView')
     assert p.locator('.cx-list button').count()==5
+    assert not p.locator('.cx-galaxy').count()
     p.select_option('.cx-filters select','-1')
     assert p.locator('.cx-list button').count()==31
     assert not errors,errors
