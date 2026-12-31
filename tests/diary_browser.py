@@ -131,6 +131,12 @@ def check(browser, width, draft_test=False):
         p.fill(f'#journal [data-field="{k}"]',v)
     p.goto('https://mini.test/webapp?tab=today')
     p.click('#tab-panel .dj-invite')
+    if draft_test=='letter':
+        check_letter(p,click,width)
+        assert not errors,errors
+        print('PASS letter',width)
+        p.close()
+        return
     if draft_test=='library':
         check_library(p,click,fill,width)
         assert not errors,errors
@@ -1403,6 +1409,36 @@ def check_focus(p,click,width):
     assert p.locator('.dj-map button').count()==31
     assert raw==p.evaluate("localStorage.getItem('soul-journal:v1:123')")
 
+def check_letter(p,click,width):
+    click('letter')
+    assert 'пока тихо' in p.inner_text('.dl-card')
+    click('letterExit')
+    key='soul-journal:v1:123'
+    values=[dict(id=100+j,day=d,mode='moment',emotions=[dict(id=1,power=4,tones=[])],ownChoice='секрет <b>тест</b>') for j,d in enumerate(['2023-12-31','2024-02-29','2024-02-29','2024-03-01'])]
+    p.evaluate('([k,v])=>localStorage.setItem(k,JSON.stringify(v))',[key,values])
+    p.reload()
+    p.click('#tab-panel .dj-invite')
+    click('letter')
+    click('letterPeriod:2024-02')
+    assert '2 записи' in p.inner_text('.dl-card')
+    assert p.inner_text('.dl-stat b')=='1'
+    assert p.locator('.dl-card blockquote b').count()==0
+    click('letterYear')
+    assert p.locator('.dl-year button').count()==2
+    assert p.inner_text('.dl-stat b')=='2'
+    click('letterPeriod:2023')
+    assert p.locator('.dl-year button').count()==1
+    click('letterPeriod:2024')
+    click('letterPeriod:2024-02')
+    click('letterDay:2024-02-29')
+    assert p.locator('[data-row]').count()==2
+    click('back')
+    click('back')
+    assert p.locator('.dl-year').count()==1
+    click('letterExit')
+    assert p.evaluate('k=>JSON.parse(localStorage.getItem(k))',key)==values
+
+
 def check_library(p,click,fill,width):
     def reopen():
         p.reload()
@@ -1509,6 +1545,10 @@ def check_depth(p,click,fill,width):
 
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH','/usr/bin/chromium'),args=['--no-sandbox'])
+    if os.environ.get('LETTER_ONLY'):
+        for width in (320,390,1280):check(browser,width,'letter')
+        browser.close()
+        raise SystemExit
     if os.environ.get('LIBRARY_ONLY'):
         for width in (320,390,1280):check(browser,width,'library')
         browser.close()

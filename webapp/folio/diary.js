@@ -588,6 +588,7 @@ window.diary = (() => {
       ${practiceMenu()}
       ${school?.link()||''}
       ${insightLink()}
+      ${letterLink()}
       ${recap?button('month:'+prior,'Итоги · '+dateText(prior+'-01',{month:'long',year:'numeric'}),'dj-outline'):''}
       ${button('sky','✧　Моя Вселенная　→','dj-outline')}
       ${own()?button('reminder','Вечернее напоминание…','dj-outline'):''}
@@ -1436,6 +1437,69 @@ window.diary = (() => {
             ${marks.length?'<small>'+esc(marks.join('　'))+'</small>':''}`,'mi-source');
         }).join('')}</section></details>`;
   }
+  // Summaries are recomputed locally from existing entries, never sent as messages.
+  let letterOrigin,letterPeriod,letterReturn;
+  function letterLink(){
+    return button('letter','✧　Письмо месяца<small>Мои записи и год в целом</small>','dj-choice rv-card');
+  }
+  function letter(period){
+    letterPeriod=period;
+    const annual=period.length===4;
+    const periods=[...new Set([...indexOfDays(entries).months,dateKey().slice(0,7),period].map(d=>d.slice(0,period.length)))].sort();
+    const position=periods.indexOf(period);
+    const days=dates(entries).filter(d=>d.startsWith(period));
+    const rows=days.flatMap(byDay);
+    const nav=(n,label)=>periods[position+n]?button('letterPeriod:'+periods[position+n],label):'<span></span>';
+    const totals=palette.map(()=>new Set());
+    let wishes=0,actions=0;
+    for(const r of rows){
+      for(const e of r.emotions)totals[e.id]?.add(r.day);
+      if(r.wish?.trim())wishes++;
+      if(r.action?.trim())actions++;
+    }
+    const names=palette.map(([name,color],i)=>({name,color,count:totals[i].size})).filter(x=>x.count).sort((x,y)=>y.count-x.count);
+    const theme=names.filter(x=>x.count===names[0].count).map(x=>x.name).join(' · ');
+    const chart=names.map(({name,count,color})=>`<div class="dl-stat">
+      <span>${name}</span><i style="--fill:${100*count/days.length}%;--tone:${color}"></i><b>${count}</b></div>`).join('');
+    const months=new Map();
+    if(annual)for(const d of days){
+      const m=d.slice(0,7);
+      months.set(m,(months.get(m)||0)+1);
+    }
+    const yearGrid=annual?'<div class="dl-year">'+Array.from({length:12},(_,i)=>{
+      const m=period+'-'+String(i+1).padStart(2,'0'),count=months.get(m)||0;
+      const label=dateText(m+'-01',{month:'short'})+'<small>'+(count||'—')+'</small>';
+      return count?button('letterPeriod:'+m,label):'<span>'+label+'</span>';
+    }).join('')+'</div>':'';
+    const moment=rows.slice().reverse().find(r=>r.ownChoice?.trim()||r.insight?.trim()||r.innerFeeling?.trim());
+    const excerpt=moment&&[moment.ownChoice,moment.insight,moment.innerFeeling].find(v=>v?.trim());
+    const title=annual?period:dateText(period+'-01',{month:'long',year:'numeric'});
+    frame('letter',annual?'Год в целом':'Письмо месяца',`
+      <div class="dj-month">${nav(-1,'‹')}${title}${nav(1,'›')}</div>
+      <section class="dl-card">
+      ${annual?'<p>Дни с записями по месяцам</p>'+yearGrid:''}
+      ${!rows.length?'<p>Здесь пока тихо. Письмо появится после первой записи за этот период.</p>':`
+      <h3>${annual?'Твои наблюдения за год':'На память о прожитом'}</h3>
+      <p>В дневнике ${rows.length} ${pluralRecord(rows.length)}. Дней с наблюдениями — ${days.length}.</p>
+      ${theme?`<p>${days.length===1?'Эмоции этого дня':'Самые частые отметки по дням'} «${theme}».</p>
+      ${chart}<small>Считаем дни, когда ты отмечал эмоцию. В один день эмоций может быть несколько.</small>`:''}
+      ${wishes||actions?`<p>Записей с описанием желания — ${wishes}. С описанием действия — ${actions}.</p>`:''}
+      ${excerpt?'<p>Вот твои слова от '+dateText(moment.day,{day:'numeric',month:'long'})+'</p><blockquote>'+esc(excerpt)+'</blockquote>'+button('letterDay:'+moment.day,'Открыть этот день','dj-outline'):''}
+      <p>${actions?'Какой поступок тебе хочется повторить?':wishes?'Какому желанию хочется дать место?':'Какой момент хочется запомнить?'}</p>
+      ${annual?'':'<details><summary>Дни с записями</summary>'+days.map(d=>button('letterDay:'+d,dateText(d,{day:'numeric',month:'long'})+' · '+byDay(d).length,'dj-quiet')).join('')+'</details>'}
+      `}</section>
+      ${annual?'':button('letterYear','Весь '+period.slice(0,4)+' год','dj-gold')}
+      ${button('letterExit','Вернуться','dj-quiet')}`,'Только на этом устройстве');
+  }
+  function pluralRecord(n){
+    if(n%100>=11&&n%100<=14)return 'записей';
+    return n%10===1?'запись':n%10>=2&&n%10<=4?'записи':'записей';
+  }
+  function exitLetter(){
+    if(letterReturn.length)return letter(letterReturn.pop());
+    if(letterOrigin.page==='sky')sky();else home();
+    box.scrollTop=letterOrigin.scroll;
+  }
   function insights(restoreView=false){
     const months=[...new Set([month,dateKey().slice(0,7),...indexOfDays(entries).months])].sort();
     const ix=months.indexOf(month);
@@ -1717,6 +1781,7 @@ window.diary = (() => {
       ${journey.link()}
       ${gratitude.archiveLink(month)}
       ${insightLink()}
+      ${letterLink()}
       ${school?.achievements(month)||''}
       ${days.length?stats(days):''}${button('home','В дневник','dj-gold')}</section>`);
   }
@@ -1778,6 +1843,8 @@ window.diary = (() => {
   function back(){
     if(!box?.open)return false;
     if(finishBirth){finishBirth();return true;}
+    if(page==='letter'){exitLetter();return true;}
+    if(page==='day'&&previous==='letter'){letter(letterPeriod);return true;}
     if(page==='dwLibrary'){finishWalk();return true;}
     if(page==='dwWalk'){if(walkStep)walk(walkStep-1);else library();return true;}
     if(page==='day'&&trail){leaveTrail();return true;}
@@ -1838,6 +1905,22 @@ window.diary = (() => {
       }
       return;
     }
+    if(a==='letter'){
+      letterOrigin={page,scroll:box.scrollTop};letterReturn=[];
+      const months=indexOfDays(entries).months;
+      const prior=priorMonth(dateKey().slice(0,7));
+      return letter(page==='sky'?month:months.includes(prior)?prior:months.at(-1)||dateKey().slice(0,7));
+    }
+    if(a==='letterYear'){letterReturn=[letterPeriod];return letter(letterPeriod.slice(0,4));}
+    if(a==='letterPeriod'){
+      if(letterPeriod.length!==v.length){
+        if(letterReturn.length)letterReturn.pop();
+        letterReturn.push(letterPeriod);
+      }
+      return letter(v);
+    }
+    if(a==='letterDay'){previous='letter';day=v;trail=null;return showDay();}
+    if(a==='letterExit'){letterReturn=[];return exitLetter();}
     if(a==='dwOpen'){walkY=box.scrollTop;return library();}
     if(a==='walk'){walkIndex=i;return walk(0);}
     if(a==='walkNext')return walk(walkStep+1);

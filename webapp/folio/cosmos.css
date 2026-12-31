@@ -518,3 +518,18 @@ html[data-effects=light] #journal .cx-galaxy :is(.cx-disk canvas,.cx-near canvas
 #journal .dw-journey p{font:400 clamp(17px,4.5vw,21px)/1.6 Onest,Arial,sans-serif;text-wrap:pretty}
 #journal .dw-journey i{display:inline-block;margin:0 13px;width:12px;height:12px;border-radius:50%;border:1px solid var(--light)}
 #journal .dw-journey .lit{background:var(--light);box-shadow:0 0 16px var(--light)}
+#journal .dl-card{
+ border-radius:26px;padding:clamp(14px,4vw,28px);margin:14px auto;
+ background:radial-gradient(ellipse at 100% 0,#51458266,transparent 56%),#0c1733ed;
+ border:1px solid #a5bffc49;overflow-wrap:anywhere;
+}
+#journal .dl-card p{font:16px/1.58 Onest,Arial,sans-serif}
+#journal .dl-card blockquote{margin:16px 0;padding:14px;border-left:2px solid #ffd986;white-space:pre-wrap}
+#journal .dl-stat{display:grid;grid-template-columns:7em 1fr 2em;align-items:center;gap:6px;margin:10px 0;font-size:14px}
+#journal .dl-stat i{height:6px;border-radius:8px;background:linear-gradient(90deg,var(--tone) var(--fill),#bfd3ff26 var(--fill))}
+#journal .dl-stat b{text-align:right}
+#journal .dl-year{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+#journal .dl-year>*{padding:8px 2px;text-align:center;font-size:15px;border-radius:14px}
+#journal .dl-year button{background:#293766;color:#ffe1a0;border:1px solid #f5d58568}
+#journal .dl-year span{color:#a9b1cb}
+#journal .dl-year small{display:block}
