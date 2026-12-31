@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="186 0 160 160" fill="none">
+  <defs>
+    <clipPath id="disc"><circle cx="266" cy="80" r="68"/></clipPath>
+    <pattern id="hatch" patternUnits="userSpaceOnUse" width="4" height="4">
+      <path d="M0 4L4 0" stroke="#843047" opacity=".28" stroke-width=".75"/>
+    </pattern>
+ <path id="spark" d="M0-7Q.6-.6 5.7 0 .6.7 0 7-.6.7-5.7 0-.6-.6 0-7Z" fill="#983d19"/>
+  </defs>
+  <circle cx="266" cy="80" r="78" stroke="#86213a" stroke-width="1.4"/>
+  <circle cx="266" cy="80" r="73" stroke="#9e562a" stroke-width="4" stroke-dasharray="1 4"/>
+  <circle cx="266" cy="80" r="68" stroke="#86213a"/>
+  <g clip-path="url(#disc)">
+<path fill="url(#hatch)" stroke="#78162e" stroke-width="2.4" d="M192 162C199 145 219 145 237 134Q252 125 245 110
+ C239 110 230 114 226 109C223 106 225 102 224 100Q223 98 221 97T222 93
+ C225 91 218 92 219 89L221 84C221 82 214 83 213.6 80.3S226 67 225 64
+ C223 58 224 48 230 40C240 26 253 21 270 22
+ C297 22 316 44 315 70C314 93 300 101 296 119Q310 146 371 145L370 167Z"/>
+<path fill="#731a32" d="M226 60q9-7.6 20-1c-8-2.1-12.4-1.7-20 1ZM224 65q6 3 17-1-8 6.3-17 1ZM220.9 93l8.5-2.2q-3.8 2.5-8.5 2.2Z"/>
+<path d="M245 110q10-2 17-9m-37-39.5q7-5 17-2" stroke="#731a32" stroke-width=".75" stroke-linecap="round" opacity=".57"/>
+<g stroke-linecap="round" fill="none">
+ <path stroke="#731a32" stroke-opacity=".45" stroke-width=".75" d="M243 28c58-17 65 42 52 66-15 28-13 58 53 65M267 22c46 5 41 52 31 71-8 15-8 34 16 46 15 8 36 7 57-2M279 23c51 13 17 77 50 87 11 4 25-1 40-14M246 109q10 12-9 35"/>
+ <path stroke="#731a32" stroke-opacity=".71" stroke-width="1.2" d="M267 22C343 33 273 139 365 116M276 22C331 39 293 103 340 111M261 23c56-4 45 57 30 83-17 30 12 57 63 61"/>
+ <path stroke="#731a32" stroke-opacity=".34" stroke-width=".7" d="M267 22c54 7 28 58 14 75-23 30 4 61 37 69M283 26C333 41 303 90 342 94Q362 96 370 73M258 22C301 16 336 59 327 83Q321 103 357 100M313 68C310 114 339 108 378 86"/>
+ <path stroke="#731a32" stroke-width=".95" d="M247 109Q272 100 279 80m16 34c4 17 38 25 76 7" opacity=".38"/>
+</g>
+<g fill="none" stroke="#731a32" stroke-width="1.5" opacity=".68">
+ <path d="M234 49 250 51 263 37 283 50 272 73 248 84 250 51 272 73M248 84 269 95 272 73M263 37 272 73"/>
+</g>
+<g fill="#731a32"><circle cx="234" cy="49" r="1.3"/><circle cx="263" cy="37" r="2"/><circle cx="283" cy="50" r="1.55"/><circle cx="272" cy="73" r="1.65"/><circle cx="248" cy="84" r="1.6"/><circle cx="269" cy="95" r="1.2"/></g>
+<use href="#spark" transform="translate(250 51) scale(1.5)"/>
+<use href="#spark" transform="translate(272 73) scale(.7)"/>
+<use href="#spark" transform="translate(302 108) scale(.6)"/>
+  </g>
+</svg>

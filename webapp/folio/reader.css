@@ -206,10 +206,7 @@ body.folio{--serif:Forum,Georgia,serif;--sans:Onest,Arial,sans-serif;--text:#fff
 :is(#tab-panel,.leaf-copy) .paper-k{color:var(--accent)!important}
 #entry-text{min-height:124px;resize:vertical}
 .ink-count{text-align:right;color:var(--muted)}
-#codes-result,:is(#passport-portrait,[data-print-id="passport-portrait"]){scroll-margin-top:calc(var(--edge) + 60px)}
-:is(#tab-panel,.leaf-copy) :is(#passport-portrait,[data-print-id="passport-portrait"]){--text:#312436;overflow:hidden;background:#fffbf2;border:1px solid var(--border);color:#33212c;border-radius:14px}
-:is(#passport-portrait,[data-print-id="passport-portrait"]) .bodycopy,:is(#passport-portrait,[data-print-id="passport-portrait"]) .topics,:is(#passport-portrait,[data-print-id="passport-portrait"]) .portrait-topic{background:#fffbf2;color:#33212c}
-:is(#passport-portrait,[data-print-id="passport-portrait"]) .bodycopy :is(.lead,.more,.portrait-topic summary,.portrait-text,.portrait-topic span){color:#33212c}
+#codes-result{scroll-margin-top:calc(var(--edge) + 60px)}
 @media(max-width:370px){
  :is(#tab-panel,.leaf-copy){padding:11px}
  :is(#tab-panel,.leaf-copy) .notify-row{padding:10px;gap:5px;grid-template-columns:26px minmax(0,1fr) auto}
@@ -219,12 +216,6 @@ body.folio{--serif:Forum,Georgia,serif;--sans:Onest,Arial,sans-serif;--text:#fff
  .cover-section{gap:4px}
 }
 @media(prefers-reduced-motion:reduce){.folio *{animation:none!important;transition:none!important}}
-:is(#tab-panel,.leaf-copy) :is(#passport-portrait,[data-print-id="passport-portrait"]) .lead b,
-:is(#tab-panel,.leaf-copy) :is(#passport-portrait,[data-print-id="passport-portrait"]) summary svg{color:#79213a}
-:is(#tab-panel,.leaf-copy) :is(#passport-portrait,[data-print-id="passport-portrait"]) .modes{background:#efdecc}
-:is(#tab-panel,.leaf-copy) :is(#passport-portrait,[data-print-id="passport-portrait"]) .modes button{color:#65223b}
-:is(#tab-panel,.leaf-copy) :is(#passport-portrait,[data-print-id="passport-portrait"]) .modes button[aria-pressed=true]{color:#fff3d7;background:#751e36}
-:is(#tab-panel,.leaf-copy) :is(#passport-portrait,[data-print-id="passport-portrait"]) .lead{font-size:calc(var(--reading) + 6px)}
 
 /* Clipped at the paper edges, below the real header and navigation. */
 .leaf-turn{
@@ -479,3 +470,51 @@ body.folio{--serif:Forum,Georgia,serif;--sans:Onest,Arial,sans-serif;--text:#fff
 @keyframes issue-close{from{transform:translateZ(7px) rotateY(-173deg)}to{transform:translateZ(7px)}}
 @keyframes issue-settle{from{transform:rotateY(0deg)}to{transform:rotateZ(6deg) rotateY(-14deg) rotateX(-5deg)}}
 @media(prefers-reduced-motion:reduce){#issuance *{animation:none!important;transition:none!important}}
+
+/* Portrait uses the same ink, paper and type as the surrounding folio.
+   Include the non-interactive copy used while the page turns. */
+:is(#tab-panel,.leaf-copy) :is(.portrait,[id="portrait-quick"],[data-print-id="portrait-quick"]){
+  --serif:inherit;--sans:inherit;font-family:var(--sans)
+}
+:is(#tab-panel,.leaf-copy) :is(#portrait-quick,[data-print-id="portrait-quick"]) .cameo{
+  width:38px;height:38px;background:#fae7cb url(portrait-seal.svg) center/94% no-repeat
+}
+:is(#tab-panel,.leaf-copy) .portrait{
+  scroll-margin-top:0;background:none;box-shadow:none;border:0;border-radius:0;
+  color:var(--text);overflow:visible
+}
+:is(#tab-panel,.leaf-copy) .portrait .hero{
+  aspect-ratio:auto;gap:16px;padding:16px 0;margin:4px 0 18px;
+  border-block:1px solid var(--border);justify-content:center
+}
+:is(#tab-panel,.leaf-copy) .portrait .hero>img{
+  content:url(portrait-seal.svg);position:static;order:1;flex:none;object-fit:contain;
+  width:clamp(78px,24vw,112px);height:auto;aspect-ratio:1;transform:rotate(-7deg)
+}
+:is(#tab-panel,.leaf-copy) .portrait .heading{width:auto;min-width:0;margin:0}
+:is(#tab-panel,.leaf-copy) .portrait .heading p{
+  font:550 11px/1.4 var(--sans);letter-spacing:.16em;margin:0 0 4px;color:var(--muted)
+}
+:is(#tab-panel,.leaf-copy) .portrait .heading h1{
+  font:400 clamp(36px,10vw,46px)/1.1 var(--serif);color:var(--accent);margin:0;letter-spacing:0
+}
+:is(#tab-panel,.leaf-copy) .portrait .heading svg{filter:brightness(.57) sepia(.45);width:100%;margin:6px 0 0}
+:is(#tab-panel,.leaf-copy) .portrait .bodycopy{padding:0}
+:is(#tab-panel,.leaf-copy) .portrait .lead{
+  font:400 calc(var(--reading) + 5px)/1.28 var(--serif);letter-spacing:0;color:var(--ink)
+}
+:is(#tab-panel,.leaf-copy) .portrait :is(.lead b,summary svg,summary span){color:var(--accent)}
+:is(#tab-panel,.leaf-copy) .portrait .lead b{font-weight:500}
+:is(#tab-panel,.leaf-copy) .portrait .modes{
+  border-block:1px solid var(--border);border-radius:0;box-shadow:none;background:none;margin:0 0 6px;padding:4px 0
+}
+:is(#tab-panel,.leaf-copy) .portrait .modes button{
+  font:550 15px/1.25 var(--sans);color:var(--accent);border-radius:8px;min-height:44px;box-shadow:none
+}
+:is(#tab-panel,.leaf-copy) .portrait .modes button[aria-pressed=true]{background:#751e36;color:#fff3d7}
+:is(#tab-panel,.leaf-copy) .portrait .topics details{border:0;border-bottom:1px solid var(--border)}
+:is(#tab-panel,.leaf-copy) .portrait .topics summary{font:520 17px/1.35 var(--sans);gap:11px;min-height:54px;padding:10px 2px}
+:is(#tab-panel,.leaf-copy) .portrait .topics summary span{color:var(--text)}
+:is(#tab-panel,.leaf-copy) .portrait .topics details[open] summary span{color:var(--accent)}
+:is(#tab-panel,.leaf-copy) .portrait .topics .para{padding:2px 0 18px}
+:is(#tab-panel,.leaf-copy) .portrait :is(button,summary):focus-visible{outline:2px solid currentColor;outline-offset:-4px}
