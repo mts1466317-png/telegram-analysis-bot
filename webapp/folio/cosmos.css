@@ -505,3 +505,16 @@ html[data-effects=light] #journal .cx-galaxy :is(.cx-disk canvas,.cx-near canvas
 @media(max-height:690px){
  #journal .dj-home .ow-space{width:min(100%,40dvh);min-width:245px}
 }
+#journal .dw-observe{margin:14px 0;overflow-wrap:anywhere}
+#journal .dw-observe p{font-size:15px;line-height:1.55;color:#d5ddf7}
+#journal .dw-observe summary{padding-block:10px}
+#journal .dw-library{display:grid;gap:10px;margin:18px auto}
+#journal .dw-journey{
+ margin:20px auto;padding:32px 20px;border-radius:28px;text-align:center;
+ border:1px solid color-mix(in srgb,var(--light) 26%,transparent);
+ background:radial-gradient(ellipse at top,color-mix(in srgb,var(--light) 20%,transparent),transparent 70%),#0a1436cf;
+}
+#journal .dw-journey h3{color:var(--light);margin:24px 0 12px}
+#journal .dw-journey p{font:400 clamp(17px,4.5vw,21px)/1.6 Onest,Arial,sans-serif;text-wrap:pretty}
+#journal .dw-journey i{display:inline-block;margin:0 13px;width:12px;height:12px;border-radius:50%;border:1px solid var(--light)}
+#journal .dw-journey .lit{background:var(--light);box-shadow:0 0 16px var(--light)}

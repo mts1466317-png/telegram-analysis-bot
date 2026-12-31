@@ -791,12 +791,66 @@ window.diary = (() => {
     ['Представь тепло Земли','Представь, как от основания позвоночника вверх по костям поднимается тёплый свет Земли. Побудь с этим образом столько, сколько хочется.'],
     ['Вернись в комнату','Оглянись. Заметь один цвет, один звук и снова почувствуй опору под собой. Что изменилось?']
   ];
+  // Atlas §4.3.2, §4.4.1, §4.4.3 and §10.15. No automatic interpretation.
+  const facets=[
+    ['firstThought','Первая мысль','Как ты объяснил себе происходящее?','В тот момент мне показалось…'],
+    ['innerFeeling','Чувство','Если немного подождать, какое чувство остаётся?','Можно пока не знать'],
+    ['ownChoice','Мой выбор','С учётом того, что тебе важно, как хочется поступить теперь?','Можно оставить всё как есть']
+  ];
+  function observation(){
+    const facts=[['Событие',draft.note],['Тело',draft.body],['Первый порыв',draft.impulse],['Желание',draft.wish],['Мне важно',needText(draft)]];
+    const known=facts.filter(([,v])=>v?.trim());
+    return `<details class="iq-history dw-observe" ${facets.some(([key])=>draft[key])?'open':''}>
+      <summary>Взгляд Наблюдателя</summary>
+      <p>Вспомни один эпизод. Что ты заметил бы со стороны, без оценки?</p>
+      ${known.length?'<div class="nd-path">'+known.map(([label,value])=>'<div><small>'+label+'</small>'+esc(value)+'</div>').join('')+'</div>':''}
+      ${field(facets[0][0],facets[0][2],facets[0][3])}
+      <p>Если прислушаться к телу, что в нём сейчас? Совпадает ли это с первой мыслью?</p>
+      ${facets.slice(1).map(([k,,q,h])=>field(k,q,h)).join('')}
+    </details>`;
+  }
+  const experiments=[
+    ['Пауза перед ответом','Когда хочется сразу отреагировать','#ffb790',
+     'Вспомни недавний разговор. Какие слова прозвучали? Попробуй повторить их без своих объяснений.',
+     'Заметь первый порыв. Если тебе удобно, сделай паузу и почувствуй, где в теле отзываются эти слова.',
+     'Как бы ты ответил сейчас? Можно выбрать молчание или вернуться к разговору позже.'],
+    ['Два мотива','Когда трудно понять своё желание','#acbcff',
+     'Выбери одно сегодняшнее действие. Например, ты согласился помочь знакомому.',
+     'Представь два возможных мотива. Может быть, хотелось поддержать человека или было трудно отказать. Какие мотивы были у тебя?',
+     'Что бы ты выбрал, если бы никто не оценивал твой поступок? Обрати внимание, изменился ли ответ.'],
+    ['Обыкновенная радость','Когда хочется заметить хорошее','#ffdb82',
+     'Выбери что-то привычное, что тебе сейчас доступно. Например, тепло чашки, знакомый звук или свет в окне.',
+     'Побудь с этим ощущением. Что в нём ты обычно пропускаешь?',
+     'Как тебе сейчас? Если появилась благодарность, попробуй назвать, за что именно. Любой отклик подходит.'],
+    ['Услышать себя','Когда мысли и ощущения расходятся','#88e1d2',
+     'Вспомни небольшое решение, которое ты обдумываешь. Скажи про себя, почему этот вариант кажется подходящим.',
+     'Прислушайся к ощущениям. Что меняется, когда ты представляешь, что решение уже принято?',
+     'Что в этом решении для тебя важно? Чему ещё хочется дать место перед выбором?']
+  ];
+  let walkIndex=0,walkStep=0,walkY=0;
+  function library(){
+    frame('dwLibrary','Что сейчас ближе?',`<section class="pr-menu dw-library">
+      ${experiments.map(([name,when,color],j)=>button('walk:'+j,`<i class="es-gem" style="--tone:${color}"></i><span>${name}<small>${when}</small></span>›`)).join('')}
+    </section><p class="dj-hint">В каждой практике три шага. Можно остановиться в любой момент.</p>`,'Практики на каждый день');
+  }
+  function walk(n){
+    walkStep=n;
+    const [name,,color,...steps]=experiments[walkIndex];
+    frame('dwWalk',name,`<section class="dw-journey" style="--light:${color}">
+      <div aria-hidden="true">${steps.map((_,i)=>'<i class="'+(i<=n?'lit':'')+'"></i>').join('')}</div>
+      <h3>${['Заметь','Прислушайся','Выбери'][n]}</h3><p>${steps[n]}</p></section>
+      ${n<2?button('walkNext','Дальше','dj-gold'):button('walkFinish','Завершить','dj-gold')+
+        (draft?'<p class="dj-hint">Твоя незавершённая запись на месте.</p>'+button('resume','Продолжить запись','dj-outline'):button('walkNote','Записать отклик','dj-outline'))}
+      ${button('walkList','К списку практик','dj-quiet')}`,'Практика · '+(n+1)+' / 3');
+  }
+  function finishWalk(){home();box.scrollTop=walkY;}
   function practiceMenu(){
     return `<section class="dj-heaven pr-menu"><h3>Практики осознанности</h3>
       ${[['light','Эмоция → Свет','Практика Наблюдателя · 5 шагов','#ffd587'],
          ['heart','К Духовному сердцу','Сопоставить мысль и ощущение','#ff9da3'],
          ['ground','Заземление','Почувствовать опору','#83dfc4']].map(([id,title,hint,color])=>
          button(id,`<i class="es-gem" style="--tone:${color}"></i><span>${title}<small>${hint}</small></span>›`)).join('')}
+      ${button('dwOpen','<i class="es-gem" style="--tone:#beafff"></i><span>Практики на каждый день<small>Четыре ситуации · по три шага</small></span>›')}
     </section>`;
   }
   function heartSummary(data){
@@ -1162,6 +1216,7 @@ window.diary = (() => {
        ${starScale('extent','Насколько удалось сделать задуманное?')}
        ${field('result','Что изменилось после этого?','Можно вернуться к этому позже')}
        ${outcomePicker(draft.outcome)}
+       ${observation()}
        ${field('insight','Что ты заметил в себе?','По желанию')}`];
     frame('step',title,`${n===0?depthPicker(draft.depth):flow?button('depth:full','Перейти к глубокому исследованию','dj-quiet'):''}
       <div class="dj-progress" ${flash?'style="display:none"':''}>${questions.map((q,i)=>'<span class="'+(i<=n?'on':'')+'">'+q+'</span>').join('')}</div>
@@ -1676,7 +1731,7 @@ window.diary = (() => {
       // Edits may change the selected constellation. Rebuild on the next trip.
       trail.keys=[day];trail.at=0;trail.rows=entries;
     }
-    const keys=[['body','Ощущения'],['impulse','Первый порыв'],['note','Событие'],['wish','Желание'],['desire','Сила желания'],['fulfilled','Осуществилось'],['influence','Что повлияло'],['plan','Намерение'],['action','Действие'],['extent','Выполнено'],['insight','Наблюдение']];
+    const keys=[['body','Ощущения'],['impulse','Первый порыв'],['note','Событие'],['wish','Желание'],['desire','Сила желания'],['fulfilled','Осуществилось'],['influence','Что повлияло'],['plan','Намерение'],['action','Действие'],['extent','Выполнено'],...facets.map(([k,label])=>[k,label]),['insight','Наблюдение']];
     frame('day',dateText(day),`<div class="dj-heaven">${star(day)}${button('share','Сохранить звезду без записей','dj-outline')}</div>
       ${previous==='sky'?(trail||quietGuide?witness(rows):cosmos.reflection(day)||witness(rows)):''}
       ${gratitude.dayCard(day)}
@@ -1723,6 +1778,8 @@ window.diary = (() => {
   function back(){
     if(!box?.open)return false;
     if(finishBirth){finishBirth();return true;}
+    if(page==='dwLibrary'){finishWalk();return true;}
+    if(page==='dwWalk'){if(walkStep)walk(walkStep-1);else library();return true;}
     if(page==='day'&&trail){leaveTrail();return true;}
     if(page==='collection'){returnSky();return true;}
     if(page==='sky'&&cosmos.exitFocus())return true;
@@ -1780,6 +1837,16 @@ window.diary = (() => {
         box.querySelector('[data-do="depth:'+v+'"]')?.focus({preventScroll:true});
       }
       return;
+    }
+    if(a==='dwOpen'){walkY=box.scrollTop;return library();}
+    if(a==='walk'){walkIndex=i;return walk(0);}
+    if(a==='walkNext')return walk(walkStep+1);
+    if(a==='walkList')return library();
+    if(a==='walkFinish')return finishWalk();
+    if(a==='walkNote'&&!draft){
+      begin('moment',false,'full');
+      draft.note='Практика «'+experiments[walkIndex][0]+'»';
+      return step(0);
     }
     if(a==='skyEdit')return manageSky(i);
     if(page==='collection'){

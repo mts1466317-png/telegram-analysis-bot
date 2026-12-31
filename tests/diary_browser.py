@@ -131,6 +131,12 @@ def check(browser, width, draft_test=False):
         p.fill(f'#journal [data-field="{k}"]',v)
     p.goto('https://mini.test/webapp?tab=today')
     p.click('#tab-panel .dj-invite')
+    if draft_test=='library':
+        check_library(p,click,fill,width)
+        assert not errors,errors
+        print('PASS library',width)
+        p.close()
+        return
     if draft_test=='depth':
         check_depth(p,click,fill,width)
         assert not errors,errors
@@ -1397,6 +1403,56 @@ def check_focus(p,click,width):
     assert p.locator('.dj-map button').count()==31
     assert raw==p.evaluate("localStorage.getItem('soul-journal:v1:123')")
 
+def check_library(p,click,fill,width):
+    def reopen():
+        p.reload()
+        p.click('#tab-panel .dj-invite')
+    click('dwOpen')
+    for i in range(4):
+        click('walk:'+str(i))
+        click('walkNext')
+        click('back')
+        assert p.locator('.dw-journey .lit').count()==1
+        click('walkNext')
+        click('walkNext')
+        assert p.locator('.dw-journey .lit').count()==3
+        if i<3:click('walkList')
+    click('walkNote')
+    assert 'Услышать себя' in p.input_value('[data-field=note]')
+    click('view:list')
+    click('pick:0')
+    click('rate:power:5')
+    fill('note','секрет <b>пример</b>')
+    click('next')
+    fill('wish','Тишина')
+    click('next')
+    p.click('.dw-observe summary')
+    assert not p.locator('.dw-observe b').count()
+    assert 'Тишина' in p.inner_text('.dw-observe')
+    for k in ('firstThought','innerFeeling','ownChoice'):
+        fill(k,'секрет '+k)
+    reopen()
+    click('dwOpen')
+    click('walk:0')
+    click('walkNext')
+    click('walkNext')
+    assert not p.locator('[data-do=walkNote]').count()
+    click('resume')
+    assert p.input_value('[data-field=ownChoice]')=='секрет ownChoice'
+    click('next')
+    if width!=320:click('skipBirth')
+    click('today')
+    for k in ('firstThought','innerFeeling','ownChoice'):
+        assert 'секрет '+k in p.inner_text('#journal')
+    reopen()
+    click('dwOpen')
+    click('walk:1')
+    click('walkNext')
+    click('walkNext')
+    click('walkFinish')
+    assert not p.locator('[data-do=resume]').count()
+
+
 def check_depth(p,click,fill,width):
     def rows():
         return p.evaluate("JSON.parse(localStorage.getItem('soul-journal:v1:123')||'[]')")
@@ -1453,6 +1509,10 @@ def check_depth(p,click,fill,width):
 
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH','/usr/bin/chromium'),args=['--no-sandbox'])
+    if os.environ.get('LIBRARY_ONLY'):
+        for width in (320,390,1280):check(browser,width,'library')
+        browser.close()
+        raise SystemExit
     if os.environ.get('DEPTH_ONLY'):
         for width in (320,390,1280):check(browser,width,'depth')
         browser.close()
