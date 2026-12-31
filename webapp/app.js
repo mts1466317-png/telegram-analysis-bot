@@ -2312,6 +2312,7 @@ function bindCodesForm() {
     form.querySelector("#codes-result").innerHTML = renderCodesResult(data);
     if (fold) {
       form.querySelector(".life-heading").innerHTML = folio.lifeHeading(data);
+      if (form.isConnected && activeTab === "codes") window.diary?.mountBridge?.("codes");
       form.querySelector(".life-editor").textContent = "Уточнить данные";
       if (!automatic) {
         codesEdited = false;

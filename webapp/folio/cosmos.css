@@ -533,3 +533,6 @@ html[data-effects=light] #journal .cx-galaxy :is(.cx-disk canvas,.cx-near canvas
 #journal .dl-year button{background:#293766;color:#ffe1a0;border:1px solid #f5d58568}
 #journal .dl-year span{color:#a9b1cb}
 #journal .dl-year small{display:block}
+#tab-panel .dj-bridge{display:block;width:100%;min-height:46px;margin:12px auto;padding:10px;border:1px solid #ad885e;border-radius:12px;color:#622739;background:#fff1d6b0;font:500 15px/1.4 Onest,Arial,sans-serif;cursor:pointer}
+#journal .dj-context{overflow-wrap:anywhere;padding:16px;margin:12px auto;line-height:1.5}
+#journal .dj-context small{color:#ffde98}

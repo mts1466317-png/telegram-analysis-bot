@@ -241,7 +241,49 @@ window.diary = (() => {
       visibility.observe(el);
     }
   }
+  let bridge=null;
+  function mountBridge(tab){
+    tabPanel.querySelector('.dj-bridge')?.remove();
+    let target,title,prompt;
+    if(tab==='passport'){
+      target=tabPanel.querySelector('.passport-reader-chapter');
+      title=target?.querySelector('h2')?.textContent;
+      prompt='В какой ситуации ты узнаёшь себя в этой главе? Что было иначе?';
+    }else if(tab==='codes'){
+      target=tabPanel.querySelector('.life-heading');
+      const stage=target?.querySelector('.life-caption h2')?.textContent;
+      const period=target?.querySelector('.life-jump b')?.textContent;
+      if(!stage||!period)return;
+      title=stage+' · '+period;
+      prompt='Какой выбор в этом периоде особенно важен для тебя сейчас?';
+    }else if(tab==='today'){
+      target=tabPanel.querySelector('.day-reading');
+      title=target?.querySelector('.day-focus p')?.textContent||target?.querySelector('h2')?.textContent;
+      prompt='Вспомни один момент дня. Что в нём совпало с этим описанием, а что удивило?';
+    }
+    if(!title?.trim())return;
+    const context={kind:tab,title:title.trim().slice(0,600),prompt};
+    const link=document.createElement('button');
+    link.type='button';link.className='dj-bridge';
+    link.textContent=tab==='today'?'✧  Сопоставить с моим днём':tab==='codes'?'✧  Мои наблюдения об этом периоде':'✧  Мой опыт по этой главе';
+    link.onclick=()=>open(context);
+    target.append(link);
+  }
+  function bridgeHint(c){
+    if(!c)return '';
+    return '<div class="iq-history dj-context"><small>'+({today:'Сегодня',passport:'Глава паспорта',codes:'Жизненный этап'}[c.kind]||'Мой опыт')+'</small><p>'+esc(c.title)+'</p><p>'+esc(c.prompt)+'</p></div>';
+  }
+  function bridgePage(){
+    const related=entries.filter(r=>r.context?.kind===bridge.kind&&
+      (bridge.kind==='today'?r.day===dateKey():r.context.title===bridge.title));
+    frame('bridge','Мой опыт',bridgeHint(bridge)+
+      (draft?'<p class="dj-hint">Сначала заверши текущую запись. Она сохранена отдельно.</p>'+button('resume','Продолжить запись','dj-gold'):
+        button('bridgeStart','Оставить наблюдение','dj-gold'))+
+      (related.length?'<h3>Связанные дни</h3>'+dates(related).slice().reverse().map(d=>button('bridgeDay:'+d,dateText(d),'dj-outline')).join(''):'')+
+      button('home','В дневник','dj-quiet'));
+  }
   function mount(tab){
+    mountBridge(tab);
     visibility.disconnect();
     const target=tabPanel.querySelector(tab==='today'?'.almanac':'#chronicle-form');
     if(!target || !['today','chronicle'].includes(tab))return;
@@ -293,7 +335,9 @@ window.diary = (() => {
     try{entries=read();}catch{frame('error','Записи недоступны','Проверь доступ к памяти устройства.');return;}
     restore();
     seals.reset();cosmos.reset();quietGuide=false;landingDepth='full';readSky();cosmos.setGroups(savedSky,-1);
-    if(arrival)openArrival();
+    bridge=typeof start==='object'?start:null;
+    if(bridge)bridgePage();
+    else if(arrival)openArrival();
     else if(start==='gratitude'||dailyArrival){dailyArrival=false;gratitude.open('home');}
     else if(start==='journey21')journey.open('home');
     else if(start==='sky')sky();else home();
@@ -1221,6 +1265,7 @@ window.diary = (() => {
        ${field('insight','Что ты заметил в себе?','По желанию')}`];
     frame('step',title,`${n===0?depthPicker(draft.depth):flow?button('depth:full','Перейти к глубокому исследованию','dj-quiet'):''}
       <div class="dj-progress" ${flash?'style="display:none"':''}>${questions.map((q,i)=>'<span class="'+(i<=n?'on':'')+'">'+q+'</span>').join('')}</div>
+      ${!n&&!flash?bridgeHint(draft.context):''}
       ${n?journeyScene(n===2):''}
       ${n?'<div class="dj-journey">'+body+'</div>':body}
       <div class="dj-savebar">
@@ -1805,6 +1850,7 @@ window.diary = (() => {
       ${r.emotions.map(e=>`<p><b>${emotion(e)[0]} · ${e.power}/10</b> ${e.tones.map(i=>emotion(e)[i+2]+(e.ratings?.[i]?' ('+Number(e.ratings[i])+'/10)':'')).join(', ')}</p>`).join('')}
       ${r.emotions.map(({observation:o})=>o&&(o.completed||o.note||o.change||o.light||o.heart)?`<div class="ob-record"><b>✧ Наблюдатель · ${esc(o.subject)}</b>${o.change?'<p>'+esc(o.change)+'</p>':''}${heartSummary(o.heart)}${o.light?lightSummary(o.light):''}${o.note?'<p>'+esc(o.note)+'</p>':''}</div>`:'').join('')}
       ${spheres[r.sphere]?'<p>'+spheres[r.sphere]+'</p>':''}
+      ${bridgeHint(r.context)}
       ${hasPath(r)?pathSummary(r):''}
       ${keys.map(([k,label])=>r[k]&&!(hasPath(r)&&['wish','action'].includes(k))?'<p><b>'+label+'</b> · '+esc(r[k])+(typeof r[k]==='number'?'/10':'')+'</p>':'').join('')}
       ${reviewSummary(r)}
@@ -1838,11 +1884,13 @@ window.diary = (() => {
     }catch(err){if(err.name!=='AbortError')status('Устройство не поддерживает сохранение изображения.');}
   }
   function hasDetails(){
-    return Object.keys(draft).some(k=>!['mode','depth','day','step','emotions','startedAt'].includes(k)&&draft[k]!=null&&draft[k]!=='');
+    return Object.keys(draft).some(k=>!['mode','depth','context','day','step','emotions','startedAt'].includes(k)&&draft[k]!=null&&draft[k]!=='');
   }
   function back(){
     if(!box?.open)return false;
     if(finishBirth){finishBirth();return true;}
+    if(page==='bridge'){box.close();return true;}
+    if(page==='day'&&previous==='bridge'&&bridge){bridgePage();return true;}
     if(page==='letter'){exitLetter();return true;}
     if(page==='day'&&previous==='letter'){letter(letterPeriod);return true;}
     if(page==='dwLibrary'){finishWalk();return true;}
@@ -1905,6 +1953,10 @@ window.diary = (() => {
       }
       return;
     }
+    if(a==='bridgeStart'&&!draft&&bridge){
+      begin('moment',false,'flow');draft.context={...bridge};return step(0);
+    }
+    if(a==='bridgeDay'){day=v;previous='bridge';trail=null;return showDay();}
     if(a==='letter'){
       letterOrigin={page,scroll:box.scrollTop};letterReturn=[];
       const months=indexOfDays(entries).months;
@@ -2215,5 +2267,5 @@ window.diary = (() => {
     }
     box.querySelector('[data-do="'+btn.dataset.do+'"]')?.focus({preventScroll:true});
   }
-  return {mount,open,back};
+  return {mount,mountBridge,open,back};
 })();

@@ -105,6 +105,9 @@ def check(browser, width, draft_test=False):
             assert set(data)=={'ticket','delay'} and len(data['ticket'])==32
             returns.append(data)
             r.fulfill(json={'due':None if data['delay']=='cancel' else 1798484400000})
+        elif path=='/api/codes' and draft_test=='bridge':
+            import soul_codes
+            r.fulfill(json=soul_codes.calculate_from_payload(req.post_data_json))
         elif path == '/api/miniapp/passport':
             r.fulfill(json=reading)
         elif 'telegram-web-app.js' in path:
@@ -131,6 +134,12 @@ def check(browser, width, draft_test=False):
         p.fill(f'#journal [data-field="{k}"]',v)
     p.goto('https://mini.test/webapp?tab=today')
     p.click('#tab-panel .dj-invite')
+    if draft_test=='bridge':
+        check_bridge(p,click,fill,width)
+        assert not errors,errors
+        print('PASS bridge',width)
+        p.close()
+        return
     if draft_test=='letter':
         check_letter(p,click,width)
         assert not errors,errors
@@ -1409,6 +1418,32 @@ def check_focus(p,click,width):
     assert p.locator('.dj-map button').count()==31
     assert raw==p.evaluate("localStorage.getItem('soul-journal:v1:123')")
 
+def check_bridge(p,click,fill,width):
+    click('close')
+    for tab in ('today','passport','codes'):
+        p.click('[data-tab='+tab+']')
+        if tab=='passport':
+            p.locator('.toc-line:not(.is-locked)').first.click()
+        p.click('#tab-panel .dj-bridge')
+        title=p.inner_text('.dj-context p:first-of-type')
+        assert title
+        click('bridgeStart')
+        click('view:list')
+        click('pick:1')
+        click('rate:power:4')
+        fill('note','секрет '+tab)
+        click('quick')
+        click('close')
+        assert 'секрет' not in p.inner_text('#tab-panel')
+        p.click('#tab-panel .dj-bridge')
+        p.locator('[data-do^="bridgeDay:"]').click()
+        assert 'секрет '+tab in p.inner_text('#journal')
+        click('back')
+        click('back')
+    rows=p.evaluate("JSON.parse(localStorage.getItem('soul-journal:v1:123'))")
+    assert [r['context']['kind'] for r in rows]==['today','passport','codes']
+
+
 def check_letter(p,click,width):
     click('letter')
     assert 'пока тихо' in p.inner_text('.dl-card')
@@ -1545,6 +1580,10 @@ def check_depth(p,click,fill,width):
 
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH','/usr/bin/chromium'),args=['--no-sandbox'])
+    if os.environ.get('BRIDGE_ONLY'):
+        for width in (320,390,1280):check(browser,width,'bridge')
+        browser.close()
+        raise SystemExit
     if os.environ.get('LETTER_ONLY'):
         for width in (320,390,1280):check(browser,width,'letter')
         browser.close()
