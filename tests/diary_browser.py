@@ -134,6 +134,12 @@ def check(browser, width, draft_test=False):
         p.fill(f'#journal [data-field="{k}"]',v)
     p.goto('https://mini.test/webapp?tab=today')
     p.click('#tab-panel .dj-invite')
+    if draft_test=='archive':
+        check_archive(p,click,width)
+        assert not errors,errors
+        print('PASS archive',width)
+        p.close()
+        return
     if draft_test=='bridge':
         check_bridge(p,click,fill,width)
         assert not errors,errors
@@ -1418,6 +1424,49 @@ def check_focus(p,click,width):
     assert p.locator('.dj-map button').count()==31
     assert raw==p.evaluate("localStorage.getItem('soul-journal:v1:123')")
 
+def check_archive(p,click,width):
+    key='soul-journal:v1:123'
+    row=dict(id=10,mode='moment',day='2024-02-29',note='секрет',
+             context=dict(kind='today',title='Сегодня',prompt='Вопрос'),
+             inquiry=dict(at=10,belief='Мысль'),review=dict(at=11,nowPower=0,now='Спокойно'),
+             emotions=[dict(id=1,power=4,tones=[1],ratings={'1':4},
+                        observation=dict(light=dict(area='Грудь',rounds=1,signs=['Тепло'])))])
+    p.evaluate('([k,v])=>localStorage.setItem(k,JSON.stringify(v))',[key,[row]])
+    click('archive')
+    p.check('#da-mask')
+    p.evaluate("""()=>{Object.defineProperty(document,'hidden',{configurable:true,value:true});document.dispatchEvent(new Event('visibilitychange'));delete document.hidden}""")
+    p.click('.da-cover button')
+    pw='fictional sample passphrase'
+    p.fill('#da-pass',pw)
+    click('daExport')
+    with p.expect_download(timeout=12000) as down:
+        p.click('#da-download a',timeout=12000)
+    raw=down.value.path().read_bytes()
+    assert raw.startswith(b'SOUL-JOURNAL/1') and 'секрет'.encode() not in raw
+    other={**row,'id':11,'note':'current'}
+    p.evaluate('([k,v])=>localStorage.setItem(k,JSON.stringify(v))',[key,[other]])
+    p.set_input_files('#da-file',down.value.path())
+    def inspect(password,expected):
+        p.fill('#da-pass',password)
+        click('daInspect')
+        p.wait_for_function("s=>document.querySelector('#da-status').textContent.includes(s)",arg=expected,timeout=12000)
+    inspect('wrong test password','Проверь файл')
+    assert not p.is_visible('[data-do=daMerge]')
+    p.set_input_files('#da-file',dict(name='broken.soul',mimeType='application/octet-stream',buffer=raw[:-8]))
+    inspect(pw,'Проверь файл')
+    assert not p.is_visible('[data-do=daMerge]')
+    p.set_input_files('#da-file',down.value.path())
+    inspect(pw,'Новых записей · 1')
+    assert p.evaluate('k=>JSON.parse(localStorage.getItem(k))',key)==[other]
+    click('daMerge')
+    assert p.evaluate('k=>JSON.parse(localStorage.getItem(k))',key)==[row,other]
+    inspect(pw,'Новых записей · 0')
+    assert not p.is_visible('[data-do=daMerge]')
+    click('home')
+    click('letter')
+    assert '2 записи' in p.inner_text('.dl-card')
+
+
 def check_bridge(p,click,fill,width):
     click('close')
     for tab in ('today','passport','codes'):
@@ -1580,26 +1629,15 @@ def check_depth(p,click,fill,width):
 
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH','/usr/bin/chromium'),args=['--no-sandbox'])
-    if os.environ.get('BRIDGE_ONLY'):
-        for width in (320,390,1280):check(browser,width,'bridge')
-        browser.close()
-        raise SystemExit
-    if os.environ.get('LETTER_ONLY'):
-        for width in (320,390,1280):check(browser,width,'letter')
-        browser.close()
-        raise SystemExit
-    if os.environ.get('LIBRARY_ONLY'):
-        for width in (320,390,1280):check(browser,width,'library')
-        browser.close()
-        raise SystemExit
-    if os.environ.get('DEPTH_ONLY'):
-        for width in (320,390,1280):check(browser,width,'depth')
-        browser.close()
-        raise SystemExit
-    if os.environ.get('FOCUS_ONLY'):
-        for width in (320,390,1280):check(browser,width,'focus')
-        browser.close()
-        raise SystemExit
+    suites=('archive','bridge','letter','library','depth','focus')
+    selected=[suite for suite in suites if os.environ.get(suite.upper()+'_ONLY')]
+    if selected or os.environ.get('DIARY_RELEASE'):
+        for suite in selected or suites:
+            for width in (320,390,1280):
+                check(browser,width,suite)
+        if selected:
+            browser.close()
+            raise SystemExit
     if os.environ.get('FOLIO_CPU'):
         check(browser,390,'speed')
     for width in (() if os.environ.get('FOLIO_CPU') else (390,320,640)):

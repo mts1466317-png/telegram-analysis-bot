@@ -536,3 +536,9 @@ html[data-effects=light] #journal .cx-galaxy :is(.cx-disk canvas,.cx-near canvas
 #tab-panel .dj-bridge{display:block;width:100%;min-height:46px;margin:12px auto;padding:10px;border:1px solid #ad885e;border-radius:12px;color:#622739;background:#fff1d6b0;font:500 15px/1.4 Onest,Arial,sans-serif;cursor:pointer}
 #journal .dj-context{overflow-wrap:anywhere;padding:16px;margin:12px auto;line-height:1.5}
 #journal .dj-context small{color:#ffde98}
+#journal .da-box label,#journal .da-box small{display:block;margin:12px 0;line-height:1.45}
+#journal .da-box input:not([type=checkbox]){display:block;width:100%;min-width:0;box-sizing:border-box;margin:8px 0;padding:12px;background:#0b1430;color:white;font:16px Onest,Arial,sans-serif;border:1px solid #879dc7;border-radius:12px}
+#journal .da-box a{display:block;margin:12px auto;padding:14px;text-align:center}
+#journal .da-cover{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;box-sizing:border-box;background:#08132c;color:white;border:0;text-align:center;padding-top:35dvh}
+#journal .da-cover::backdrop{background:#08132c}
+#journal .da-cover button{color:#ffdf94;padding:12px 32px;border:1px solid;border-radius:20px}

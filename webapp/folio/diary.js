@@ -329,7 +329,7 @@ window.diary = (() => {
       if(e.target.dataset.field){draft[e.target.dataset.field]=e.target.value;checkpoint();}
       if(e.target.id==='bs-other')guide.input(e.target.value);
     };
-    box.showModal();
+    box.showModal();archive.protect(box);
     month=dateKey().slice(0,7);
     try{useList=localStorage.getItem(viewKey())==='list';}catch{}
     try{entries=read();}catch{frame('error','Записи недоступны','Проверь доступ к памяти устройства.');return;}
@@ -380,6 +380,7 @@ window.diary = (() => {
     if(target)target.textContent=s;
   };
   const cosmos=window.diaryCosmos({invitation,travel,gratitude,byDay,dates,palette,button,dateText,star,home,sky,entries:()=>entries,month:()=>month,dialog:()=>box});
+  const archive=window.journalArchive({key,read,write,frame,button,home,palette,refresh:rows=>{entries=rows;seals.reset();}});
   const school=window.emotionSchool?.({palette,key,dateKey,frame,button,home,sky,status});
   const seals=window.passportSeals({frame,button,home,sky,
     scroll:y=>y===undefined?box.scrollTop:(box.scrollTop=y),
@@ -636,6 +637,7 @@ window.diary = (() => {
       ${recap?button('month:'+prior,'Итоги · '+dateText(prior+'-01',{month:'long',year:'numeric'}),'dj-outline'):''}
       ${button('sky','✧　Моя Вселенная　→','dj-outline')}
       ${own()?button('reminder','Вечернее напоминание…','dj-outline'):''}
+      ${button('archive','Приватность и резервная копия','dj-outline')}
       <details class="dj-name"><summary>${esc(companionName())||'Дать имя спутнику'}</summary>
         <input maxlength="24" aria-label="Имя спутника" placeholder="Имя спутника" value="${esc(companionName())}">
         ${button('name','Сохранить','dj-quiet')}</details>
@@ -1888,6 +1890,7 @@ window.diary = (() => {
   }
   function back(){
     if(!box?.open)return false;
+    if(box.querySelector('.da-cover'))return true;
     if(finishBirth){finishBirth();return true;}
     if(page==='bridge'){box.close();return true;}
     if(page==='day'&&previous==='bridge'&&bridge){bridgePage();return true;}
@@ -1953,6 +1956,7 @@ window.diary = (() => {
       }
       return;
     }
+    if(a==='archive')return archive.open();
     if(a==='bridgeStart'&&!draft&&bridge){
       begin('moment',false,'flow');draft.context={...bridge};return step(0);
     }
