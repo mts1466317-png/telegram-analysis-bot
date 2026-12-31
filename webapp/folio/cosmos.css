@@ -422,3 +422,86 @@ html[data-effects=light] #journal .ow-node .ow-globe{box-shadow:0 0 12px color-m
 #journal .cx-time .cx-invite+.cx-guide{font-size:13px;text-align:center}
 /* At 64px only the face, wings and gentle float need motion. */
 #journal :is(.cx-invite,.cx-witness) :is(.sp-spark,.sp-breathe,.sp-crown){animation:none;opacity:.78}
+
+/* Focus mode occupies the Mini App viewport. Leave native Telegram chrome alone. */
+#journal .cx-focus,#journal .cx-options summary{
+  display:block;cursor:pointer;min-height:44px;line-height:22px;font-size:14px;
+  padding:10px 15px;border-radius:30px;border:1px solid #92caff52;
+  color:#ffe4b8;background:linear-gradient(120deg,#282f53a6,#111936cf);margin:8px auto
+}
+#journal.cx-full{width:100%;max-width:none;background:radial-gradient(ellipse at center,#171943,#060a1c 76%)}
+#journal.cx-full .dj-sheet{height:100%;display:flex;flex-direction:column}
+#journal.cx-full .dj-sheet>header{flex:none}
+#journal.cx-full .dj-sheet main{
+  width:min(100%,1180px);margin:0 auto;display:flex;flex-direction:column;flex:1;
+  min-height:0;position:relative;padding:2px 10px max(7px,var(--safe))
+}
+#journal.cx-full main>h2,#journal.cx-full .cx-dock,#journal.cx-full main>.cx-library,
+#journal.cx-full main>.cx-total,#journal.cx-full main>.dj-hint{display:none}
+#journal.cx-full main>*{flex:none}
+#journal.cx-full .cx-time-tabs{width:100%;margin:3px auto}
+#journal.cx-full .dj-month{margin:0}
+#journal.cx-full .cx-bar{display:flex;justify-content:center;align-items:center;gap:12px}
+#journal.cx-full .cx-bar :is(summary,.cx-focus){margin:0}
+#journal.cx-full .cx-options>div{
+  position:absolute;left:50%;transform:translateX(-50%);z-index:8;
+  width:min(450px,96%);max-height:48vh;overflow:auto;padding:13px;border-radius:20px;
+  background:#0c1533f7;border:1px solid #9bc5ff52;box-shadow:0 24px 60px #020619
+}
+#journal.cx-full .cx-galaxy{flex:1;width:100%;margin:3px auto;min-height:min(var(--min-map,306px),480px)}
+#journal.cx-full .cx-galaxy.cx-dense{--min-map:465px}
+#journal.cx-full .cx-window{position:absolute;inset:0;height:100%}
+#journal.cx-full .cx-invite{order:2;margin:4px auto 0;width:min(100%,430px);min-height:47px;padding:3px 12px;font-size:14px}
+#journal.cx-full .cx-invite .dj-friend{width:44px}
+#journal.cx-full .cx-tools{margin:0}
+@media(max-height:760px){
+  #journal.cx-full .cx-invite b{display:none}
+  #journal.cx-full .cx-invite{padding-block:0}
+  #journal.cx-full .cx-galaxy.cx-dense{--min-map:395px}
+}
+#journal.cx-full .dj-sheet{overflow-x:clip} #journal.cx-full .cx-galaxy{overflow:clip}
+@media(max-height:760px){
+  #journal.cx-full .cx-galaxy.cx-dense{--min-map:360px}
+  #journal.cx-full .cx-time-tabs{margin:0}
+  #journal.cx-full .cx-bar{gap:4px}
+  #journal.cx-full .cx-bar :is(summary,.cx-focus){font-size:13px;padding-inline:10px}
+}
+#journal .cx-witness p small{display:block;font:13px/1.4 Onest,sans-serif;color:#c8d2ff;margin:3px 0 6px}
+#journal .cx-witness [hidden]{display:none}
+#journal .cx-patterns .cx-edit{font:14px Onest,sans-serif;justify-content:center;color:#d7c5ff}
+#journal .cx-patterns>button{overflow-wrap:anywhere}
+#journal .cx-editor{max-width:440px;margin:auto;text-align:left;overflow-wrap:anywhere}
+#journal .cx-editor>small{display:block;color:#c0cde3;line-height:1.5;margin-bottom:20px}
+#journal #skyName{box-sizing:border-box;width:100%;color:#fff2d2;background:#101732;border:1px solid #b9cdf858;font:16px Onest,sans-serif;padding:13px 16px;border-radius:16px;margin:6px 0 12px}
+#journal .cx-editor summary{color:#ffe1ae;font:18px Onest,sans-serif;cursor:pointer;padding:15px 0}
+#journal .cx-days{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+#journal .cx-days label{display:grid;grid-template-columns:22px 1fr;align-items:center;gap:4px;cursor:pointer;min-height:58px;border-radius:14px;padding:9px;border:1px solid #b9cdf830;background:#09112f80;color:#fff}
+#journal .cx-days label:has(:checked){background:radial-gradient(ellipse at top left,#83469099,#1b1c43);border-color:#f2bcff}
+#journal .cx-days input{width:18px;height:18px;accent-color:#e9bcff;margin:0}
+#journal .cx-days small{grid-column:1/-1;color:#c4d7fe}
+#journal .cx-tally{padding:16px 0;color:#ffdfb3}
+#journal .cx-days label,#journal .cx-days input{scroll-margin-block:105px}
+#journal .cx-days label{margin:0} #journal .cx-editor{overflow-anchor:none}
+#journal .cx-tally{min-height:2.9em;box-sizing:content-box}
+#journal.cx-full .cx-options summary{max-width:45vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#journal.cx-full .cx-options summary::before{content:'☷ ';color:#bea8ef}
+html[data-effects=light] #journal .cx-galaxy :is(.cx-disk canvas,.cx-near canvas,.dj-star,.dj-star svg){animation:none!important;transition:none}
+
+#journal .dj-depth{
+ display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;
+ margin:6px auto 8px;width:min(100%,430px);text-align:center;
+}
+#journal .dj-depth button{
+ padding:5px 0;min-height:46px;border:1px solid #dccaff30;border-radius:14px;
+ color:#e8e3fb;background:#24224185;font:500 clamp(12px,3.4vw,15px)/1.25 system-ui;
+}
+#journal .dj-depth button[aria-pressed=true]{
+ color:#ffe6a4;border-color:#ffdb8f96;
+ background:radial-gradient(ellipse at 50% 115%,#ffd38938,transparent 82%),#382e48;
+ box-shadow:inset 0 1px 8px #ffc1781f;
+}
+#journal .dj-depth small{display:block;color:inherit;font:400 11px/1.4 system-ui;opacity:.86}
+#journal .dj-depth>small{grid-column:1/-1;color:#e1dbf5;font-size:12px}
+@media(max-height:690px){
+ #journal .dj-home .ow-space{width:min(100%,40dvh);min-width:245px}
+}

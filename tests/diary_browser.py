@@ -83,7 +83,7 @@ def check_speed(p,errors):
 
 
 def check(browser, width, draft_test=False):
-    p = browser.new_page(has_touch=True,viewport={'width':width,'height':844 if width>320 else 648}, reduced_motion='no-preference' if width==390 else 'reduce')
+    p = browser.new_page(has_touch=width<1000,viewport={'width':width,'height':844 if width>320 else 648}, reduced_motion='no-preference' if width in (390,1280) else 'reduce')
     p.set_default_timeout(3500)
     errors, updates = [], []
     returns=[]
@@ -131,6 +131,18 @@ def check(browser, width, draft_test=False):
         p.fill(f'#journal [data-field="{k}"]',v)
     p.goto('https://mini.test/webapp?tab=today')
     p.click('#tab-panel .dj-invite')
+    if draft_test=='depth':
+        check_depth(p,click,fill,width)
+        assert not errors,errors
+        print('PASS depth',width)
+        p.close()
+        return
+    if draft_test=='focus':
+        check_focus(p,click,width)
+        assert not errors,errors
+        print('PASS focus',width)
+        p.close()
+        return
     if draft_test=='birth':
         check_birth(p,click,fill,errors)
         print('PASS birth',width)
@@ -933,6 +945,8 @@ def check_cosmos(p,click,errors):
         click('cxTheme:'+str(theme))
         assert p.locator('.dj-map button').count()==n,(theme,n)
         assert p.locator('.dj-map line').count()==n-1
+        if theme==1:
+            assert "Выбор и страх" in p.inner_text(".cx-patterns")
         if theme==0:
             click('cxView')
             assert p.locator('.cx-list button').count()==n
@@ -1301,8 +1315,152 @@ def check_stories(p,click,errors):
     assert not errors,errors
 
 
+def check_focus(p,click,width):
+    p.evaluate("""()=>localStorage.setItem('soul-journal:v1:123',JSON.stringify(
+        Array.from({length:31},(_,i)=>({id:i+1,day:'2026-05-'+String(i+1).padStart(2,'0'),
+        mode:'moment',emotions:[{id:i%7,power:i%10+1,tones:[0]}]}))))""")
+    p.reload()
+    p.click('#tab-panel .dj-invite')
+    click('cxNav:1')
+    click('month:2026-05')
+    click('cxFocus')
+    assert p.locator('#journal.cx-full').evaluate('b=>b.clientWidth===innerWidth')
+    p.wait_for_timeout(480)
+    if os.environ.get('FOCUS_SHOTS'):
+        p.screenshot(path='/tmp/focus'+str(width)+'.png')
+    print(width,p.locator('.cx-window').bounding_box())
+    click('time:history')
+    click('year:2026')
+    click('month:2026-05')
+    assert p.locator('.cx-full .dj-map button').count()==31
+    click('cxZoom:1')
+    click('date:2026-05-16')
+    if width==320: assert not p.locator('.cx-passage').count()
+    click('back')
+    assert p.locator('.cx-full .cx-zoomed').count()==1
+    click('guideStart')
+    assert 'Отмечено' in p.inner_text('.cx-witness p')
+    click('guideQuiet')
+    click('guideNext')
+    assert not p.locator('.cx-witness p').is_visible()
+    click('guideQuiet')
+    assert p.locator('.cx-witness p').is_visible()
+    click('guideExit')
+    click('cxZoom:0')
+    p.click('.cx-options summary')
+    click('back')
+    assert p.locator('.cx-full .cx-options[open]').count()==0
+    click('back')
+    assert p.locator('.cx-full').count()==0
+    click('cxFocus')
+    p.click('.cx-options summary')
+    p.select_option('.cx-filters select','3')
+    assert p.locator('.cx-full .dj-map button').count()==4
+    p.click('.cx-options summary')
+    click('cxView')
+    assert p.locator('.cx-list button').count()==4
+    click('cxView')
+    p.select_option('.cx-filters select','-1')
+
+    raw=p.evaluate("localStorage.getItem('soul-journal:v1:123')")
+    p.locator('.cx-patterns .cx-edit').click()
+    click('skySave')
+    assert 'Укажи' in p.inner_text('.cx-tally')
+    p.fill('#skyName','Море <b>')
+    for d in ('01','11','28'):
+        p.locator('.cx-days input[value="2026-05-'+d+'"]').evaluate('e=>e.scrollIntoView({block:"center",behavior:"instant"})')
+        p.check('.cx-days input[value="2026-05-'+d+'"]')
+    click('skySave')
+    assert 'Море <b>' in p.inner_text('.cx-patterns')
+    assert p.locator('.dj-map button').count()==3
+    assert p.locator('.dj-map line').count()==2
+    click('time:year')
+    assert 'Дней · 3' in p.inner_text('[data-do="month:2026-05"]')
+    click('time:month')
+    click('skyEdit:0')
+    p.fill('#skyName','Мой берег')
+    p.locator('.cx-days input[value="2026-05-11"]').evaluate('e=>e.scrollIntoView({block:"center",behavior:"instant"})')
+    p.uncheck('.cx-days input[value="2026-05-11"]')
+    click('skySave')
+    assert p.locator('.dj-map button').count()==2
+    p.reload()
+    p.click('#tab-panel .dj-invite')
+    click('cxNav:1')
+    click('month:2026-05')
+    click('cxThemes')
+    click('cxTheme:5')
+    assert 'Мой берег' in p.inner_text('.cx-patterns')
+    assert p.locator('.dj-map button').count()==2
+    click('skyEdit:0')
+    p.once('dialog',lambda dlg:dlg.accept())
+    click('skyRemove')
+    assert p.locator('.dj-map button').count()==31
+    assert raw==p.evaluate("localStorage.getItem('soul-journal:v1:123')")
+
+def check_depth(p,click,fill,width):
+    def rows():
+        return p.evaluate("JSON.parse(localStorage.getItem('soul-journal:v1:123')||'[]')")
+    def reopen():
+        p.reload()
+        p.click('#tab-panel .dj-invite')
+    p.wait_for_timeout(500)
+    p.screenshot(path=f'/tmp/home{width}.png')
+    daily=p.locator('[data-do=daily]').bounding_box()
+    assert daily['y']+daily['height']<=p.locator('.cx-dock').bounding_box()['y'],daily
+    click('depth:flash')
+    click('pick:0')
+    assert not p.locator('[data-field=note],.ow-node,[data-do=next]').count()
+    click('adjust:1')
+    click('quick')
+    row=rows()[0]
+    assert row['depth']=='flash' and row['emotions'][0]['power']==1
+    click('edit:'+str(row['id']))
+    click('view:list')
+    fill('note','секрет')
+    click('depth:flash')
+    click('depth:full')
+    assert p.input_value('[data-field=note]')=='секрет'
+    click('quick')
+    assert len(rows())==1 and rows()[0]['note']=='секрет'
+    reopen()
+    click('depth:flow')
+    click('daily')
+    click('pick:3')
+    click('rate:power:6')
+    click('pick:5')
+    click('rate:power:7')
+    click('next')
+    fill('wish','Отдохнуть')
+    click('rate:desire:8')
+    reopen()
+    click('resume')
+    assert p.input_value('[data-field=wish]')=='Отдохнуть'
+    assert not p.locator('[data-field=influence]').count()
+    click('next')
+    fill('action','Гулял')
+    click('rate:extent:9')
+    click('next')
+    row=rows()[-1]
+    assert row['wish']=='Отдохнуть' and row['action']=='Гулял' and row['extent']==9 and row['desire']==8
+    assert [e['id'] for e in row['emotions']]==[3,5]
+    reopen()
+    click('depth:flash')
+    click('pick:6')
+    click('rate:power:4')
+    click('quick')
+    assert len(rows())==3 and rows()[-1]['emotions'][0]['power']==4
+
+
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH','/usr/bin/chromium'),args=['--no-sandbox'])
+    if os.environ.get('DEPTH_ONLY'):
+        for width in (320,390,1280):check(browser,width,'depth')
+        browser.close()
+        raise SystemExit
+    if os.environ.get('FOCUS_ONLY'):
+        for width in (320,390,1280):check(browser,width,'focus')
+        browser.close()
+        raise SystemExit
     if os.environ.get('FOLIO_CPU'):
         check(browser,390,'speed')
     for width in (() if os.environ.get('FOLIO_CPU') else (390,320,640)):

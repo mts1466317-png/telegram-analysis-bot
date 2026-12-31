@@ -398,12 +398,14 @@ window.diaryCosmos=({invitation,travel,gratitude,byDay,dates,palette,button,date
       ['light','observe','reflect'].includes(page)?'still':
       ['day','review','psView','psAlbum','insights'].includes(page)?'archive':
       ['done','reward'].includes(page)?'action':'orbit';
+    dialog().classList.toggle('cx-full',page==='sky'&&!!dialog().querySelector('.cx-options'));
+    if(page==='home')immersive=false;
     const previous=dialog().dataset;
     const entering=previous.scene!==page||previous.sky!==sky;
     if(entering&&previous.scene&&!motion.matches){
       const back=page==='home'||page==='sky';
       flight?.(back);
-      if(stage.animate&&!touch){
+      if(stage.animate&&!touch&&window.folio.effects.tier!==2){
         stage.getAnimations().forEach(a=>a.cancel());
         stage.animate([{transform:back?'scale(1.13)':'scale(1)'},
           {transform:back?'scale(1.02)':'scale(1.14)',offset:.44},
@@ -462,7 +464,7 @@ window.diaryCosmos=({invitation,travel,gratitude,byDay,dates,palette,button,date
     stopOrbit=window.emotionOrbits.mount(sheet,motion);
     paintPlanets();
     mark?.();
-    if(entering&&!motion.matches&&sheet.animate){
+    if(entering&&!motion.matches&&sheet.animate&&window.folio.effects.tier!==2){
       const first=sheet.querySelector('.ow-space,.pr-scene,.gt-card,.dj-birth,.jr-sky,.cx-window,.es-orbit,.ob-scene,.ps-large');
       const second=sheet.querySelector('.dj-modes,.cx-tools,.ps-grid,.dj-progress,main > .dj-gold');
       [first,second].forEach((el,i)=>{
@@ -490,7 +492,25 @@ window.diaryCosmos=({invitation,travel,gratitude,byDay,dates,palette,button,date
     space.style.transform='translate3d('+((e.clientX-b.left)/b.width-.5)*-16+'px,'+((e.clientY-b.top)/b.height-.5)*-12+'px,0)';
   }
   let lens=-1,mode='stars',scale=1,viewMonth,offset={x:0,y:0};
-  function reset(){theme=-1;lens=-1;mode='stars';scale=1;offset={x:0,y:0};}
+  let immersive=false,priorScroll=0,anchorRatio=null;
+  function toggleFocus(){
+    const box=dialog(),viewport=box.querySelector('.cx-window');
+    if(!viewport)return;
+    if(!immersive)priorScroll=box.scrollTop;
+    anchorRatio=[viewport.scrollLeft/viewport.clientWidth,viewport.scrollTop/viewport.clientHeight];
+    immersive=!immersive;
+    sky();
+    if(!immersive)box.scrollTop=priorScroll;
+    box.querySelector('[data-do="cxFocus"]')?.focus({preventScroll:true});
+  }
+  function exitFocus(){
+    const box=dialog();
+    if(!box.classList.contains('cx-full'))return false;
+    const menu=box.querySelector('.cx-options[open]');
+    if(menu){menu.open=false;menu.querySelector('summary').focus();}else toggleFocus();
+    return true;
+  }
+  function reset(){immersive=false;anchorRatio=null;theme=-1;lens=-1;mode='stars';scale=1;offset={x:0,y:0};}
   // Rasterize the galaxy once, in short strips. Only the layer transforms
   // move afterwards, even when the chart contains a full month of entries.
   let disk,nearStars;
@@ -561,12 +581,25 @@ window.diaryCosmos=({invitation,travel,gratitude,byDay,dates,palette,button,date
   // Atlas §4.3.2. Show recorded observations without inferring a cause or outcome.
   const themes=[
     ['Радость','#ffdc80','В записях отмечена радость.','Что приносило тебе радость?',r=>r.emotions.some(e=>e.id===1)],
-    ['Шаг со страхом','#d1adff','В одной записи есть и страх, и действие.','Как страх повлиял на твоё действие?',r=>r.emotions.some(e=>e.id===3)&&!!r.action?.trim()],
+    ['Выбор и страх','#d1adff','В записи отмечен страх и описано, как ты поступил.','Повлиял ли страх на твой выбор? Если да, то как?',r=>r.emotions.some(e=>e.id===3)&&!!r.action?.trim()],
     ['Познание себя','#8ce6ff','Сохранено наблюдение о себе.','Что ты замечаешь в себе снова?',r=>!!r.insight?.trim()||r.emotions.some(e=>e.observation?.completed||e.observation?.note?.trim())],
     ['Желания сбылись','#ffae94','Исполнение желания отмечено на 10 из 10.','Что помогло желанию осуществиться?',r=>Number(r.fulfilled)===10],
     ['Благодарность','#86eed0','Отмечена практика благодарности.','Что особенно хочется запомнить?']
   ];
   let theme=-1;
+  const automatic=themes.length;
+  function setGroups(groups,index){
+    themes.length=automatic;
+    for(const group of groups){
+      const dates=new Set(group.days);
+      const label=document.createElement('span');
+      label.textContent=group.name;
+      themes.push([label.innerHTML,'#f6bdff','Ты выбрал эти даты.','Что для тебя объединяет эти дни?',null,dates]);
+    }
+    theme=index<0?-1:automatic+index;
+    lens=-1;
+  }
+  const matchesTheme=(t,d,rows,thanks)=>t[5]?t[5].has(d):t[4]?rows.some(t[4]):thanks.has(d);
   function patterns(data){
     const counts=themes.map((_,i)=>data.filter(item=>item.tags.includes(i)).length);
     const current=themes[theme];
@@ -575,11 +608,12 @@ window.diaryCosmos=({invitation,travel,gratitude,byDay,dates,palette,button,date
       <button type="button" data-do="cxThemes" aria-expanded="false">${art}${current?.[0]||'Созвездия месяца'}<span>+</span></button>
       <div class="cx-choices" hidden>${[['Все дни','#ffe4be'],...themes].map(([name,color],j)=>
         `<button type="button" data-do="cxTheme:${j-1}" aria-pressed="${theme===j-1}" style="--hue:${color}">${name}<b>${j?counts[j-1]:data.length}</b></button>`).join('')}</div>
+      <button type="button" data-do="skyEdit:${theme>=automatic?theme-automatic:-1}" class="cx-edit">${theme>=automatic?'Изменить созвездие':'＋ Собрать своё созвездие'}</button>
       ${current?`<p role="status">${counts[theme]?'✦ '+counts[theme]+'　':'Пока нет таких дней. '}${current[2]}${counts[theme]===1?' Линия появится со второй звездой.':''}</p>`:''}</section>`;
   }
   function reflection(d){
     const t=themes[theme];
-    return t&&month()===d.slice(0,7)&&(t[4]?byDay(d).some(t[4]):gratitude.sealDates().includes(d))
+    return t&&month()===d.slice(0,7)&&(matchesTheme(t,d,byDay(d),new Set(gratitude.sealDates())))
       ?`<aside class="cx-reflection" style="--thread:${t[1]}"><b>✧　${t[0]}</b>${t[3]}</aside>`:'';
   }
   // A single path per colour, even for years with hundreds of entries.
@@ -601,8 +635,8 @@ window.diaryCosmos=({invitation,travel,gratitude,byDay,dates,palette,button,date
     const matches=[];
     for(const d of new Set([...days,...thanks])){
       if(year&&!d.startsWith(year))continue;
-      const rows=byDay(d),test=themes[theme]?.[4];
-      if(theme>=0&&!(test?rows.some(test):thanks.has(d)))continue;
+      const rows=byDay(d);
+      if(theme>=0&&!matchesTheme(themes[theme],d,rows,thanks))continue;
       if(lens>=0&&!rows.some(r=>r.emotions.some(e=>e.id===lens)))continue;
       const id=d.slice(0,history?4:7);
       if(!groups.has(id))groups.set(id,[]);
@@ -640,12 +674,12 @@ window.diaryCosmos=({invitation,travel,gratitude,byDay,dates,palette,button,date
     const data=days.map(d=>{
       const rows=byDay(d),moods=[...new Set(rows.flatMap(r=>r.emotions.map(e=>e.id)))];
       const tags=[];
-      themes.forEach((t,i)=>{if(t[4]?rows.some(t[4]):thanks.has(d))tags.push(i);});
+      themes.forEach((t,i)=>{if(matchesTheme(t,d,rows,thanks))tags.push(i);});
       return {d,moods,tags,count:rows.length,color:palette[moods[0]]?.[1]||'#f9d08d'};
     });
     const visible=data.filter(r=>theme>=0?r.tags.includes(theme):lens===-1||r.moods.includes(lens));
     if(!days.length)return (theme>=0?patterns([])+button('cxClear','Снять фильтр','dj-outline'):'')+`<div class="cx-empty">${galaxy('','cx-new')}<h3>Здесь зажгутся твои звёзды</h3>
-      <p>Один день с записью — одна звезда. Её лучи окрашены в цвета твоих эмоций.</p>${button('home','Записать момент','dj-gold')}</div>`;
+      <p>День с записью или благодарностью зажигает одну звезду. Даже если записей несколько.</p>${button('home','Записать момент','dj-gold')}</div>`;
     const options=palette.map(([name],i)=>data.some(r=>r.moods.includes(i))?'<option value="'+i+'" '+(lens===i?'selected':'')+'>'+name+'</option>':'').join('');
     const picker=theme>=0?button('cxClear','Все дни'):`<select aria-label="Эмоция на карте"><option value="-1">Все эмоции</option>${options}</select>`;
     const controls=patterns(data)+`<div class="cx-filters">${picker}
@@ -680,7 +714,9 @@ window.diaryCosmos=({invitation,travel,gratitude,byDay,dates,palette,button,date
         if(!visible.includes(item))return `<i class="cx-muted" style="${style}"></i>`;
         return `<button data-do="date:${d}" style="${style}" aria-label="${dateText(d)}, ${moods.map(i=>palette[i][0]).join(', ')||(count?'Через тело':'Благодарность')}. Записей ${count}">${star(d)}<span>${d.slice(-2)}</span></button>`;
       }).join('')}</div></div>`;
-    return controls+lead+galaxy(chartWindow,n>9?'cx-dense':'')+`
+    const toggle=button('cxFocus',immersive?'↙　Свернуть':'⤢　На весь экран','cx-focus');
+    const bar=immersive?'<div class="cx-bar">'+toggle+'<details class="cx-options"><summary>'+ (themes[theme]?.[0]||palette[lens]?.[0]||'Настройки')+'</summary><div>'+controls+note+'</div></details></div>':controls+toggle;
+    return bar+lead+galaxy(chartWindow,n>9?'cx-dense':'')+`
       <div class="cx-tools">${button('cxZoom:-1','−')}${button('cxZoom:0','100%')}${button('cxZoom:1','+')}</div>
       ${note}<p class="dj-hint">Коснись звезды, чтобы открыть день. ${touch?'Разведи два пальца и двигай карту.':'Ctrl + колесо мыши — масштаб. Перетаскивай карту мышью.'} Нажми на процент для сброса.</p>`;
   }
@@ -814,6 +850,10 @@ window.diaryCosmos=({invitation,travel,gratitude,byDay,dates,palette,button,date
     viewport.addEventListener('click',e=>{
       if(moved&&e.detail){e.stopPropagation();e.preventDefault();}
     },true);
+    if(anchorRatio){
+      offset={x:anchorRatio[0]*viewport.clientWidth,y:anchorRatio[1]*viewport.clientHeight};
+      anchorRatio=null;
+    }
     if(scale===1){
       // A new unzoomed map already starts at the origin. Avoid forcing
       // another layout just to read zero scroll offsets.
@@ -861,21 +901,24 @@ window.diaryCosmos=({invitation,travel,gratitude,byDay,dates,palette,button,date
         box.scrollTop=restored;
       }
       if(!start||motion.matches||!target.animate)return;
+      const lowMotion=window.folio.effects.tier===2;
       const end=target.getBoundingClientRect();
       const bounds=box.getBoundingClientRect();
-      const center=r=>({x:r.left+r.width/2-bounds.left,y:r.top+r.height/2-bounds.top});
+      const wide=immersive&&innerWidth>540;
+      const center=r=>({x:r.left+r.width/2-(wide?0:bounds.left),y:r.top+r.height/2-bounds.top});
       const a=center(start),b=center(end);
       // When returning from deep inside a long day, begin above the reading area.
       a.y=Math.max(0,Math.min(bounds.height,a.y));
       const color=target.querySelector('path[fill]')?.getAttribute('fill')||'#ffde98';
       const layer=document.createElement('div');
       layer.className='cx-passage';
+      if(wide)layer.style.width='100%';
       layer.setAttribute('aria-hidden','true');
       layer.style.setProperty('--light',color);
       layer.style.setProperty('--fx',b.x+'px');
       layer.style.setProperty('--fy',b.y+'px');
       const rand=rnd(739);
-      const traces=Array.from({length:72},(_,i)=>{
+      const traces=Array.from({length:lowMotion?0:window.folio.effects.tier===1?28:72},(_,i)=>{
         const radius=42+rand()*218;
         return `<path transform="rotate(${i*137.51})" stroke-opacity="${.16+rand()*.72}" d="M0 ${radius}v${2+rand()**3*32}"/>`;
       }).join('');
@@ -886,21 +929,21 @@ window.diaryCosmos=({invitation,travel,gratitude,byDay,dates,palette,button,date
       traveller.append(target.cloneNode(true));
       box.append(layer);
       if(galaxy){
-        const left=area.left-bounds.left,top=area.top-bounds.top;
+        const left=area.left-(wide?0:bounds.left),top=area.top-bounds.top;
         galaxy.inert=true;
         galaxy.querySelectorAll('[data-do]').forEach(button=>button.removeAttribute('data-do'));
         source.style.visibility='hidden';
         Object.assign(galaxy.style,{position:'absolute',margin:'0',left:left+'px',top:top+'px',
-          width:area.width+'px',transformOrigin:(a.x-left)+'px '+(a.y-top)+'px'});
+          width:area.width+'px',height:area.height+'px',transformOrigin:(a.x-left)+'px '+(a.y-top)+'px'});
         layer.prepend(galaxy);
         scroll.scrollLeft=offset.x;scroll.scrollTop=offset.y;
-        galaxy.animate([{transform:'scale(1)',opacity:1},{transform:'scale(1.85)',opacity:0}],
+        galaxy.animate(lowMotion?[{opacity:1},{opacity:0}]:[{transform:'scale(1)',opacity:1},{transform:'scale(1.85)',opacity:0}],
           {duration:390,easing:'ease-in',fill:'forwards'});
       }
-      const duration=entering?850:620;
+      const duration=lowMotion?400:window.folio.effects.tier===1?510:entering?740:560;
       const play=(el,frames)=>el.animate(frames,{duration,fill:'both'});
       const pose=(p,s)=>`translate3d(${p.x}px,${p.y}px,0) translate(-50%,-50%) scale(${s/144})`;
-      const peak=Math.min(bounds.width*.83,350);
+      const peak=lowMotion?112:Math.min(bounds.width*.83,350);
       const mid={x:a.x*.22+b.x*.78,y:a.y*.22+b.y*.78};
       const flight=play(traveller,[
         {transform:pose(a,start.width),easing:'cubic-bezier(.32,0,.38,1)'},
@@ -935,6 +978,7 @@ window.diaryCosmos=({invitation,travel,gratitude,byDay,dates,palette,button,date
     };
   }
   function handle(a,v,page){
+    if(a==='cxFocus'){toggleFocus();return true;}
     if(a==='cxZoom')return true;
     if(a==='cxThemes'||a==='cxTheme'){
       if(a==='cxThemes'){
@@ -950,7 +994,7 @@ window.diaryCosmos=({invitation,travel,gratitude,byDay,dates,palette,button,date
       dialog().querySelector('[data-do="cxThemes"]')?.focus({preventScroll:true});
     }
     else if(a==='cxClear'){theme=lens=-1;sky();}
-    else if(a==='cxView'){mode=mode==='stars'?'list':'stars';sky();}
+    else if(a==='cxView'){immersive=false;mode=mode==='stars'?'list':'stars';sky();}
     else if(a==='cxNav'){
       if(v==='1'){if(page==='sky')reset();sky();}
       else{
@@ -962,6 +1006,6 @@ window.diaryCosmos=({invitation,travel,gratitude,byDay,dates,palette,button,date
     }else return false;
     return true;
   }
-  return {topic:()=>themes[theme]?.[3],focusMood:()=>lens>=0?lens:theme===0?1:theme===1?3:-1,overview,reflection,prepare,dispose,depart,decorate,illuminate,handle,chart,parallax,reset};
+  return {setGroups,exitFocus,topic:()=>themes[theme]?.[3],focusMood:()=>lens>=0?lens:theme===0?1:theme===1?3:-1,overview,reflection,prepare,dispose,depart,decorate,illuminate,handle,chart,parallax,reset};
 };
 })();

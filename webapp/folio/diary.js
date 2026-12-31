@@ -292,7 +292,7 @@ window.diary = (() => {
     try{useList=localStorage.getItem(viewKey())==='list';}catch{}
     try{entries=read();}catch{frame('error','Записи недоступны','Проверь доступ к памяти устройства.');return;}
     restore();
-    seals.reset();cosmos.reset();
+    seals.reset();cosmos.reset();quietGuide=false;landingDepth='full';readSky();cosmos.setGroups(savedSky,-1);
     if(arrival)openArrival();
     else if(start==='gratitude'||dailyArrival){dailyArrival=false;gratitude.open('home');}
     else if(start==='journey21')journey.open('home');
@@ -327,7 +327,7 @@ window.diary = (() => {
       if(current)cosmos.illuminate(current.id,rating(current));
     }
     box.scrollTop=0;
-    box.querySelector('h2').focus({preventScroll:true});
+    box.querySelector(box.classList.contains('cx-full')?'.cx-focus':'h2').focus({preventScroll:true});
     arrive?.();
     watchMotion();
   }
@@ -375,7 +375,7 @@ window.diary = (() => {
   }
   const guide=window.bodyGuide({key,status,frame,button,home,palette,companion,esc,finish(observation,id){
     if(draft&&!confirm('Заменить незавершённую запись новой?'))return;
-    begin('moment',true);
+    begin('moment',true,'full');
     Object.assign(draft,observation);
     guide.clear();
     if(id===null)return save();
@@ -536,6 +536,17 @@ window.diary = (() => {
       box.querySelector('[data-row="'+id+'"] .iq-history')?.setAttribute('open','');
     }
   });
+  let landingDepth='full';
+  const depths=[
+    ['flash','Мгновение','15–30 с','Эмоция и её сила'],
+    ['flow','Осознание','2–3 мин','Эмоция, желание и действие'],
+    ['full','Глубоко','5–15 мин','Ощущения, потребности, мотивы и выбор']
+  ];
+  function depthPicker(current='full'){
+    return `<div class="dj-depth" role="group" aria-label="Глубина записи">
+      ${depths.map(([id,name,time])=>`<button data-do="depth:${id}" aria-pressed="${current===id}">${name}<small>${time}</small></button>`).join('')}
+      <small aria-live="polite">${depths.find(d=>d[0]===current)?.[3]||depths[2][3]}</small></div>`;
+  }
   function home(){
     trail=null;offered=[];
     // Enumerate existing keys once instead of probing two drafts per entry.
@@ -555,16 +566,18 @@ window.diary = (() => {
     const petLink=button('pet',(useList?image:'')+'<span>'+(name?esc(name)+' · '+hello:'✧ Дать имя спутнику')+'</span>','sp-pet');
     frame('home','Что ты чувствуешь?',`
       <div class="dj-week">${dateText(today,{day:'numeric',month:'long'})}
-        ${button('sky',`<span aria-hidden="true">${stars}</span> ${total} из 7 дней ›`)}
+        ${button('sky',`<span aria-hidden="true">${stars}</span> ${total} из 7 дней с записью ›`)}
       </div>
       ${draft?`<div class="dj-resume">${button('resume',(draft.id?'Продолжить правки':'Продолжить запись')+'<small>'+dateText(draft.day,{day:'numeric',month:'long'})+' · '+questions[draft.step]+'</small>')}${button('discard','Удалить черновик')}</div>`:''}
       ${returnCard(keys)}
       ${inquiry.resume(entries,keys)}
+      ${depthPicker(landingDepth)}
       ${picker(true,{petLink,image,help})}
       <div class="dj-modes">
         ${button('moment','Один момент <small>Одна эмоция</small>','dj-choice')}
         ${button('daily','День целиком <small>Несколько эмоций</small>','dj-choice')}
       </div>
+      ${useList?'':'<div class="ow-foot">'+help+petLink+'</div>'}
       ${count?button('today','Записи за сегодня · '+count,'dj-outline'):''}
       <section class="cx-library">
       <h3>Мой путь</h3>
@@ -603,9 +616,9 @@ window.diary = (() => {
     }catch{reminder='error';}
     updateSwitch();
   }
-  function begin(mode,quick=false){
+  function begin(mode,quick=false,depth=landingDepth){
     quickPick=quick;
-    draft={mode,startedAt:Date.now(),day:dateKey(),emotions:[],step:0};
+    draft={mode,depth,startedAt:Date.now(),day:dateKey(),emotions:[],step:0};
     selected=null;focusTone=null;
   }
   function start(mode){
@@ -659,6 +672,7 @@ window.diary = (() => {
       <span class="ow-num"></span><span class="ow-hand"></span><small>1　10</small></div>`;
   }
   function picker(deep,landing){
+    const flash=!landing&&draft.depth==='flash';
     const rows=landing?[]:draft.emotions;
     const e=rows.find(x=>x.id===selected);
     const controls=`<div class="ow-switch">${button('view:orbit','Колесо',useList?'':'active')}${button('view:list','Список',useList?'active':'')}</div>`;
@@ -671,21 +685,21 @@ window.diary = (() => {
       }).join('');
       const calm=rows.find(x=>x.id===6);
       content+=button('pick:6',(landing?.image||companion('still','#fff9ec',6,dates(entries).length))+'<span>Покой'+(calm?' · '+(calm.power||'✓'):'')+'</span>','ow-peace');
-      footer=landing?landing.help+landing.petLink:deep?'Выбери одну эмоцию или покой':'Можно отметить несколько эмоций';
+      footer=landing?'':deep?'Выбери одну эмоцию или покой':'Можно отметить несколько эмоций';
     }else{
       const [name,color,...tones]=emotion(e);
       const angles={1:[0],3:[0,77,-77],4:[-42,42,132,-132],5:[0,68,130,-130,-68]}[tones.length];
-      content=tones.map((t,i)=>orbitalNode(t,color,i,'tone:'+i,e.ratings?.[i],e.tones.includes(i),angles[i])).join('')+dial(e)+forEmotion(e);
+      content=(flash?[]:tones).map((t,i)=>orbitalNode(t,color,i,'tone:'+i,e.ratings?.[i],e.tones.includes(i),angles[i])).join('')+dial(e)+forEmotion(e);
       footer=`<div class="ow-level">${button('adjust:-1','−')}${button('base',ratingName(e)+'<small>'+(focusTone===null?'Общая сила':'К общей силе · '+name)+'</small>')}${button('adjust:1','+')}</div>
-        <div>Веди ручку по дуге или нажми на деление</div>${observerLink(e)}`;
+        <div>Веди ручку по дуге или нажми на деление</div>${flash?'':observerLink(e)}`;
     }
     const definition=e&&focusTone!==null?school?.meaning?.(e.id,focusTone):'';
     return controls+`<section class="ow-panel${e?' ow-zoom':''}" style="--orb:${e?emotion(e)[1]:'#ffda84'}">
-      <div class="ow-space">${skyDial}${content}</div><div class="ow-foot">${footer}</div></section>`+
+      <div class="ow-space">${skyDial}${content}</div>${landing?'':'<div class="ow-foot">'+footer+'</div>'}</section>`+
       (e?`<div class="ow-actions">${button('orbit',deep?'Все эмоции':'К выбору эмоций')}${button('drop','Убрать · '+emotion(e)[0])}</div>
       ${e.tones.length?'<small class="ow-total">Общая сила · '+(e.power||'–')+'/10'+(e.base?' · задана вручную':' · по самому сильному оттенку')+'</small>':''}
       ${definition?'<p class="ow-meaning">'+definition+'</p>':''}
-      ${school?'<details class="es-help"><summary>Как различить оттенки?</summary>'+school.glossary(e.id)+'</details>':''}`:'');
+      ${!flash&&school?'<details class="es-help"><summary>Как различить оттенки?</summary>'+school.glossary(e.id)+'</details>':''}`:'');
   }
   function drawDial(e){
     const ring=box.querySelector('.ow-dial');
@@ -758,6 +772,7 @@ window.diary = (() => {
     const e=draft.emotions.find(x=>x.id===selected);
     if(!e)return '';
     const [name,color,...tones]=emotion(e);
+    if(draft.depth==='flash')return `<section class="dj-card" style="--tone:${color}">${scale('power',name+' · сила',e)}${button('drop','Убрать эмоцию','dj-quiet')}</section>`;
     return `<section class="dj-card" style="--tone:${color}"><div class="sp-focus">${forEmotion(e)}<h3>${name}<small>${rating(e)?rating(e)+' / 10':'Выбери силу'}</small></h3></div><div class="dj-chips">${tones.map((t,i)=>button('tone:'+i,t+(e.ratings?.[i]?' · '+e.ratings[i]:''),e.tones.includes(i)?'on':'')).join('')}</div>
       ${school?'<details class="es-help"><summary>Как различить оттенки?</summary>'+school.glossary(e.id)+'</details>':''}
       ${focusTone===null?'':button('base','К общей силе · '+name,'dj-quiet')}${scale('power',ratingName(e)+' · сила',{power:rating(e)})}${observerLink(e)}${button('drop','Убрать эмоцию','dj-quiet')}</section>`;
@@ -1127,16 +1142,19 @@ window.diary = (() => {
     draft.step=n;
     const deep=draft.mode==='moment';
     if(!n&&!draft.emotions.some(e=>e.id===selected))focusTone=null;
+    const flash=draft.depth==='flash',flow=draft.depth==='flow';
     const [title,body]=n===0?[deep?'Какая эмоция запомнилась?':'Какие эмоции были сегодня?',
-      `${draft.id&&(draft.body||draft.impulse)?'<details class="es-help"><summary>Ощущения и первый порыв</summary>'+field('body','Ощущения')+field('impulse','Первый порыв')+'</details>':draft.body?'<p class="dj-hint">'+esc(draft.body)+'</p>':''}${picker(deep)}
+      flash?picker(deep):`${!flow?'<details class="es-help"><summary>Ощущения и первый порыв</summary>'+field('body','Ощущения')+field('impulse','Первый порыв')+'</details>':''}${picker(deep)}
        ${field('note',deep?'Что произошло?':'Что особенно запомнилось?','По желанию')}`]:
       n===1?[deep?'Чего хотелось в тот момент?':'Чего тебе хотелось сегодня?',
+        flow?field('wish','Моё желание','Чего мне хотелось?')+starScale('desire','Насколько сильно хотелось?')+starScale('fulfilled','Насколько желание осуществилось?'):
         `${field('wish','Моё желание','Например, побыть в тишине')}
         ${needPicker()}
         <fieldset><legend>К какой сфере относится желание?</legend><div class="dj-chips dj-spheres">${spheres.map((s,i)=>button('sphere:'+i,'<i aria-hidden="true" style="color:'+gems[i]+'"></i>'+s)).join('')}</div></fieldset>
         ${starScale('desire','Насколько сильно хотелось?')}${starScale('fulfilled','Насколько желание осуществилось?')}
         ${field('influence','Что на это повлияло?','По желанию')}`]:
       [deep?'Что ты сделал в ответ?':'Что ты сегодня сделал?',
+       flow?field('action','Как ты поступил?','Можно описать и решение не действовать')+starScale('extent','Насколько удалось сделать задуманное?'):
        `${needText(draft)?'<div class="nd-note"><small>Мне важно</small>'+esc(needText(draft))+'</div>':''}
        ${field('plan','Что хотелось сделать?','Мне хотелось…')}
        <div class="nd-motive">${field('motive','Что тобой двигало?','В тот момент я хотел…')}</div>
@@ -1145,17 +1163,18 @@ window.diary = (() => {
        ${field('result','Что изменилось после этого?','Можно вернуться к этому позже')}
        ${outcomePicker(draft.outcome)}
        ${field('insight','Что ты заметил в себе?','По желанию')}`];
-    frame('step',title,`<div class="dj-progress">${questions.map((q,i)=>'<span class="'+(i<=n?'on':'')+'">'+q+'</span>').join('')}</div>
+    frame('step',title,`${n===0?depthPicker(draft.depth):flow?button('depth:full','Перейти к глубокому исследованию','dj-quiet'):''}
+      <div class="dj-progress" ${flash?'style="display:none"':''}>${questions.map((q,i)=>'<span class="'+(i<=n?'on':'')+'">'+q+'</span>').join('')}</div>
       ${n?journeyScene(n===2):''}
       ${n?'<div class="dj-journey">'+body+'</div>':body}
       <div class="dj-savebar">
         <small class="dj-sync"></small><div role="status"></div>
         <div>${button(n===2?'next':'quick',draft.id?'Сохранить изменения':n===2?'Зажечь звезду':'Сохранить сейчас','dj-gold')}
-        ${n<2?button('next',questions[n+1]+' →','dj-outline'):''}</div>
+        ${!flash&&n<2?button('next',questions[n+1]+' →','dj-outline'):''}</div>
       </div>
-      ${n&&!draft.id?button('skip',n===1?'Пропустить желание':'Сохранить без действия','dj-quiet'):''}
+      ${n&&!flow&&!draft.id?button('skip',n===1?'Пропустить желание':'Сохранить без действия','dj-quiet'):''}
       ${draft.id?button('cancelEdit','Отменить правки','dj-quiet'):''}`,
-      (draft.day!==dateKey()?dateText(draft.day,{day:'numeric',month:'long'}):deep?'Один момент':'День целиком')+' · '+(n+1)+' / 3');
+      (draft.day!==dateKey()?dateText(draft.day,{day:'numeric',month:'long'}):deep?'Один момент':'День целиком')+(flash?' · Мгновение':' · '+(n+1)+' / 3'));
     if(n===0)bindOrbit();else refreshJourney();
     checkpoint();
   }
@@ -1252,6 +1271,7 @@ window.diary = (() => {
     frame('done','Звезда дня зажглась',`<div class="dj-heaven dj-birth${celebrated?' nv-landed':''}">${star(day)}${companion('reward','#ffcc70',9,total)}${dateText(day)}<small>Сегодня ты стал немного ближе к себе</small></div>
       ${award?'<h3>Новое созвездие · '+award[1]+'</h3>':''}
       ${hasPath(row)?'<details open class="iq-history"><summary>От желания к результату</summary>'+pathSummary(row)+'</details>':''}
+      ${row.depth==='flash'?button('edit:'+row.id,'Дополнить эту запись','dj-outline'):''}
       ${inquiry.link(row)}
       ${reminderLink(row)}
       ${gratitude.link()}
@@ -1459,7 +1479,7 @@ window.diary = (() => {
   }
   const moodPrompts=[
     'Что для тебя было особенно важно в момент гнева?',
-    'Какая деталь того дня до сих пор вызывает улыбку?',
+    'Что ты вспоминаешь о радости того дня?',
     'Чего тебе хотелось в тот момент печали?',
     'Что могло бы дать тебе опору в тот момент страха?',
     'Что в тот день оказалось для тебя неожиданным?',
@@ -1470,19 +1490,33 @@ window.diary = (() => {
     const moods=rows.flatMap(r=>r.emotions);
     return moods.find(e=>e.id===cosmos.focusMood())||moods[0];
   }
+  // Questions stay tied to this day. Never interpret the contents of a note.
+  let quietGuide=false;
   function guideQuestions(rows){
-    const list=[];
+    const list=[],add=(source,text)=>list.push({source,text});
     const topic=cosmos.topic();
-    if(topic)list.push(topic);
+    if(topic)add('Выбранное созвездие',topic);
     const mood=guideMood(rows);
-    if(mood&&moodPrompts[mood.id])list.push(moodPrompts[mood.id]);
-    if(gratitude.noteFor(day)||!rows.length)list.push('За что в том дне ты благодарен и сейчас?');
-    if(rows.some(r=>r.emotions.some(e=>e.tones?.length)))list.push('Какой оттенок этого чувства ты замечаешь сейчас?');
-    if(rows.some(r=>r.wish))list.push('Что в том желании до сих пор для тебя важно?');
-    if(rows.some(r=>needText(r)))list.push('Как ты сейчас заботишься об этой потребности?');
-    if(rows.some(r=>r.action))list.push('Что побудило тебя тогда так поступить?');
-    if(rows.some(r=>r.insight))list.push('Что ты добавил бы сегодня к тому наблюдению?');
-    return list.concat('Что ты замечаешь в себе, когда возвращаешься в этот день?','Что из этого дня хочется взять с собой?');
+    if(mood&&moodPrompts[mood.id])add('Отмечено · '+palette[mood.id][0],moodPrompts[mood.id]);
+    if(gratitude.sealDates().includes(day))add('Практика благодарности','Что тебе хочется вспомнить о той благодарности?');
+    if(rows.some(r=>r.body))add('Ощущения','Что ты замечаешь в теле, когда вспоминаешь этот момент?');
+    if(rows.some(r=>r.motive))add('Мотив','Как ты сейчас понимаешь своё побуждение того дня?');
+    if(rows.some(r=>r.wish&&r.action))add('Желание и выбор','Как твой выбор соотносился с тем, чего тебе хотелось?');
+    if(rows.some(r=>r.emotions.some(e=>e.tones?.length)))add('Оттенки эмоций','Какой оттенок эмоции ты замечаешь сейчас?');
+    if(rows.some(r=>r.wish))add('Желание','Что из того желания по-прежнему важно для тебя, если что-то осталось?');
+    if(rows.some(r=>needText(r)))add('Потребность','Какое место эта потребность занимает сегодня?');
+    if(rows.some(r=>r.action))add('Выбор','Что было важно для тебя в тот момент?');
+    if(rows.some(r=>r.insight))add('Наблюдение','Что ты добавил бы сегодня к тому наблюдению?');
+    add('Пауза','Что ты замечаешь в себе, когда возвращаешься в этот день?');
+    add('Духовное сердце','Если на минуту отложить объяснения, что ты чувствуешь сейчас?');
+    add('Свободный выбор','Что из этого дня хочется взять с собой?');
+    return list;
+  }
+  function promptText(rows){
+    const options=guideQuestions(rows);
+    promptIndex%=options.length;
+    const q=options[promptIndex];
+    return '<small>'+esc(q.source)+'</small>'+esc(q.text);
   }
   function witness(rows){
     const e=guideMood(rows);
@@ -1492,14 +1526,18 @@ window.diary = (() => {
     promptIndex=0;
     return `<section class="cx-witness" style="--guide:${tone}">
       <div>${face}<div><b>${guideName()}${progress}</b>
-      <p role="status" aria-live="polite">${guideQuestions(rows)[0]}</p></div></div>
-      <div class="cx-walk">${button('guideAsk','Другой вопрос')}
+      <p role="status" aria-live="polite" ${quietGuide?'hidden':''}>${promptText(rows)}</p></div></div>
+      <div class="cx-walk"><button type="button" data-do="guideAsk" ${quietGuide?'hidden':''}>Другой вопрос</button>
+      ${button('guideQuiet',quietGuide?'Вернуть вопросы':'Без вопросов')}
       ${trail?.at?button('guidePrev','‹ Назад'):''}
-      ${trail?trail.at+1<trail.keys.length?button('guideNext','Следующая звезда ›'):button('guideExit','К карте'):''}</div></section>`;
+      ${trail?(trail.at+1<trail.keys.length?button('guideNext','Следующая звезда ›'):'')+button('guideExit','К карте'):''}</div></section>`;
   }
   let timeLevel='month',timeYear;
   function travel(level,year){
     const old=timeLevel;
+    const animate=old!==level&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&window.folio.effects.tier!==2;
+    const out=level==='history'||old==='month';
+    const origin=animate&&!out&&box.querySelector('.cx-epochs [data-do="'+(level==='year'?'year:'+(year||timeYear):'month:'+month)+'"]')?.getBoundingClientRect();
     timeLevel=level;
     if(year)timeYear=year;
     else if(old==='month')timeYear=month.slice(0,4);
@@ -1511,15 +1549,98 @@ window.diary = (() => {
       frame('sky','Моя Вселенная',timeTabs()+cosmos.overview(all,level==='year'?timeYear:null,years,current,guide));
     }
     const el=box.querySelector('.cx-epochs,.cx-galaxy,.cx-list');
-    if(el?.animate&&old!==level&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&window.folio.effects.tier!==2){
-      const out=level==='history'||old==='month';
-      el.animate([{opacity:.35,transform:'scale('+(out?1.09:.91)+')'},{opacity:1,transform:'scale(1)'}],{duration:340,easing:'ease-out'});
+    if(el?.animate&&animate){
+      const gentle=window.folio.effects.tier===1;
+      const rect=el.getBoundingClientRect();
+      const center=out?el.querySelector('[aria-current="date"]')?.getBoundingClientRect():origin;
+      const dx=center?Math.max(-90,Math.min(90,center.left+center.width/2-rect.left-rect.width/2)):0;
+      const dy=center?Math.max(-100,Math.min(100,center.top+center.height/2-rect.top-rect.height/2)):0;
+      const timing={duration:gentle?220:410,easing:'cubic-bezier(.2,.72,.24,1)'};
+      const start=gentle?'scale(.98)':'translate3d('+dx*.55+'px,'+dy*.55+'px,0) scale('+(out?1.14:.78)+')';
+      el.animate([{opacity:.24,transform:start},{opacity:1,transform:'none'}],timing);
+      if(!gentle)el.querySelector('.cx-depth')?.animate([{opacity:.25,transform:'scale(1.24)'},{transform:'none'}],timing);
     }
   }
   function timeTabs(){
     return '<nav class="cx-time-tabs" aria-label="Масштаб времени">'+
       [['month','Месяц'],['year','Год'],['history','Вся история']].map(([id,label])=>
         `<button type="button" data-do="time:${id}" aria-pressed="${timeLevel===id}">${label}</button>`).join('')+'</nav>';
+  }
+  // A private collection holds only calendar dates. Never copy a journal entry.
+  const savedSkyKey=()=>key()+':constellations-v1';
+  let savedSky=[],skyVersion=null,editingSky=-1,skyScroll=0;
+  const skyDates=()=>[...new Set([...dates(entries),...gratitude.sealDates()])].sort().reverse();
+  function readSky(){
+    savedSky=[];skyVersion=undefined;
+    try{
+      const raw=localStorage.getItem(savedSkyKey());
+      const groups=JSON.parse(raw??'[]');
+      if(!Array.isArray(groups)||!groups.every(g=>g&&typeof g.name==='string'&&Array.isArray(g.days)&&g.days.every(d=>typeof d==='string'&&/^\d{4}-\d\d-\d\d$/.test(d))))return;
+      savedSky=groups;skyVersion=raw;
+    }catch{}
+  }
+  function manageSky(index){
+    if(page==='sky')skyScroll=box.scrollTop;
+    editingSky=index;
+    const active=savedSky[index],chosen=new Set(active?.days),months=new Map();
+    const available=skyDates();
+    for(const d of available){
+      const m=d.slice(0,7);
+      if(!months.has(m))months.set(m,[]);
+      months.get(m).push(d);
+    }
+    const picker=[...months].map(([m,days])=>`<details ${m===month||months.size===1?'open':''}><summary>${dateText(m+'-01',{month:'long',year:'numeric'})} · ${days.length}</summary>
+      <div class="cx-days">${days.map(d=>`<label><input type="checkbox" value="${d}" ${chosen.has(d)?'checked':''}><span>${d.slice(-2)}</span><small>${[...new Set(byDay(d).flatMap(r=>r.emotions.map(e=>palette[e.id]?.[0])))].join(' · ')||(byDay(d).length?'Через тело':'Благодарность')}</small></label>`).join('')}</div></details>`).join('');
+    const names=savedSky.map((g,i)=>button('skyEdit:'+i,'✦　'+esc(g.name)+'　›','dj-outline')).join('');
+    frame('collection',active?'Изменить созвездие':'Своё созвездие',`<section class="cx-editor">
+      <p>Объедини важные дни своим названием. Из двух звёзд одного месяца на карте получится линия. Дни разных месяцев видны в масштабе года и всей истории.</p>
+      <small>Здесь хранятся только название и даты. Если за дату нет записей и благодарностей, звезда скрыта. Новая запись за эту дату вернёт её.</small>
+      <label>Название<input id="skyName" maxlength="40" placeholder="Например, первые шаги"></label>
+      ${picker||'<p>Добавь запись или благодарность, чтобы выбрать день.</p>'}
+      <div class="cx-tally" role="status"></div>
+      ${button('skySave','Показать на карте','dj-gold')}
+      ${active?button('skyRemove','Удалить созвездие','dj-quiet'):''}
+      ${button('skyCancel','К карте без изменений','dj-outline')}
+      ${names?'<h3>Изменить мои созвездия</h3>'+names:''}
+      ${active?button('skyEdit:-1','＋ Создать ещё','dj-outline'):''}</section>`);
+    const input=box.querySelector('#skyName');
+    input.value=active?.name||'';
+    const editor=box.querySelector('.cx-editor');
+    const count=()=>editor.querySelector('.cx-tally').textContent='Выбрано дней · '+editor.querySelectorAll(':checked').length;
+    editor.oninput=count;count();
+  }
+  function returnSky(){
+    sky();
+    box.scrollTop=skyScroll;
+  }
+  function saveSky(remove){
+    const groups=savedSky.slice();
+    const warn=t=>box.querySelector('.cx-tally').textContent=t;
+    let selected=editingSky;
+    if(remove){
+      if(!groups[selected]||!confirm('Удалить только созвездие? Записи и благодарности сохранятся.'))return;
+      groups.splice(selected,1);
+    }else{
+      const name=box.querySelector('#skyName').value.trim();
+      const days=[...box.querySelectorAll('.cx-days input:checked')].map(el=>el.value).sort();
+      if(!name||!days.length)return warn('Укажи название и выбери хотя бы один день.');
+      if(groups.some((g,i)=>i!==selected&&g.name.toLowerCase()===name.toLowerCase()))return warn('Такое название уже есть. Выбери другое.');
+      if(selected<0)selected=groups.length;
+      groups[selected]={name,days};
+    }
+    try{
+      if(skyVersion===undefined)return warn('Хранилище недоступно. Изменения не сохранены.');
+      if(localStorage.getItem(savedSkyKey())!==skyVersion)return warn('Созвездия изменились в другом окне. Открой дневник заново.');
+      const raw=JSON.stringify(groups);
+      localStorage.setItem(savedSkyKey(),raw);
+      skyVersion=raw;savedSky=groups;
+    }catch{return warn('Не удалось сохранить. Проверь свободное место.');}
+    cosmos.setGroups(savedSky,remove?-1:selected);
+    if(!remove){
+      const days=groups[selected].days;
+      if(!days.some(d=>d.startsWith(month)))month=days.at(-1).slice(0,7);
+    }
+    sky();
   }
   function sky(){
     trail=null;offered=[];
@@ -1533,9 +1654,10 @@ window.diary = (() => {
     frame('sky','Моя Вселенная',timeTabs()+`
       <div class="dj-month">${index>0?button('month:'+months[index-1],'‹'):''}${title}${index<months.length-1?button('month:'+months[index+1],'›'):''}</div>
       ${cosmos.chart(days)}
-      <section class="cx-library"><h3>Мои созвездия</h3><p>Звёзд дневника за всё время · ${all.length}${last?' · '+last[1]:''}</p>
+      <section class="cx-library"><h3>Мои созвездия</h3><small>Звезда появляется за запись или благодарность. Счётчик ниже учитывает только дни с записью в дневнике.</small><p>Дней с записью в дневнике за всё время · ${all.length}${last?' · '+last[1]:''}</p>
       ${next?'<small>'+next[1]+' · '+all.length+' из '+next[0]+'</small>':''}
       ${next?'<progress class="es-meter" aria-label="Звёзды дневника" max="'+next[0]+'" value="'+all.length+'"></progress>':''}
+      ${button('skyEdit:-1','✧　Свои созвездия · '+savedSky.length,'dj-outline')}
       ${seals.link()}
       ${journey.link()}
       ${gratitude.archiveLink(month)}
@@ -1556,7 +1678,7 @@ window.diary = (() => {
     }
     const keys=[['body','Ощущения'],['impulse','Первый порыв'],['note','Событие'],['wish','Желание'],['desire','Сила желания'],['fulfilled','Осуществилось'],['influence','Что повлияло'],['plan','Намерение'],['action','Действие'],['extent','Выполнено'],['insight','Наблюдение']];
     frame('day',dateText(day),`<div class="dj-heaven">${star(day)}${button('share','Сохранить звезду без записей','dj-outline')}</div>
-      ${previous==='sky'?(trail?witness(rows):cosmos.reflection(day)||witness(rows)):''}
+      ${previous==='sky'?(trail||quietGuide?witness(rows):cosmos.reflection(day)||witness(rows)):''}
       ${gratitude.dayCard(day)}
       ${rows.map(r=>`<article class="dj-card" data-row="${Number(r.id)}"><h3>${r.mode==='moment'?'Один момент':'День целиком'}${entryTime(r)}</h3>${updated===r.id?'<small role="status">✓ Изменения сохранены</small>':''}
       ${r.emotions.length?'':'<p>Эмоция пока без названия</p>'}
@@ -1596,12 +1718,14 @@ window.diary = (() => {
     }catch(err){if(err.name!=='AbortError')status('Устройство не поддерживает сохранение изображения.');}
   }
   function hasDetails(){
-    return Object.keys(draft).some(k=>!['mode','day','step','emotions','startedAt'].includes(k)&&draft[k]!=null&&draft[k]!=='');
+    return Object.keys(draft).some(k=>!['mode','depth','day','step','emotions','startedAt'].includes(k)&&draft[k]!=null&&draft[k]!=='');
   }
   function back(){
     if(!box?.open)return false;
     if(finishBirth){finishBirth();return true;}
     if(page==='day'&&trail){leaveTrail();return true;}
+    if(page==='collection'){returnSky();return true;}
+    if(page==='sky'&&cosmos.exitFocus())return true;
     if(page==='sky'&&timeLevel!=='month'){travel(timeLevel==='history'?'year':'month');return true;}
     if(seals.back(page))return true;
     if(journey.back(page))return true;
@@ -1643,11 +1767,36 @@ window.diary = (() => {
       if(a==='skipBirth')finishBirth();
       return;
     }
+    if(a==='depth'&&depths.some(d=>d[0]===v)){
+      if(page==='home'){
+        landingDepth=v;
+        const group=btn.closest('.dj-depth');
+        group.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b===btn)));
+        group.querySelector('[aria-live]').textContent=depths.find(d=>d[0]===v)[3];
+      }else if(page==='step'&&draft.depth!==v){
+        draft.depth=v;
+        if(v==='flash')focusTone=null;
+        step(draft.step);
+        box.querySelector('[data-do="depth:'+v+'"]')?.focus({preventScroll:true});
+      }
+      return;
+    }
+    if(a==='skyEdit')return manageSky(i);
+    if(page==='collection'){
+      if(a==='skyCancel')return returnSky();
+      if(a==='skySave'||a==='skyRemove')return saveSky(a==='skyRemove');
+    }
     if(a==='guideStart')return startTrail();
+    if(a==='guideQuiet'){
+      quietGuide=!quietGuide;
+      box.querySelector('.cx-witness p').hidden=quietGuide;
+      box.querySelector('[data-do="guideAsk"]').hidden=quietGuide;
+      btn.textContent=quietGuide?'Вернуть вопросы':'Без вопросов';
+      return;
+    }
     if(a==='guideAsk'){
-      const options=guideQuestions(byDay(day));
-      promptIndex=(promptIndex+1)%options.length;
-      box.querySelector('.cx-witness p').textContent=options[promptIndex];
+      promptIndex++;
+      box.querySelector('.cx-witness p').innerHTML=promptText(byDay(day));
       return;
     }
     if(trail&&page==='day'){
@@ -1775,6 +1924,7 @@ window.diary = (() => {
       if(draft?.id===i)return step(draft.step);
       if(draft&&!confirm('Заменить незавершённую запись новой?'))return;
       draft=JSON.parse(JSON.stringify(entries.find(r=>r.id===i)));
+      draft.depth='full';
       selected=draft.emotions.length===1?draft.emotions[0].id:null;
       focusTone=null;quickPick=false;
       return step(0);
